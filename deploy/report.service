@@ -1,0 +1,13 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
+[Unit]
+Description=Mock Trading daily server report for healthchecks.io
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=docker
+WorkingDirectory=/opt/mock-trading
+# Copied first: a deploy may check out a new commit while this script runs.
+ExecStart=/bin/bash -c 'cp /opt/mock-trading/deploy/report.sh /tmp/trading-report.sh && exec /bin/bash /tmp/trading-report.sh'
+TimeoutStartSec=5min

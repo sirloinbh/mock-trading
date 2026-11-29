@@ -1,0 +1,36 @@
+{
+  "name": "@trading/backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../.env src/server.ts",
+    "start": "node dist/server.js",
+    "openapi": "tsx src/openapi-cli.ts",
+    "build": "tsc",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "db:migrate": "tsx --env-file-if-exists=../.env src/migrate.ts"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.2",
+    "pg": "8.23.1",
+    "zod": "4.6.7",
+    "@sirloinbh/auth-client": "1.1.0",
+    "@sirloinbh/goal-levels": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "@sirloinbh/tsconfig": "1.0.0"
+  },
+  "engines": {
+    "node": "24.21.0",
+    "npm": "11.19.0"
+  },
+  "packageManager": "npm@11.19.0"
+}

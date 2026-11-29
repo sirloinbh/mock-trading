@@ -1,0 +1,178 @@
+// Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
+import type { LucideIcon } from 'lucide-react';
+import type * as React from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { Link, useLocation, useMatch, useResolvedPath } from 'react-router';
+
+import { CurrentAppIcon } from '../../lib/apps';
+import { ICON_SIZE, MenuIcon, SearchIcon } from '../../lib/icons';
+import { DARK_ONLY } from '../../lib/theme-config';
+import { cn } from '../../lib/utils';
+import { type SearchContent,SearchDialog } from '../search/search-dialog';
+import type { SearchPage } from '../search/search-match';
+import { useSearchShortcut } from '../search/use-search-shortcut';
+import { Button } from '../ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../ui/sheet';
+import { AiShell } from './ai-shell';
+import { AppSwitcher } from './app-switcher';
+import { ThemeToggle } from './theme-toggle';
+
+// The common app frame (docs/layout.md): top bar, main menu (LNB), content and footer.
+// From md (768px) the menu is a fixed sidebar; below it opens as a sheet from the left.
+// The header adds the top safe-area inset to its 3.5rem, so the sidebar's top and height add it too (#686).
+// Only the app name and icon differ between apps; menu items come from the app's own page list.
+
+export type NavItem = {
+  to: string;
+  label: string;
+  icon?: LucideIcon;
+  end?: boolean;
+  /**
+   * More paths the item stands for. The item is also the current page on each of these paths and everything below
+   * them, so one item can cover an area whose pages keep their own addresses. `/a` matches `/a` and `/a/b`, not `/ab`.
+   */
+  activePaths?: string[];
+};
+
+const isUnder = (pathname: string, path: string) =>
+  pathname === path || pathname.startsWith(`${path.replace(/\/$/, '')}/`);
+
+function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavItem & { onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  const own = useMatch({ path: useResolvedPath(to).pathname, end: end ?? to === '/' });
+  const active = own !== null || (activePaths?.some((path) => isUnder(pathname, path)) ?? false);
+  return (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex min-h-10 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-12 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
+        active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
+      )}
+    >
+      {Icon ? <Icon className={cn(ICON_SIZE.menu, 'shrink-0')} aria-hidden /> : null}
+      {label}
+    </Link>
+  );
+}
+
+function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+  return (
+    <ul className="flex flex-col gap-1 p-2">
+      {items.map((item) => (
+        <li key={item.to}>
+          <NavEntry {...item} onNavigate={onNavigate} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AppShell({
+  appName,
+  nav,
+  pages,
+  searchContent,
+  actions,
+  footer,
+  children,
+}: {
+  appName: string;
+  nav: NavItem[];
+  /** Pages that are not in the menu, found by the top bar search (title, path, keywords). */
+  pages?: SearchPage[];
+  /** The app's own content search for the top bar search; it must stop when `signal` aborts. */
+  searchContent?: SearchContent;
+  actions?: React.ReactNode;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchOpener = useRef<HTMLElement | null>(null);
+  // The search has no trigger of its own (it also opens by keyboard), so it hands focus back to whatever opened it.
+  const openSearch = useCallback(() => {
+    const active = document.activeElement;
+    searchOpener.current = active instanceof HTMLElement && active !== document.body ? active : searchButton.current;
+    setSearchOpen(true);
+  }, []);
+  useSearchShortcut(openSearch);
+  return (
+    <div data-slot="app-shell" className="min-h-dvh bg-background text-foreground">
+      <a
+        href="#main"
+        className="sr-only z-[var(--z-toast)] rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top)+0.5rem)] focus:left-2"
+      >
+        Skip to main content
+      </a>
+      <header className="sticky top-0 z-[var(--z-sticky)] border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="flex h-14 items-center gap-2 pr-[max(env(safe-area-inset-right),var(--page-x))] pl-[max(env(safe-area-inset-left),var(--page-x))]">
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+                <MenuIcon aria-hidden />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 bg-sidebar p-0 text-sidebar-foreground">
+              <SheetHeader className="border-b">
+                <SheetTitle>{appName}</SheetTitle>
+                <SheetDescription className="sr-only">Main menu</SheetDescription>
+              </SheetHeader>
+              <nav aria-label="Main menu" className="overflow-y-auto">
+                <NavList items={nav} onNavigate={() => setMenuOpen(false)} />
+              </nav>
+            </SheetContent>
+          </Sheet>
+          <Link
+            to="/"
+            aria-label={appName}
+            title={appName}
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center pointer-coarse:min-h-12 pointer-coarse:min-w-12 rounded-md px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <CurrentAppIcon className={ICON_SIZE.feature} aria-hidden />
+          </Link>
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" size="icon" ref={searchButton}
+              aria-label="Search this app" aria-keyshortcuts="Control+K Meta+K /" onClick={openSearch}>
+              <SearchIcon aria-hidden />
+            </Button>
+            {actions}
+            <AiShell />
+            <AppSwitcher />
+            {/* A dark-only app (ADR-0011) has no mode to choose. */}
+            {!DARK_ONLY && <ThemeToggle />}
+          </div>
+        </div>
+      </header>
+      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} nav={nav} pages={pages} searchContent={searchContent}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          searchOpener.current?.focus();
+        }}
+      />
+      <div className="md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] hidden h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto border-r bg-sidebar text-sidebar-foreground md:block">
+          <nav aria-label="Main menu">
+            <NavList items={nav} />
+          </nav>
+        </aside>
+        <div className="flex min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] min-w-0 flex-col">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[var(--content-max)] flex-1 px-[max(var(--page-x),env(safe-area-inset-left))] py-6 outline-none"
+          >
+            {children}
+          </main>
+          <footer className="border-t px-[max(var(--page-x),env(safe-area-inset-left))] pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-caption text-muted-foreground">
+            {footer ?? appName}
+          </footer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export { AppShell };

@@ -1,0 +1,15 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
+[Unit]
+Description=Mock Trading daily database dump (and S3 copy when configured)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=docker
+WorkingDirectory=/opt/mock-trading
+# Copied first: a deploy may check out a new commit while this script runs.
+ExecStart=/bin/bash -c 'cp /opt/mock-trading/deploy/backup.sh /tmp/trading-backup.sh && exec /bin/bash /tmp/trading-backup.sh dump'
+TimeoutStartSec=30min
+Nice=10

@@ -1,0 +1,13 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/app/deploy/
+[Unit]
+Description=Mock Trading health check signal for healthchecks.io
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/mock-trading
+# Copied first: a deploy may check out a new commit while this script runs.
+ExecStart=/bin/bash -c 'cp /opt/mock-trading/deploy/notify.sh /tmp/trading-notify.sh && exec /bin/bash /tmp/trading-notify.sh health'
+TimeoutStartSec=2min

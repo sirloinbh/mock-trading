@@ -1,0 +1,137 @@
+// Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, test } from 'vitest';
+
+import { DayLogIcon, HomeIcon } from '../../lib/icons';
+import { DARK_ONLY } from '../../lib/theme-config';
+import { AppShell, type NavItem } from './app-shell';
+
+const nav: NavItem[] = [
+  { to: '/', label: 'Overview', icon: HomeIcon },
+  { to: '/journal', label: 'Journal', icon: DayLogIcon },
+];
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppShell appName="Sample App" nav={nav}>
+        <h1>Page</h1>
+      </AppShell>
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  document.documentElement.className = '';
+  localStorage.clear();
+});
+
+test('the frame has a skip link, the home link, a main region and a footer', () => {
+  renderAt('/');
+  expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main');
+  expect(screen.getByRole('link', { name: 'Sample App' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('main')).toContainElement(screen.getByRole('heading', { level: 1, name: 'Page' }));
+  expect(screen.getByRole('contentinfo')).toHaveTextContent('Sample App');
+});
+
+test('the sidebar menu marks the current page', () => {
+  renderAt('/journal');
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  expect(within(menu).getByRole('link', { name: 'Journal' })).toHaveAttribute('aria-current', 'page');
+  expect(within(menu).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+});
+
+test('the menu button opens the menu as a sheet, and choosing a page closes it', () => {
+  renderAt('/');
+  fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+  const sheet = screen.getByRole('dialog', { name: 'Sample App' });
+  fireEvent.click(within(sheet).getByRole('link', { name: 'Journal' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Journal' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+test.skipIf(DARK_ONLY)('the mode menu switches to dark and remembers it', () => {
+  renderAt('/');
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Theme: System' }), { key: 'Enter' });
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Dark' }));
+  expect(document.documentElement).toHaveClass('dark');
+  expect(localStorage.getItem('theme')).toBe('dark');
+  expect(screen.getByRole('button', { name: 'Theme: Dark' })).toBeInTheDocument();
+});
+
+test.runIf(DARK_ONLY)('a dark-only app has no mode menu', () => {
+  renderAt('/');
+  expect(screen.queryByRole('button', { name: /Theme/ })).toBeNull();
+});
+
+test('the sidebar and the content height include the top safe-area inset the header adds (#686)', () => {
+  renderAt('/');
+  const sidebar = document.querySelector('aside');
+  expect(sidebar).toHaveClass('top-[calc(3.5rem+env(safe-area-inset-top))]', 'h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]');
+  expect(screen.getByRole('main').parentElement).toHaveClass('min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]');
+});
+
+test('the top bar shows the app icon, not the app name; the home link is named by the app name and has a 44px press area (#57)', () => {
+  renderAt('/');
+  const header = screen.getByRole('banner');
+  const home = within(header).getByRole('link', { name: 'Sample App' });
+  expect(home).toHaveAttribute('href', '/');
+  expect(home).toHaveAttribute('title', 'Sample App');
+  expect(home.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  expect(home).toHaveClass('min-h-11', 'min-w-11', 'cursor-pointer', 'pointer-coarse:min-h-12', 'pointer-coarse:min-w-12');
+  expect(header).not.toHaveTextContent('Sample App');
+});
+
+test('the app name stays as the menu sheet title and the footer text (#57)', () => {
+  renderAt('/');
+  expect(screen.getByRole('contentinfo')).toHaveTextContent('Sample App');
+  fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+  expect(screen.getByRole('dialog', { name: 'Sample App' })).toBeInTheDocument();
+});
+
+test('menu items are 40px tall, 48px on touch screens (ui-spec)', () => {
+  renderAt('/');
+  const sidebar = document.querySelector('aside') as HTMLElement;
+  const item = within(sidebar).getAllByRole('link')[0];
+  expect(item).toHaveClass('min-h-10', 'pointer-coarse:min-h-12');
+});
+
+test('the top bar and the footer use the page padding and honour the side safe areas (ui-spec)', () => {
+  renderAt('/');
+  const row = screen.getByRole('banner').firstElementChild;
+  expect(row).toHaveClass('pr-[max(env(safe-area-inset-right),var(--page-x))]', 'pl-[max(env(safe-area-inset-left),var(--page-x))]');
+  expect(screen.getByRole('contentinfo')).toHaveClass('px-[max(var(--page-x),env(safe-area-inset-left))]');
+});
+
+test('an item with activePaths is the current page on those paths and below them, and only there (#104)', () => {
+  const grouped: NavItem[] = [
+    { to: '/', label: 'Overview', icon: HomeIcon },
+    { to: '/profile', label: 'Profile', icon: DayLogIcon, activePaths: ['/educations', '/careers'] },
+  ];
+  const mark = (path: string) => {
+    const view = render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppShell appName="Sample App" nav={grouped}>
+          <h1>Page</h1>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    const menu = within(view.getByRole('navigation', { name: 'Main menu' }));
+    const current = menu
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.textContent);
+    view.unmount();
+    return current;
+  };
+  expect(mark('/profile')).toEqual(['Profile']);
+  expect(mark('/educations')).toEqual(['Profile']);
+  expect(mark('/careers/7/edit')).toEqual(['Profile']);
+  // A similar prefix is another page, and the home item stays marked only on '/'.
+  expect(mark('/careers-old')).toEqual([]);
+  expect(mark('/')).toEqual(['Overview']);
+});

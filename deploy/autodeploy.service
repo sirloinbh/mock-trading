@@ -1,0 +1,15 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
+[Unit]
+Description=Mock Trading pull-based deployment of origin/main
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=docker
+WorkingDirectory=/opt/mock-trading
+# Copied first: the deploy checks out a new commit while this script runs.
+ExecStart=/bin/bash -c 'cp /opt/mock-trading/deploy/autodeploy.sh /tmp/trading-autodeploy.sh && exec /bin/bash /tmp/trading-autodeploy.sh'
+TimeoutStartSec=45min
+Nice=10

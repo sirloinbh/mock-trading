@@ -1,0 +1,416 @@
+// Managed file. Edit it in sirloinbh/project-standards templates/app/backend/test/
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { levelDates } from '@sirloinbh/goal-levels';
+import express from 'express';
+import { Pool } from 'pg';
+
+import { errorHandler } from '../src/standard/http.js';
+import {
+  buildLadder,
+  currentLevelOf,
+  firstPlan,
+  type LevelMetric,
+  levelSetupInput,
+  registerLevelRoutes,
+  subGoalStatus,
+} from '../src/standard/level.js';
+import { withApi } from './standard/api.js';
+
+// The Level menu module (project-standards #1268, ADR-0032). Every number here is made up.
+const dates = levelDates({ lv0Start: '2026-11-29', lv1Start: '2027-01-01' });
+const lift: LevelMetric = {
+  id: 1,
+  key: 'lift',
+  label: 'Lift total',
+  kind: 'curve',
+  direction: 'up',
+  unit: 'kg',
+  roundingUnit: 5,
+  curve: 'linear',
+  baseline: 100,
+  final: 210,
+  table: null,
+  bandMin: null,
+  bandMax: null,
+  items: [],
+};
+const weight: LevelMetric = {
+  ...lift,
+  id: 2,
+  key: 'weight',
+  label: 'Weight',
+  kind: 'hold',
+  curve: null,
+  baseline: null,
+  final: null,
+  bandMin: 60,
+  bandMax: 62,
+};
+const books: LevelMetric = {
+  ...lift,
+  id: 3,
+  key: 'books',
+  label: 'Books',
+  kind: 'milestone',
+  curve: null,
+  items: [
+    { key: 'a', title: 'Book A', level: 1 },
+    { key: 'b', title: 'Book B', level: 1 },
+    { key: 'c', title: 'Book C', level: 2 },
+  ],
+};
+const result = (
+  id: number,
+  metricId: number,
+  level: number,
+  value: number,
+  measuredOn: string,
+  itemKey: string | null = null,
+) => ({ id, metricId, level, value, measuredOn, itemKey });
+
+test('the current level is 0 before Lv1, the level whose dates hold today, and 11 after the end', () => {
+  assert.equal(currentLevelOf(dates, '2026-12-15'), 0);
+  assert.equal(currentLevelOf(dates, '2027-01-01'), 1);
+  assert.equal(currentLevelOf(dates, '2031-07-01'), 5);
+  assert.equal(currentLevelOf(dates, '2040-01-01'), 11);
+});
+
+test('version 1 takes the curve targets, leaves hold targets empty and puts milestone items on their level', () => {
+  const plan = firstPlan([lift, weight, books], dates);
+  assert.deepEqual(
+    plan.filter((p) => p.metricId === 1).map((p) => p.target),
+    [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210],
+  );
+  assert.ok(plan.filter((p) => p.metricId === 2).every((p) => p.target === null));
+  assert.deepEqual(
+    plan
+      .filter((p) => p.metricId === 3 && p.items.length)
+      .map((p) => [p.level, p.items.map((i) => i.key)]),
+    [
+      [1, ['a', 'b']],
+      [2, ['c']],
+    ],
+  );
+  assert.throws(
+    () => firstPlan([{ ...lift, baseline: null }], dates),
+    /baseline and final value of Lift total/,
+  );
+});
+
+test('a level is rated by its lowest metric, only when every curve and hold metric has a result', () => {
+  const metrics = [lift, weight, books];
+  const plan = firstPlan(metrics, dates);
+  const results = [
+    result(1, 1, 1, 112, '2027-03-01'),
+    result(2, 2, 1, 61, '2027-03-01'),
+    result(3, 3, 1, 1, '2027-02-01', 'a'),
+  ];
+  const lv1 = buildLadder(metrics, plan, results, dates)[1];
+  assert.equal(lv1.metrics[0].rate, 1.2);
+  assert.equal(lv1.metrics[1].rate, 1);
+  assert.equal(lv1.metrics[2].rate, 0.5, 'one of the two Lv1 books is done');
+  assert.equal(lv1.rate, 0.5);
+  assert.equal(lv1.status, 'missed');
+
+  const done = buildLadder(
+    metrics,
+    plan,
+    [...results, result(4, 3, 1, 1, '2027-04-01', 'b')],
+    dates,
+  )[1];
+  assert.equal(done.rate, 1);
+  assert.equal(done.status, 'met');
+  assert.equal(done.late, false);
+
+  const lv2 = buildLadder(metrics, plan, [result(5, 1, 2, 125, '2028-02-01')], dates)[2];
+  assert.equal(lv2.rate, null, 'the hold metric has no Lv2 result yet');
+});
+
+test('the latest result counts, a result on or after the end date is late, and down metrics rate the same way', () => {
+  const pace: LevelMetric = {
+    ...lift,
+    id: 9,
+    key: 'pace',
+    direction: 'down',
+    baseline: 400,
+    final: 290,
+    roundingUnit: 10,
+  };
+  const plan = firstPlan([pace], dates);
+  const lv1Target = plan.find((p) => p.level === 1)?.target ?? 0;
+  const rows = buildLadder(
+    [pace],
+    plan,
+    [result(1, 9, 1, 395, '2027-05-01'), result(2, 9, 1, lv1Target, '2028-01-01')],
+    dates,
+  );
+  assert.equal(rows[1].rate, 1);
+  assert.equal(rows[1].late, true);
+});
+
+test('a sub-goal with a target is rated from the previous level target of its metric', () => {
+  const plan = firstPlan([lift], dates);
+  const goal = {
+    id: 1,
+    level: 2,
+    block: 1,
+    title: 'Plan 1',
+    startDate: '2028-01-01',
+    deadline: '2028-03-24',
+    metricId: 1,
+    target: 115,
+    actual: 114,
+    done: false,
+  };
+  assert.equal(subGoalStatus(goal, [lift], plan), 'partial');
+  assert.equal(subGoalStatus({ ...goal, actual: null }, [lift], plan), null);
+});
+
+test('the setup input names the field of each problem in English', () => {
+  const parsed = levelSetupInput.safeParse({
+    lv0Start: '2027-01-01',
+    lv1Start: '2026-01-01',
+    metrics: [
+      { key: 'x', label: 'X', kind: 'curve' },
+      { key: 'x', label: 'Y', kind: 'hold' },
+    ],
+  });
+  assert.equal(parsed.success, false);
+  const issues = parsed.error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`) ?? [];
+  assert.ok(issues.includes('metrics.0.curve: Choose a curve.'));
+  assert.ok(
+    issues.includes('metrics.1.bandMin: Enter a band whose lowest value is not above its highest.'),
+  );
+  assert.ok(issues.includes('lv1Start: Lv1 must start after Lv0.'));
+  assert.ok(issues.includes('metrics.1.key: Metric keys must be different.'));
+});
+
+test('a migration that creates the Level tables is an unchanged copy of standard/level-tables.sql', () => {
+  const source = readFileSync(
+    join(import.meta.dirname, '../src/standard/level-tables.sql'),
+    'utf8',
+  ).replace(/\r\n/g, '\n');
+  const dir = join(import.meta.dirname, '../../database/migrations');
+  const copies = (existsSync(dir) ? readdirSync(dir) : [])
+    .filter((name) => name.endsWith('.sql'))
+    .map((name) => ({ name, sql: readFileSync(join(dir, name), 'utf8').replace(/\r\n/g, '\n') }))
+    .filter((m) => /CREATE TABLE IF NOT EXISTS goal_metrics\b/.test(m.sql));
+  assert.ok(
+    copies.length <= 1,
+    `only one migration creates the Level tables: ${copies.map((c) => c.name).join(', ')}`,
+  );
+  for (const copy of copies)
+    assert.equal(
+      copy.sql,
+      source,
+      `${copy.name} differs from backend/src/standard/level-tables.sql`,
+    );
+});
+
+test(
+  'the Level routes keep a plan, its results, changes, re-plans, sub-goals and links',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const schema = `level_test_${process.pid}_${Date.now()}`;
+    const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const pool = new Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    t.after(async () => {
+      await pool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    });
+    await pool.query(
+      readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8'),
+    );
+    const app = express();
+    app.use(express.json());
+    registerLevelRoutes(app, pool);
+    app.use(errorHandler);
+
+    await withApi(app, async (call) => {
+      const empty = await call('/api/level');
+      assert.equal(empty.status, 200);
+      assert.equal(empty.data.fixed, false);
+
+      const setup = {
+        lv0Start: '2020-01-01',
+        lv1Start: '2021-01-01',
+        metrics: [
+          {
+            key: 'lift',
+            label: 'Lift total',
+            kind: 'curve',
+            unit: 'kg',
+            roundingUnit: 5,
+            curve: 'linear',
+            final: 210,
+          },
+          {
+            key: 'books',
+            label: 'Books',
+            kind: 'milestone',
+            items: [{ key: 'a', title: 'Book A', level: 1 }],
+          },
+        ],
+      };
+      assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
+      const draft = (await call('/api/level')).data as { metrics: { id: number; key: string }[] };
+      const liftId = draft.metrics.find((m) => m.key === 'lift')?.id ?? 0;
+      const booksId = draft.metrics.find((m) => m.key === 'books')?.id ?? 0;
+
+      assert.equal(
+        (await call('/api/level/plan', { method: 'POST' })).status,
+        400,
+        'no baseline and no Lv0 result yet',
+      );
+      assert.equal(
+        (
+          await call('/api/level/results', {
+            method: 'POST',
+            body: { metricId: liftId, level: 0, value: 100, measuredOn: '2020-06-01' },
+          })
+        ).status,
+        201,
+      );
+      const fixed = await call('/api/level/plan', { method: 'POST' });
+      assert.equal(fixed.status, 200);
+      assert.equal(fixed.data.version, 1);
+      assert.equal((await call('/api/level/plan', { method: 'POST' })).status, 409);
+      assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 409);
+
+      assert.equal(
+        (
+          await call('/api/level/results', {
+            method: 'POST',
+            body: {
+              metricId: booksId,
+              level: 1,
+              value: 1,
+              measuredOn: '2021-02-01',
+              itemKey: 'zzz',
+            },
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          await call('/api/level/results', {
+            method: 'POST',
+            body: { metricId: booksId, level: 1, value: 1, measuredOn: '2021-02-01', itemKey: 'a' },
+          })
+        ).status,
+        201,
+      );
+      assert.equal(
+        (
+          await call('/api/level/results', {
+            method: 'POST',
+            body: { metricId: liftId, level: 1, value: 130, measuredOn: '2021-06-01' },
+          })
+        ).status,
+        201,
+      );
+      assert.equal(
+        (
+          await call('/api/level/results', {
+            method: 'POST',
+            body: { metricId: liftId, level: 1, value: 130, measuredOn: '2999-01-01' },
+          })
+        ).status,
+        400,
+      );
+
+      const changed = await call('/api/level/targets', {
+        method: 'POST',
+        body: { metricId: liftId, level: 2, target: 125, reason: 'Made-up change' },
+      });
+      assert.equal(changed.status, 200);
+      assert.equal(changed.data.version, 2);
+      const replanned = await call('/api/level/replan', {
+        method: 'POST',
+        body: { metricId: liftId, reason: 'Ahead of plan' },
+      });
+      assert.equal(replanned.status, 200);
+      const view = replanned.data as {
+        version: number;
+        plan: { metricId: number; level: number; target: number }[];
+        revisions: { field: string; from: string; to: string }[];
+        ladder: { level: number; status: string | null }[];
+      };
+      assert.equal(view.version, 3);
+      assert.equal(
+        view.plan.find((p) => p.metricId === liftId && p.level === 11)?.target,
+        210,
+        'the final value stays',
+      );
+      assert.equal(
+        view.plan.find((p) => p.metricId === liftId && p.level === 1)?.target,
+        110,
+        'levels up to the latest result stay',
+      );
+      assert.deepEqual(
+        view.revisions.map((r) => r.field),
+        ['Re-plan from Lv1', 'Target'],
+      );
+      assert.equal(view.revisions[1].from, '120 kg');
+      assert.equal(
+        view.ladder[1].status,
+        'met',
+        'the lift is over its target, but the level takes the lowest rate',
+      );
+
+      const goal = await call('/api/level/sub-goals', {
+        method: 'POST',
+        body: {
+          level: 1,
+          block: 1,
+          title: 'Plan 1',
+          startDate: '2021-01-01',
+          deadline: '2021-03-25',
+        },
+      });
+      assert.equal(goal.status, 201);
+      assert.equal(
+        (
+          await call(`/api/level/sub-goals/${goal.data.id}`, {
+            method: 'PUT',
+            body: {
+              level: 1,
+              block: 1,
+              title: 'Plan 1',
+              startDate: '2021-01-01',
+              deadline: '2021-03-25',
+              done: true,
+            },
+          })
+        ).status,
+        200,
+      );
+      const link = {
+        level: 1,
+        targetProject: 'other-app',
+        targetLevel: 1,
+        kind: 'related',
+        label: 'Other goal',
+      };
+      assert.equal((await call('/api/level/links', { method: 'POST', body: link })).status, 201);
+      assert.equal((await call('/api/level/links', { method: 'POST', body: link })).status, 409);
+      const final = (await call('/api/level')).data as {
+        subGoals: { done: boolean }[];
+        links: unknown[];
+      };
+      assert.equal(final.subGoals[0].done, true);
+      assert.equal(final.links.length, 1);
+      assert.equal((await call('/api/level/sub-goals/999999', { method: 'DELETE' })).status, 404);
+    });
+  },
+);

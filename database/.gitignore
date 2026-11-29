@@ -1,0 +1,4 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/app/database/
+*.sql.gz
+backups/
+.env

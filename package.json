@@ -1,0 +1,57 @@
+{
+  "name": "mock-trading",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "build": "npm run build -w frontend && npm run build -w backend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "test:e2e": "playwright test",
+    "db:migrate": "npm run db:migrate -w backend --",
+    "contract:sync": "node scripts/contract.mjs sync",
+    "contract:check": "node scripts/contract.mjs",
+    "openapi": "npm run openapi -w backend",
+    "skills:sync": "node scripts/claude-skills.mjs sync",
+    "skills:check": "node scripts/claude-skills.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "npm run typecheck --workspaces && tsc -p e2e/tsconfig.json",
+    "check": "npm run format:check && npm run lint && npm run contract:check && npm run skills:check && npm run typecheck && npm test && npm run build",
+    "standards:check": "node .standards/check.mjs",
+    "knip": "knip"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "@sirloinbh/eslint-config": "1.2.0",
+    "@sirloinbh/prettier-config": "1.0.0",
+    "@sirloinbh/tsconfig": "1.0.0",
+    "@types/node": "24.19.2",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "16.5.0",
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.73.0",
+    "eslint-plugin-jsx-a11y-x": "0.2.0",
+    "eslint-plugin-react-refresh": "0.5.7",
+    "eslint-plugin-simple-import-sort": "14.0.0",
+    "knip": "6.41.0",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "@lhci/cli": "0.16.1",
+    "concurrently": "9.2.5"
+  },
+  "engines": {
+    "node": "24.21.0",
+    "npm": "11.19.0"
+  },
+  "packageManager": "npm@11.19.0",
+  "overrides": {
+    "playwright-core": "1.63.0"
+  }
+}
