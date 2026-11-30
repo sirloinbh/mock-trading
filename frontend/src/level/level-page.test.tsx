@@ -113,6 +113,11 @@ test('before the plan is fixed the setup screen shows the computed targets and s
 
   expect(await screen.findByText('Lv0 setup')).toBeTruthy();
   expect(screen.getByText(/Lv0 100 kg · Lv1 110 kg/)).toBeTruthy();
+  // Each date has a visible label tied to its input (#1282), not only an aria-label.
+  for (const name of ['Lv0 starts on', 'Lv1 starts on']) {
+    const label = screen.getByText(name, { selector: 'label' });
+    expect(document.getElementById(label.getAttribute('for') ?? '')).toBe(screen.getByRole('textbox', { name }));
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/level/setup')).toBe(true));
   const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/setup')?.[1]?.body));

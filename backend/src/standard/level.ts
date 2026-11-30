@@ -423,6 +423,76 @@ async function metricById(db: Db, id: number) {
   return metric;
 }
 
+// ---- Backup (#1283) -------------------------------------------------------------------------------------------------
+// The app's own JSON backup carries the Level data as an optional `level` section:
+//
+//   data.level = await exportLevel(client);                        // in the backup snapshot
+//   level: levelBackup.optional(),                                 // in the app's backup schema
+//   if (backup.level) summary.level = await restoreLevel(client, backup.level, mode); // in the restore transaction
+//
+// Rows are stored as the tables hold them (to_jsonb), ids included, so plans, results, revisions and sub-goals keep
+// pointing at their metric. A file without the section leaves the Level tables unchanged.
+
+/** The Level tables in foreign-key order: a table only points at tables before it. */
+export const LEVEL_TABLES = ['goal_settings', 'goal_metrics', 'level_plans', 'level_results', 'plan_revisions', 'sub_goals', 'goal_links'] as const;
+export type LevelTable = (typeof LEVEL_TABLES)[number];
+
+const backupRows = z.array(z.record(z.string(), z.unknown()), { error: 'Each Level table in the backup is a list of rows.' }).max(100_000, 'A Level table in the backup has too many rows.');
+
+/** The `level` section of an app backup. Postgres checks every value again on restore. */
+export const levelBackup = z.object(
+  {
+    version: z.literal(1, { error: 'This Level backup version is not supported.' }),
+    tables: z.object(Object.fromEntries(LEVEL_TABLES.map((t) => [t, t === 'goal_settings' ? backupRows.max(1, 'The Level settings hold one row.') : backupRows])) as Record<LevelTable, typeof backupRows>),
+  },
+  { error: 'The Level section of the backup is not valid.' },
+);
+export type LevelBackup = z.output<typeof levelBackup>;
+export type LevelRestoreSummary = { restored: boolean; deleted: number; added: Record<LevelTable, number> };
+
+/** Every Level row, ids included. Call it inside the backup's snapshot transaction. */
+export async function exportLevel(db: Db): Promise<LevelBackup> {
+  const tables = {} as LevelBackup['tables'];
+  for (const t of LEVEL_TABLES) tables[t] = (await db.query(`SELECT to_jsonb(t) AS row FROM ${t} t ORDER BY id`)).rows.map((r) => r.row);
+  return { version: 1, tables };
+}
+
+const countAll = async (db: Db) => {
+  let n = 0;
+  for (const t of LEVEL_TABLES) n += Number((await db.query(`SELECT count(*) AS n FROM ${t}`)).rows[0].n);
+  return n;
+};
+
+/**
+ * Restores a `level` section inside the caller's transaction. `replace` deletes the Level rows first; `merge` restores
+ * only while the Level tables are empty (one goal per app, so two plans are never mixed) and otherwise skips the
+ * section with restored: false. Ids are kept and the id counters move past them.
+ */
+export async function restoreLevel(db: Db, backup: LevelBackup, mode: 'replace' | 'merge' = 'replace'): Promise<LevelRestoreSummary> {
+  const added = Object.fromEntries(LEVEL_TABLES.map((t) => [t, 0])) as Record<LevelTable, number>;
+  await db.query(`LOCK TABLE ${LEVEL_TABLES.join(', ')} IN EXCLUSIVE MODE`);
+  const existing = await countAll(db);
+  if (mode === 'merge' && existing > 0) return { restored: false, deleted: 0, added };
+  for (const t of [...LEVEL_TABLES].reverse()) await db.query(`DELETE FROM ${t}`);
+  for (const t of LEVEL_TABLES) {
+    const rows = backup.tables[t];
+    if (rows.length) {
+      // Only the columns the file has, so a column added later takes its default for an older file.
+      const keys = new Set(rows.flatMap((r) => Object.keys(r)));
+      const columns = (await db.query('SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position', [t])).rows
+        .map((r) => String(r.column_name))
+        .filter((c) => keys.has(c))
+        .map((c) => `"${c}"`)
+        .join(', ');
+      if (!columns) throw new HttpError(400, `The Level backup rows of ${t} have no known column.`);
+      await db.query(`INSERT INTO ${t} (${columns}) OVERRIDING SYSTEM VALUE SELECT ${columns} FROM jsonb_populate_recordset(NULL::${t}, $1::jsonb)`, [JSON.stringify(rows)]);
+      added[t] = rows.length;
+    }
+    if (t !== 'goal_settings') await db.query(`SELECT setval(pg_get_serial_sequence('${t}', 'id'), coalesce(max(id), 1), max(id) IS NOT NULL) FROM ${t}`);
+  }
+  return { restored: true, deleted: existing, added };
+}
+
 // ---- Routes ---------------------------------------------------------------------------------------------------------
 
 export const levelOperations: Record<string, Operation> = {

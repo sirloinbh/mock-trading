@@ -14,7 +14,7 @@ export const APPS: AppLink[] = [
   { name: 'workout-memo', label: 'FORM · My Workout Log', href: 'https://workout-memo.daysofme.com/' },
   { name: 'study-log', label: 'Study Log', href: 'https://study-log.daysofme.com/' },
   { name: 'health-log', label: 'Diet, Sleep and Health Log', href: 'https://health-log.daysofme.com/' },
-  { name: 'life-journal', label: 'Reviews & Diary', href: 'https://life-journal.daysofme.com/' },
+  { name: 'life-journal', label: 'Life Journal', href: 'https://life-journal.daysofme.com/' },
   { name: 'money-ledger', label: 'Ledger, Assets, Mock Trading', href: 'https://money-ledger.daysofme.com/' },
   { name: 'cert-manager', label: 'Cert Manager', href: 'https://cert-manager.daysofme.com/' },
   { name: 'plan-routine', label: 'Plan · Practice · Routine · Feedback', href: 'https://plan-routine.daysofme.com/' },
