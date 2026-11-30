@@ -3,6 +3,7 @@ import express from 'express';
 import type { Pool } from 'pg';
 import { types } from 'pg';
 
+import { benchmarkRouter } from './benchmark.js';
 import { mockAccountsRouter } from './mock/accounts.js';
 import { mockHoldingsRouter } from './mock/holdings.js';
 import { addNextDayRoute, mockQuestionsRouter } from './mock/long-hold.js';
@@ -10,6 +11,8 @@ import { mockOrdersRouter } from './mock/orders.js';
 import { mockAccountPositionsRouter, mockPositionsRouter } from './mock/positions.js';
 import { mockQuotesRouter } from './mock/quotes.js';
 import { mockSnapshotsRouter } from './mock/snapshots.js';
+import { type NewsLog, newsRouter, type NewsSource } from './news/index.js';
+import { type PickDeps, picksRouter } from './picks/index.js';
 import { type PriceLog, type PriceSources, pricesRouter } from './prices/index.js';
 import type { KisSource } from './prices/kis.js';
 import { registerHealthRoutes } from './routes/health.js';
@@ -36,6 +39,11 @@ type AppOptions = {
   priceLog?: PriceLog;
   // #305 Live prices and the order book (KIS). None by default: /api/mock/quotes then answers 503.
   kis?: KisSource;
+  // #306 Economy news source. None by default: the manual fetch then answers 503.
+  news?: NewsSource;
+  newsLog?: NewsLog;
+  // #308 The daily pick's Claude client and buy. None by default: the manual run then answers 503.
+  pick?: PickDeps;
 };
 
 export function createApp(pool: Pool, options: AppOptions = {}) {
@@ -58,6 +66,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use('/api/mock/accounts/:accountId/orders', mockOrdersRouter(pool, today));
   app.use('/api/mock/accounts/:accountId/holdings', mockHoldingsRouter(pool, today));
   app.use('/api/mock/accounts/:accountId/snapshots', mockSnapshotsRouter(pool));
+  app.use('/api/mock/accounts/:accountId/return', benchmarkRouter(pool, today));
   app.use('/api/mock/accounts', mockAccountsRouter(pool));
   app.use('/api/mock/quotes', mockQuotesRouter(pool, options.kis));
   app.use(
@@ -79,6 +88,17 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
       log: options.priceLog ?? (() => undefined),
     }),
   );
+  // Economy news and the daily Claude pick (#9).
+  app.use(
+    '/api/news',
+    newsRouter(pool, {
+      source: options.news,
+      today,
+      now,
+      log: options.newsLog ?? (() => undefined),
+    }),
+  );
+  app.use('/api/picks', picksRouter(pool, { deps: options.pick, today, now }));
   app.use('/api', notFound);
   app.use(createErrorHandler({ fields: true })); // fields: a validation 400 also lists the invalid fields by path (#674)
   return app;
