@@ -2,9 +2,18 @@ import { Pool } from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { createApp } from './app.js';
+import { baseRateSourceFromEnv, benchmarkQueue } from './benchmark-fetch.js';
 import { dayTradeQueue } from './mock/day-trade.js';
 import { longHoldQueue } from './mock/long-hold.js';
 import { snapshotOpenAccount } from './mock/snapshots.js';
+import { logNewsEvent, newsQueue, newsSourceFromEnv } from './news/index.js';
+import {
+  claudeFromEnv,
+  logPickEvent,
+  pickBuyDeps,
+  type PickDeps,
+  pickQueue,
+} from './picks/index.js';
 import {
   liveSourceFromEnv,
   logPriceEvent,
@@ -26,6 +35,13 @@ const pool = createPool(new Pool({ connectionString: databaseUrl }));
 const port = Number(process.env.PORT ?? 3113);
 const prices = sourcesFromEnv();
 const kis = liveSourceFromEnv();
+const news = newsSourceFromEnv();
+const claude = claudeFromEnv();
+// #308 The daily pick: Claude plus the all-in buy. Without an Anthropic key there is none. The KakaoTalk message of
+// the buy comes with the Kakao card (#10) as `onBought`.
+const pick: PickDeps | undefined = claude
+  ? { claude, ...pickBuyDeps(pool, kis, () => serviceDate()), log: logPickEvent }
+  : undefined;
 // PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one.
 const mode = process.env.PRICE_JOBS === 'off' ? 'off' : jobsModeFromEnv();
 const jobs = backgroundJobs(mode);
@@ -39,6 +55,9 @@ const server = createApp(pool, {
   prices,
   priceLog: logPriceEvent,
   kis,
+  news,
+  newsLog: logNewsEvent,
+  pick,
 }).listen(port, host, () => console.log(`API http://${host}:${port}`));
 // Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
 // retried with a new PgBoss a few times (runtime.ts START_RETRY_DELAYS_MS).
@@ -50,6 +69,12 @@ void jobs.start(
       [
         // After each daily fetch the open mock account's value is saved for the return chart (#54).
         priceQueue(pool, prices, logPriceEvent, (now) => snapshotOpenAccount(pool, now)),
+        // #306 Economy headlines at 07:30 on weekdays, for the daily pick.
+        newsQueue(pool, news, logNewsEvent),
+        // #308 Claude's pick and the all-in buy at 08:00 on weekdays, after the news fetch.
+        pickQueue(pool, pick),
+        // #294 The Bank of Korea base rate for the deposit comparison.
+        benchmarkQueue(pool, baseRateSourceFromEnv(), logPriceEvent),
         // #309 Day trades are sold at +5% or -3% every minute during market hours. No notify hook yet: the
         // KakaoTalk message of each sale comes with the Kakao card (#10) as `onSold`.
         dayTradeQueue(pool, kis, () => serviceDate(), { log: logPriceEvent }),

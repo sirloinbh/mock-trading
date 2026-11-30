@@ -1,10 +1,13 @@
 // The API's operation table (project-standards #679). The document is built by the managed standard/openapi.ts
 // from Zod schemas (z.toJSONSchema), so this file holds only what is specific to the app. `npm run openapi -w backend`
 // writes docs/openapi.json; a test fails when it is out of date or when the table and the routes differ.
+import * as benchmark from './benchmark.js';
 import * as accountsModule from './mock/accounts.js';
 import * as longHold from './mock/long-hold.js';
 import * as orders from './mock/orders.js';
 import * as positions from './mock/positions.js';
+import * as news from './news/router.js';
+import * as picks from './picks/router.js';
 import * as prices from './prices/router.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
@@ -105,6 +108,31 @@ const table: Record<string, Operation> = {
     summary: 'Close a mock trading account and open a new one',
     body: ['MockAccountBody', accountsModule.accountBody],
     status: [200, 400, 404, 409],
+  },
+  [`GET ${accounts}/:accountId/return`]: {
+    summary: 'Get the time-weighted return of a mock trading account for a period',
+    query: benchmark.returnQuery,
+    status: [200, 400, 404],
+  },
+  'GET /api/news': {
+    summary: 'List the economy news headlines stored on a date (default today)',
+    query: news.listQuery,
+    status: [200, 400],
+  },
+  'POST /api/news/fetch': {
+    summary: 'Fetch and store the economy news headlines now',
+    // 503: no news source is configured.
+    status: [200, 503],
+  },
+  'GET /api/picks': {
+    summary: 'Get the Claude pick of a date (default today) with the news behind it',
+    query: picks.dateQuery,
+    status: [200, 400],
+  },
+  'POST /api/picks/run': {
+    summary: 'Run the daily pick now: ask Claude, store the pick and place the all-in buy',
+    // 503: no Claude client is configured.
+    status: [200, 503],
   },
   'GET /api/prices/securities': {
     summary: 'Search the securities by name or symbol',

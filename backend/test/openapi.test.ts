@@ -23,12 +23,15 @@ const mounts: Record<string, string[]> = {
     `${accounts}/:accountId/orders`,
     `${accounts}/:accountId/holdings`,
     `${accounts}/:accountId/snapshots`,
+    `${accounts}/:accountId/return`,
     accounts,
     '/api/mock/quotes',
     `${accounts}/:accountId/positions`,
     '/api/mock/positions',
     `${accounts}/:accountId/next-day-questions`,
     '/api/prices',
+    '/api/news',
+    '/api/picks',
   ],
 };
 function walk(stack: Layer[], prefix: string): string[] {
