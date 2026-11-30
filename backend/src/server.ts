@@ -1,21 +1,69 @@
 import { Pool } from 'pg';
+import { PgBoss } from 'pg-boss';
 
 import { createApp } from './app.js';
+import { dayTradeQueue } from './mock/day-trade.js';
+import { longHoldQueue } from './mock/long-hold.js';
+import { snapshotOpenAccount } from './mock/snapshots.js';
+import {
+  liveSourceFromEnv,
+  logPriceEvent,
+  PRICE_QUEUE,
+  priceQueue,
+  sourcesFromEnv,
+} from './prices/index.js';
+import { HOLIDAY_QUEUE, holidayQueue } from './prices/krx-calendar.js';
+import { serviceDate } from './routes/shared.js';
+import { backgroundJobs, shutdownOnce } from './runtime.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
+import { jobBossOptions, jobsModeFromEnv, startJobs } from './standard/jobs.js';
 
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error('DATABASE_URL is required');
 // createPool adds the error listeners: a lost connection, idle or inside a transaction, is logged, not a crash.
-const pool = createPool(new Pool({ connectionString: process.env.DATABASE_URL }));
+const pool = createPool(new Pool({ connectionString: databaseUrl }));
 const port = Number(process.env.PORT ?? 3113);
+const prices = sourcesFromEnv();
+const kis = liveSourceFromEnv();
+// PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one.
+const mode = process.env.PRICE_JOBS === 'off' ? 'off' : jobsModeFromEnv();
+const jobs = backgroundJobs(mode);
 // The shared sign-in: open without AUTH_INTERNAL_URL only in explicit local mode (#667), which also keeps the
 // listener on 127.0.0.1 (listenHost) so another machine on the network cannot reach the open API.
 const auth = sharedAuth();
 const host = listenHost(auth !== undefined);
-const server = createApp(pool, { auth }).listen(port, host, () =>
-  console.log(`API http://${host}:${port}`),
+const server = createApp(pool, {
+  auth,
+  jobsStatus: jobs.status,
+  prices,
+  priceLog: logPriceEvent,
+  kis,
+}).listen(port, host, () => console.log(`API http://${host}:${port}`));
+// Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
+// retried with a new PgBoss a few times (runtime.ts START_RETRY_DELAYS_MS).
+void jobs.start(
+  () => new PgBoss(jobBossOptions(databaseUrl)),
+  (boss) =>
+    startJobs(
+      boss,
+      [
+        // After each daily fetch the open mock account's value is saved for the return chart (#54).
+        priceQueue(pool, prices, logPriceEvent, (now) => snapshotOpenAccount(pool, now)),
+        // #309 Day trades are sold at +5% or -3% every minute during market hours. No notify hook yet: the
+        // KakaoTalk message of each sale comes with the Kakao card (#10) as `onSold`.
+        dayTradeQueue(pool, kis, () => serviceDate(), { log: logPriceEvent }),
+        // #310 The morning keep-or-sell question of each long hold. Its KakaoTalk message comes with #10 (`onOpened`).
+        longHoldQueue(pool, kis),
+        // #321 The KRX holiday calendar, read from KIS about monthly.
+        holidayQueue(pool, kis, logPriceEvent),
+      ],
+      { mode },
+    ),
+  // A server that was off at 12:00 fetches once when it starts; the handler skips it when nothing is due.
+  // No key: a `singleton` queue allows one running job per key, so a keyed job could overlap the cron's job.
+  (started) => Promise.all([started.send(PRICE_QUEUE, {}), started.send(HOLIDAY_QUEUE, {})]),
 );
-process.on('SIGTERM', () =>
-  server.close(() => {
-    void pool.end();
-  }),
-);
+const shutdown = shutdownOnce(server, jobs, pool);
+process.on('SIGTERM', () => void shutdown());
+process.on('SIGINT', () => void shutdown());

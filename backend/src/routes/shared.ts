@@ -8,4 +8,4 @@ export type Db = Pick<Pool, 'query'>;
 // target with `throw new HttpError(404, 'Textbook not found')` and read path ids with `parseId`.
 // Re-export only what the app uses, so knip finds no unused export (#1271): add `HttpError`, `parseId`,
 // `sendError` or `serviceDate` here with the first route that needs it.
-export { createErrorHandler, notFound, requestLog } from '../standard/http.js';
+export { createErrorHandler, notFound, requestLog, serviceDate } from '../standard/http.js';
