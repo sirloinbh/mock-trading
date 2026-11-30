@@ -3,8 +3,17 @@ import express from 'express';
 import type { Pool } from 'pg';
 import { types } from 'pg';
 
+import { mockAccountsRouter } from './mock/accounts.js';
+import { mockHoldingsRouter } from './mock/holdings.js';
+import { addNextDayRoute, mockQuestionsRouter } from './mock/long-hold.js';
+import { mockOrdersRouter } from './mock/orders.js';
+import { mockAccountPositionsRouter, mockPositionsRouter } from './mock/positions.js';
+import { mockQuotesRouter } from './mock/quotes.js';
+import { mockSnapshotsRouter } from './mock/snapshots.js';
+import { type PriceLog, type PriceSources, pricesRouter } from './prices/index.js';
+import type { KisSource } from './prices/kis.js';
 import { registerHealthRoutes } from './routes/health.js';
-import { createErrorHandler, notFound, requestLog } from './routes/shared.js';
+import { createErrorHandler, notFound, requestLog, serviceDate } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 
@@ -15,7 +24,23 @@ types.setTypeParser(1082, (value) => value);
 
 // Feature routes live in routes/<feature>.ts as register<Feature>Routes(app, pool) and are added
 // here. Each new route also needs an entry in openapi.ts (`npm run openapi -w backend`).
-export function createApp(pool: Pool, options: { auth?: express.RequestHandler } = {}) {
+type AppOptions = {
+  // The shared sign-in session check. None by default: tests and local development run open.
+  auth?: express.RequestHandler;
+  // Read-only background job status (ADR-0018). Mounted after `auth`, so it needs the shared sign-in.
+  jobsStatus?: express.RequestHandler;
+  today?: () => string;
+  now?: () => Date;
+  // Price sources for immediate fetches (#51). None by default: tests and a server without keys fetch nothing.
+  prices?: PriceSources;
+  priceLog?: PriceLog;
+  // #305 Live prices and the order book (KIS). None by default: /api/mock/quotes then answers 503.
+  kis?: KisSource;
+};
+
+export function createApp(pool: Pool, options: AppOptions = {}) {
+  const today = options.today ?? (() => serviceDate());
+  const now = options.now ?? (() => new Date());
   const app = express();
   app.disable('x-powered-by');
   // First, so every request, a 401 from the sign-in included, gets a request ID and one log line (#552).
@@ -27,7 +52,33 @@ export function createApp(pool: Pool, options: { auth?: express.RequestHandler }
   // The shared sign-in (ADR-0015) guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
+  if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   registerHealthRoutes(app, pool);
+  // Mock trading (#8). Specific paths first: each router matches its own sub-path of the account.
+  app.use('/api/mock/accounts/:accountId/orders', mockOrdersRouter(pool, today));
+  app.use('/api/mock/accounts/:accountId/holdings', mockHoldingsRouter(pool, today));
+  app.use('/api/mock/accounts/:accountId/snapshots', mockSnapshotsRouter(pool));
+  app.use('/api/mock/accounts', mockAccountsRouter(pool));
+  app.use('/api/mock/quotes', mockQuotesRouter(pool, options.kis));
+  app.use(
+    '/api/mock/accounts/:accountId/positions',
+    mockAccountPositionsRouter(pool, today, options.kis),
+  );
+  app.use(
+    '/api/mock/positions',
+    mockPositionsRouter(pool, (router) => addNextDayRoute(router, pool, options.kis, now)),
+  );
+  app.use('/api/mock/accounts/:accountId/next-day-questions', mockQuestionsRouter(pool, now));
+  // Security search and quotes, which the mock screens use to pick a security (#51).
+  app.use(
+    '/api/prices',
+    pricesRouter(pool, {
+      sources: options.prices ?? {},
+      today,
+      now,
+      log: options.priceLog ?? (() => undefined),
+    }),
+  );
   app.use('/api', notFound);
   app.use(createErrorHandler({ fields: true })); // fields: a validation 400 also lists the invalid fields by path (#674)
   return app;

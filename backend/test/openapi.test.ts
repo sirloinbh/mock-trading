@@ -9,19 +9,51 @@ import { createApp } from '../src/app.js';
 import { document, operations } from '../src/openapi.js';
 import { buildOpenApi, schemaOf } from '../src/standard/openapi.js';
 
-// Routes are only registered here, never called, so no database is needed.
-const app = () => createApp({} as Pool);
-
-// The registered `METHOD /path` list. Express 5 keeps the top-level routes in `app.router.stack`; this reads them in
-// the test only, so the managed OpenAPI builder does not depend on Express.
-type Layer = { route?: { path: string; methods: Record<string, boolean> } };
-function registeredRoutes(instance: ReturnType<typeof app>) {
-  return (instance as unknown as { router: { stack: Layer[] } }).router.stack.flatMap((layer) =>
-    layer.route
-      ? Object.keys(layer.route.methods).map((m) => `${m.toUpperCase()} ${layer.route!.path}`)
-      : [],
-  );
+type Layer = {
+  route?: { path: string; methods: Record<string, boolean> };
+  handle?: { stack?: Layer[] };
+  matchers?: ((path: string) => unknown)[];
+};
+const accounts = '/api/mock/accounts';
+// Express does not keep the path a router is mounted on, so the mounts are listed here in the order the app
+// registers them, per parent prefix. The walk checks each against the router's own matcher and fails on a
+// mismatch or a leftover, so a changed or new mount cannot slip by.
+const mounts: Record<string, string[]> = {
+  '': [
+    `${accounts}/:accountId/orders`,
+    `${accounts}/:accountId/holdings`,
+    `${accounts}/:accountId/snapshots`,
+    accounts,
+    '/api/mock/quotes',
+    `${accounts}/:accountId/positions`,
+    '/api/mock/positions',
+    `${accounts}/:accountId/next-day-questions`,
+    '/api/prices',
+  ],
+};
+function walk(stack: Layer[], prefix: string): string[] {
+  const expected = [...(mounts[prefix] ?? [])];
+  const found = stack.flatMap((layer) => {
+    if (layer.route) {
+      const path = layer.route.path === '/' ? prefix : prefix + layer.route.path;
+      return Object.keys(layer.route.methods).map((m) => `${m.toUpperCase()} ${path}`);
+    }
+    if (!layer.handle?.stack) return [];
+    const mount = expected.shift();
+    if (!mount || !layer.matchers?.[0]?.(mount))
+      throw new Error(`Router mounted at an unlisted path (expected ${mount}); update mounts`);
+    return walk(layer.handle.stack, prefix + mount);
+  });
+  if (expected.length) throw new Error(`Mounts not registered: ${expected.join(', ')}`);
+  return found;
 }
+function registeredRoutes(instance: ReturnType<typeof app>) {
+  return walk((instance as unknown as { router: { stack: Layer[] } }).router.stack, '');
+}
+
+// Routes are only registered here, never called, so no database is needed. The server always passes a jobs status
+// handler, so a stub stands in for it and GET /api/jobs/status is checked like every other route.
+const app = () => createApp({} as Pool, { jobsStatus: (_req, res) => void res.end() });
 
 test('docs/openapi.json is up to date with the operation table', async () => {
   const committed = JSON.parse(
@@ -118,4 +150,27 @@ test('a request body and a query become components and parameters', () => {
 
 test('a type JSON Schema cannot express fails instead of being skipped', () => {
   assert.throws(() => schemaOf(z.date()), /Date cannot be represented/);
+});
+
+type Responses = Record<
+  string,
+  Record<string, { responses: Record<string, Record<string, unknown>> }>
+>;
+
+test('every guarded route documents 401, 429 and 503; the health check none of them', () => {
+  const paths = document.paths as Responses;
+  for (const [path, methods] of Object.entries(paths)) {
+    for (const [method, op] of Object.entries(methods)) {
+      const codes = Object.keys(op.responses);
+      const expected = path === '/api/health' ? [] : ['401', '429', '503'];
+      for (const code of expected)
+        assert.ok(codes.includes(code), `${method} ${path} lists ${code}`);
+    }
+  }
+});
+
+test('the mock routes list what their handlers answer', () => {
+  const paths = document.paths as Responses;
+  assert.ok('409' in paths['/api/mock/accounts/{accountId}/orders/preview']!.get!.responses);
+  assert.ok('502' in paths['/api/mock/accounts/{accountId}/positions']!.post!.responses);
 });
