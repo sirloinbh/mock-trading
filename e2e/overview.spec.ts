@@ -6,7 +6,11 @@ test('the overview page loads, reaches the API and has no accessibility violatio
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Server connected');
+  await expect(page.getByRole('region', { name: 'Mock trading' })).toBeVisible();
+  await expect(page.getByText('Server connected')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mock trading' }).getByRole('status')).toHaveCount(
+    0,
+  );
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations).toEqual([]);
 });
@@ -14,6 +18,7 @@ test('the overview page loads, reaches the API and has no accessibility violatio
 test('the overview page fits a 360px wide phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Mock trading' })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(360);
 });

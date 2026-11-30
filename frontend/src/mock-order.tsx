@@ -1,0 +1,327 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useId, useRef, useState } from 'react';
+
+import { Button } from './components/ui/button';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
+import { Notice } from './components/ui/notice';
+import { Textarea } from './components/ui/textarea';
+import { formatDecimal, formatWon, sharesOf } from './format';
+import { RequestError, requestJson } from './lib/api';
+import { useNotice } from './lib/use-notice';
+import { MockAllIn } from './mock-all-in';
+import { noteLimit } from './mock-journal';
+import { MockOrderBook } from './mock-order-book';
+import { mockKey } from './mock-query';
+import { refreshReads } from './query-reads';
+import { formatMonthDay, formatPrice } from './quote-format';
+
+// #52 Market buy and sell of one security in the mock account. The server fills at the latest stored close
+// and converts US orders with the latest stored rate; this screen only shows the preview it returns (no
+// amounts are computed here) and sends one request key per order, so a double click fills once.
+
+type Side = 'buy' | 'sell';
+type Preview = {
+  security: { id: number; symbol: string; name: string | null; currency: 'KRW' | 'USD' };
+  price: string | null;
+  priceDate: string | null;
+  priceStale: boolean;
+  fxRate: string | null;
+  fxDate: string | null;
+  amountKrw: number | null;
+  feeKrw: number | null;
+  cashKrw: number;
+  cashAfterKrw: number | null;
+  heldQuantity: string;
+  problem: string | null;
+};
+type Ready = Preview & {
+  price: string;
+  priceDate: string;
+  amountKrw: number;
+  feeKrw: number;
+  cashAfterKrw: number;
+};
+type Placed = { order: { priceDate: string }; cashKrw: number };
+
+const sideNames: Record<Side, string> = { buy: 'Buy', sell: 'Sell' };
+
+/**
+ * The preview as a fillable order, or null. Every field the dialog and the order use is checked here (#197),
+ * so a preview with a missing close date, fee, cash after the order or (for USD) rate is never confirmed.
+ */
+function readyOf(data: Preview): Ready | null {
+  const { price, priceDate, amountKrw, feeKrw, cashAfterKrw } = data;
+  if (
+    data.problem !== null ||
+    price === null ||
+    priceDate === null ||
+    amountKrw === null ||
+    feeKrw === null ||
+    cashAfterKrw === null ||
+    (data.security.currency === 'USD' && data.fxRate === null)
+  ) {
+    return null;
+  }
+  return { ...data, price, priceDate, amountKrw, feeKrw, cashAfterKrw };
+}
+
+/**
+ * A random (version 4) UUID for the order key, or null when the browser cannot make one. `crypto.randomUUID`
+ * exists only in a secure context (HTTPS or localhost); `crypto.getRandomValues` also works on plain HTTP (#197).
+ */
+function newRequestKey(): string | null {
+  const random = globalThis.crypto as Partial<Crypto> | undefined;
+  if (typeof random?.randomUUID === 'function') return random.randomUUID();
+  if (typeof random?.getRandomValues !== 'function') return null;
+  const bytes = random.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 9562 variant
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** Whole shares from 1 to 1,000,000, as the server accepts them; commas are allowed while typing. */
+function parseQuantity(text: string): { quantity: string } | { message: string } {
+  const digits = text.trim().replaceAll(',', '');
+  if (!/^[1-9]\d{0,6}$/.test(digits))
+    return { message: 'Enter the quantity as a whole number of shares' };
+  if (Number(digits) > 1_000_000) return { message: 'Enter 1,000,000 shares or fewer' };
+  return { quantity: digits };
+}
+
+/** After an order (or one whose answer was lost) every mock read loads again (`mockKey`, #213). */
+export function MockOrder({
+  securityId,
+  title,
+  currency,
+}: {
+  securityId: number;
+  title: string;
+  currency?: 'KRW' | 'USD';
+}) {
+  const client = useQueryClient();
+  const ordered = () => void refreshReads(client, mockKey);
+  const [side, setSide] = useState<Side>('buy');
+  const [quantity, setQuantity] = useState('');
+  const [note, setNote] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const [preview, setPreview] = useState<{
+    accountId: number;
+    side: Side;
+    quantity: string;
+    data: Ready;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const notice = useNotice();
+  const { error: showError, status: showStatus } = notice;
+  // Unique ids: a holding (#53) and the security detail can both show an order form on one page.
+  const id = useId();
+  const quantityInput = useRef<HTMLInputElement>(null);
+  // One key per order: kept while the same order is retried (also after closing the dialog, in case the
+  // answer to a filled order was lost), replaced once it filled, was refused or the order changed.
+  const requestKey = useRef<{ order: string; key: string } | undefined>(undefined);
+
+  const check = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const parsed = parseQuantity(quantity);
+    if ('message' in parsed) {
+      setInvalid(true);
+      showError(parsed.message);
+      return;
+    }
+    if (note.length > noteLimit) {
+      showError(`Keep the note to ${noteLimit.toLocaleString('en-US')} characters or fewer`);
+      return;
+    }
+    setInvalid(false);
+    setBusy(true);
+    try {
+      // The account is read each time, so an account reset in the meantime is never ordered against.
+      const { account } = await requestJson<{ account: { id: number } | null }>(
+        '/api/mock/accounts',
+      );
+      if (!account) {
+        showError('Create a mock trading account first');
+        return;
+      }
+      const data = await requestJson<Preview>(
+        `/api/mock/accounts/${account.id}/orders/preview?securityId=${securityId}&side=${side}&quantity=${parsed.quantity}`,
+      );
+      const ready = readyOf(data);
+      if (!ready) {
+        showError(data.problem ?? 'Cannot place the order');
+        return;
+      }
+      const order = `${account.id}:${securityId}:${side}:${parsed.quantity}`;
+      if (requestKey.current?.order !== order) {
+        const key = newRequestKey();
+        if (!key) {
+          showError(
+            'This browser cannot create an order key, so the order cannot be placed. Open the app over HTTPS and try again',
+          );
+          return;
+        }
+        requestKey.current = { order, key };
+      }
+      notice.clear();
+      setPreview({ accountId: account.id, side, quantity: parsed.quantity, data: ready });
+    } catch (cause) {
+      showError(cause, 'Could not check the order');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const place = async () => {
+    if (!preview || !requestKey.current) return;
+    const { accountId } = preview;
+    try {
+      const placed = await requestJson<Placed>(`/api/mock/accounts/${accountId}/orders`, {
+        method: 'POST',
+        body: {
+          securityId,
+          side: preview.side,
+          quantity: preview.quantity,
+          requestKey: requestKey.current.key,
+          // What the dialog showed: the server refuses the order if its close or rate changed since.
+          expectedPrice: preview.data.price,
+          expectedPriceDate: preview.data.priceDate,
+          expectedFxRate: preview.data.fxRate,
+          // #293 The reason for the order, kept in the journal; blank means none.
+          ...(note.trim() ? { note: note.trim() } : {}),
+        },
+      });
+      requestKey.current = undefined;
+      setPreview(undefined);
+      setQuantity('');
+      setNote('');
+      showStatus(
+        `${preview.side === 'buy' ? 'Bought' : 'Sold'} ${sharesOf(preview.quantity)} of ${title} at the ${formatMonthDay(placed.order.priceDate)} close. Cash ${formatWon(placed.cashKrw)}`,
+      );
+      ordered();
+    } catch (cause) {
+      // A refusal (409: cash, holdings, price changed) closes the dialog so the reason shows on the screen.
+      // A 5xx (for example a proxy timeout) may come after the order committed, so it is treated like a
+      // lost connection below.
+      if (cause instanceof RequestError && cause.status !== undefined && cause.status < 500) {
+        requestKey.current = undefined;
+        setPreview(undefined);
+        showError(cause, 'Could not place the order');
+        throw cause;
+      }
+      // A lost connection keeps the key, so pressing again cannot fill twice. The order may have filled
+      // anyway, so the account card is reloaded to show the cash as it is now.
+      showError(
+        `${cause instanceof Error ? cause.message : 'Could not place the order'}. The order may have been filled, so check your account cash`,
+      );
+      ordered();
+      throw cause;
+    }
+  };
+
+  const ready = preview?.data;
+  const description = ready ? (
+    <span className="flex flex-col gap-1">
+      <span>
+        {`Fills at the ${formatMonthDay(ready.priceDate)} close of ${formatPrice(ready.price, ready.security.currency)}${
+          ready.priceStale ? ' (delayed quote)' : ''
+        }.`}
+      </span>
+      {ready.fxRate && ready.fxDate ? (
+        <span>
+          Converted to won at ₩{formatDecimal(ready.fxRate)} per dollar (
+          {formatMonthDay(ready.fxDate)} base rate).
+        </span>
+      ) : null}
+      {preview?.side === 'sell' ? (
+        <span>
+          Selling {formatDecimal(preview.quantity)} of the {sharesOf(ready.heldQuantity)} held.
+        </span>
+      ) : null}
+      <span>
+        Fill amount {formatWon(ready.amountKrw)} · fee {formatWon(ready.feeKrw)}
+      </span>
+      <span>Cash after order {formatWon(ready.cashAfterKrw)}</span>
+    </span>
+  ) : undefined;
+
+  return (
+    // Named after the security: a holding (#53) and the security detail can each show a form on one page.
+    <section aria-label={`${title} mock order`} className="flex flex-col gap-3">
+      {currency === 'KRW' ? <MockOrderBook securityId={securityId} title={title} /> : null}
+      {currency === 'KRW' ? <MockAllIn securityId={securityId} title={title} /> : null}
+      <h3 className="text-body font-semibold">Mock order</h3>
+      <form
+        aria-label={`${title} mock order`}
+        onSubmit={(event) => void check(event)}
+        className="flex flex-col gap-3 sm:flex-row sm:items-end"
+      >
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-body-sm font-medium">Order type</legend>
+          <div className="flex gap-2">
+            {(['buy', 'sell'] as const).map((value) => (
+              <Button
+                key={value}
+                type="button"
+                variant={side === value ? 'default' : 'outline'}
+                aria-pressed={side === value}
+                onClick={() => setSide(value)}
+              >
+                {sideNames[value]}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex flex-col gap-2 sm:w-40">
+          <Label htmlFor={`${id}-quantity`}>Quantity (shares)</Label>
+          <Input
+            id={`${id}-quantity`}
+            ref={quantityInput}
+            inputMode="numeric"
+            autoComplete="off"
+            value={quantity}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `${id}-notice` : undefined}
+            onChange={(event) => {
+              if (invalid) setInvalid(false);
+              setQuantity(event.target.value);
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2 sm:min-w-64 sm:flex-1">
+          <Label htmlFor={`${id}-note`}>Why this order (optional)</Label>
+          <Textarea
+            id={`${id}-note`}
+            value={note}
+            limit={noteLimit}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </div>
+        {/* Stays enabled while checking so focus is kept; `busy` ignores a second press. */}
+        <Button type="submit" aria-busy={busy || undefined}>
+          {busy ? 'Checking…' : 'Review order'}
+        </Button>
+      </form>
+      <Notice id={`${id}-notice`} notice={notice.notice} />
+      <ConfirmDialog
+        title={
+          preview
+            ? `${sideNames[preview.side]} ${sharesOf(preview.quantity)} of ${title}`
+            : 'Review order'
+        }
+        description={description}
+        confirmLabel={preview ? sideNames[preview.side] : 'Order'}
+        destructive={false}
+        open={preview !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setPreview(undefined);
+        }}
+        onConfirm={place}
+        returnFocusRef={quantityInput}
+      />
+    </section>
+  );
+}
