@@ -226,8 +226,14 @@ function SubGoals({ view }: { view: LevelView }) {
               ))}
           </NativeSelect>
         </div>
-        <DateField label="Starts on" value={startDate} onValueChange={setStartDate} />
-        <DateField label="Deadline" value={deadline} onValueChange={setDeadline} />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="sub-goal-start">Starts on</Label>
+          <DateField id="sub-goal-start" label="Starts on" value={startDate} onValueChange={setStartDate} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="sub-goal-deadline">Deadline</Label>
+          <DateField id="sub-goal-deadline" label="Deadline" value={deadline} onValueChange={setDeadline} />
+        </div>
         <div className="flex items-end">
           <Button type="submit" disabled={add.isPending}>
             Add sub-goal

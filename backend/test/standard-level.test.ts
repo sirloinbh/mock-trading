@@ -1,26 +1,74 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/app/backend/test/
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 import { levelDates } from '@sirloinbh/goal-levels';
 import express from 'express';
 import { Pool } from 'pg';
 
+import { withTransaction } from '../src/standard/db.js';
 import { errorHandler } from '../src/standard/http.js';
 import {
   buildLadder,
   currentLevelOf,
+  exportLevel,
   firstPlan,
+  levelBackup,
   type LevelMetric,
   levelSetupInput,
+  readLevelView,
   registerLevelRoutes,
+  restoreLevel,
   subGoalStatus,
 } from '../src/standard/level.js';
 import { withApi } from './standard/api.js';
 
 // The Level menu module (project-standards #1268, ADR-0032). Every number here is made up.
+
+// #1287: the DB tests never connect to the TEST_DATABASE_URL database itself. Some apps clone it as a template for each
+// test file (CREATE DATABASE ... TEMPLATE), and PostgreSQL refuses that while another session is connected to it. Each
+// test makes an empty database of its own through the maintenance database instead, with only the Level tables, and
+// drops it at the end. The returned function opens a pool on a new schema in that database.
+async function ownDatabase(t: TestContext) {
+  const source = new URL(process.env.TEST_DATABASE_URL ?? '');
+  const name = `level_test_${process.pid}_${randomBytes(4).toString('hex')}`;
+  const adminUrl = new URL(source);
+  adminUrl.pathname = '/postgres';
+  const admin = new Pool({ connectionString: adminUrl.toString(), max: 1 });
+  await admin.query(`CREATE DATABASE ${name}`);
+  const url = new URL(source);
+  url.pathname = `/${name}`;
+  const pools: Pool[] = [];
+  t.after(async () => {
+    for (const pool of pools) await pool.end();
+    // pool.end() returns before the server has closed the sessions, and WITH (FORCE) would kill one that is still
+    // closing, which reaches the test as an error. Wait for them instead: 55006 means a session is still connected.
+    for (let tries = 0; ; tries++) {
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+        break;
+      } catch (error) {
+        if ((error as { code?: string }).code !== '55006' || tries >= 50) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    await admin.end();
+  });
+  const tables = readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8');
+  return async (schema: string) => {
+    const pool = new Pool({ connectionString: url.toString(), options: `-c search_path=${schema}` });
+    // An idle connection that the server ends (for example another test file stopping sessions) must not crash the
+    // test process; a query on a broken connection still fails the test.
+    pool.on('error', () => undefined);
+    pools.push(pool);
+    await pool.query(`CREATE SCHEMA ${schema}`);
+    await pool.query(tables);
+    return pool;
+  };
+}
 const dates = levelDates({ lv0Start: '2026-11-29', lv1Start: '2027-01-01' });
 const lift: LevelMetric = {
   id: 1,
@@ -215,21 +263,7 @@ test(
   'the Level routes keep a plan, its results, changes, re-plans, sub-goals and links',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const schema = `level_test_${process.pid}_${Date.now()}`;
-    const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    await admin.query(`CREATE SCHEMA ${schema}`);
-    const pool = new Pool({
-      connectionString: process.env.TEST_DATABASE_URL,
-      options: `-c search_path=${schema}`,
-    });
-    t.after(async () => {
-      await pool.end();
-      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
-      await admin.end();
-    });
-    await pool.query(
-      readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8'),
-    );
+    const pool = await (await ownDatabase(t))('level_routes');
     const app = express();
     app.use(express.json());
     registerLevelRoutes(app, pool);
@@ -412,5 +446,97 @@ test(
       assert.equal(final.links.length, 1);
       assert.equal((await call('/api/level/sub-goals/999999', { method: 'DELETE' })).status, 404);
     });
+  },
+);
+
+test('the backup section is checked before a restore', () => {
+  const tables = {
+    goal_settings: [],
+    goal_metrics: [],
+    level_plans: [],
+    level_results: [],
+    plan_revisions: [],
+    sub_goals: [],
+    goal_links: [],
+  };
+  assert.equal(levelBackup.safeParse({ version: 1, tables }).success, true);
+  assert.equal(
+    levelBackup.safeParse({ version: 2, tables }).error?.issues[0].message,
+    'This Level backup version is not supported.',
+  );
+  assert.equal(levelBackup.safeParse({ version: 1, tables: { ...tables, goal_links: 'x' } }).success, false);
+  assert.equal(
+    levelBackup.safeParse({ version: 1, tables: { ...tables, goal_settings: [{}, {}] } }).error?.issues[0]
+      .message,
+    'The Level settings hold one row.',
+  );
+});
+
+test(
+  'a Level backup restores the same Level view into an empty database, and merge never mixes two plans',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const schemaPool = await ownDatabase(t);
+    const from = await schemaPool('level_from');
+    const to = await schemaPool('level_to');
+    const today = '2021-06-01';
+
+    const app = express();
+    app.use(express.json());
+    registerLevelRoutes(app, from);
+    app.use(errorHandler);
+    await withApi(app, async (call) => {
+      const setup = {
+        lv0Start: '2020-01-01',
+        lv1Start: '2021-01-01',
+        metrics: [
+          { key: 'lift', label: 'Lift total', kind: 'curve', unit: 'kg', roundingUnit: 5, curve: 'linear', baseline: 100, final: 210 },
+          { key: 'pace', label: 'Pace', kind: 'curve', unit: 'min/km', curve: 'log', direction: 'down', baseline: 6.5, final: 4.25 },
+        ],
+      };
+      assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
+      assert.equal((await call('/api/level/plan', { method: 'POST' })).status, 200);
+      const view = (await call('/api/level')).data as { metrics: { id: number; key: string }[] };
+      const lift = view.metrics.find((m) => m.key === 'lift')?.id;
+      for (const body of [
+        { metricId: lift, level: 1, value: 112.5, measuredOn: '2021-02-01' },
+        { metricId: lift, level: 1, value: 115, measuredOn: '2021-03-01' },
+      ])
+        assert.equal((await call('/api/level/results', { method: 'POST', body })).status, 201);
+      const target = { metricId: lift, level: 2, target: 125, reason: 'A made-up change' };
+      assert.equal((await call('/api/level/targets', { method: 'POST', body: target })).status, 200);
+      const subGoal = { level: 1, block: 1, title: 'Plan 1', startDate: '2021-01-01', deadline: '2021-03-25', metricId: lift, target: 110 };
+      assert.equal((await call('/api/level/sub-goals', { method: 'POST', body: subGoal })).status, 201);
+      const link = { level: 1, targetProject: 'other-app', targetLevel: 2, kind: 'prerequisite', label: 'Other goal' };
+      assert.equal((await call('/api/level/links', { method: 'POST', body: link })).status, 201);
+    });
+
+    // Through JSON, as the backup file stores it.
+    const file = levelBackup.parse(JSON.parse(JSON.stringify(await exportLevel(from))));
+    assert.equal(file.tables.level_results.length, 2);
+    assert.equal(file.tables.plan_revisions.length, 1);
+
+    const summary = await withTransaction(to, (c) => restoreLevel(c, file, 'merge'));
+    assert.equal(summary.restored, true);
+    assert.equal(summary.added.level_plans, file.tables.level_plans.length);
+    assert.deepEqual(await readLevelView(to, today), await readLevelView(from, today));
+
+    // The id counters moved past the restored ids, so a new row does not collide.
+    const metricId = file.tables.goal_metrics[0].id;
+    await to.query("INSERT INTO level_results (metric_id, level, value, measured_on) VALUES ($1, 1, 120, '2021-04-01')", [metricId]);
+
+    // Merge into a database that has a plan skips the section; replace swaps it.
+    const before = await readLevelView(to, today);
+    assert.equal((await withTransaction(to, (c) => restoreLevel(c, file, 'merge'))).restored, false);
+    assert.deepEqual(await readLevelView(to, today), before);
+    const replaced = await withTransaction(to, (c) => restoreLevel(c, file, 'replace'));
+    assert.equal(replaced.restored, true);
+    assert.ok(replaced.deleted > 0);
+    assert.deepEqual(await readLevelView(to, today), await readLevelView(from, today));
+
+    // An empty section clears the Level data on replace.
+    const empty = levelBackup.parse(await exportLevel(await schemaPool('level_empty')));
+    await withTransaction(to, (c) => restoreLevel(c, empty, 'replace'));
+    assert.equal((await readLevelView(to, today)).metrics.length, 0);
   },
 );

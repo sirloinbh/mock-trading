@@ -107,11 +107,12 @@ function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onCh
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-curve`}>Curve</Label>
             <NativeSelect id={`${id}-curve`} value={draft.curve} onChange={(e) => set({ curve: e.target.value as CurveName })}>
-              <option value="log">Log: big steps early</option>
-              <option value="linear">Linear: the same step every year</option>
-              <option value="exponential">Exponential: big steps late</option>
-              <option value="geometric">Geometric: the same percentage every year</option>
-              <option value="table">Table: a value for each level</option>
+              {/* Short enough to fit the select at 360px (#1282); ADR-0032 section 3 has the full description. */}
+              <option value="log">Log: fast early</option>
+              <option value="linear">Linear: even steps</option>
+              <option value="exponential">Exponential: fast late</option>
+              <option value="geometric">Geometric: same % a year</option>
+              <option value="table">Table: one per level</option>
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-2">
@@ -190,8 +191,15 @@ export function LevelSetup({ view }: { view: LevelView }) {
             Lv0 is the measurement period. Enter each metric, record what you measure, and fix the plan when the baselines are known. After that, a change needs a reason and is kept in the plan history.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <DateField label="Lv0 starts on" value={lv0Start} onValueChange={setLv0Start} />
-            <DateField label="Lv1 starts on" value={lv1Start} onValueChange={setLv1Start} />
+            {/* A visible label above each date, like the metric fields (#1282). */}
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="level-lv0-start">Lv0 starts on</Label>
+              <DateField id="level-lv0-start" label="Lv0 starts on" value={lv0Start} onValueChange={setLv0Start} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="level-lv1-start">Lv1 starts on</Label>
+              <DateField id="level-lv1-start" label="Lv1 starts on" value={lv1Start} onValueChange={setLv1Start} />
+            </div>
           </div>
           {drafts.map((d, i) => (
             <MetricFields

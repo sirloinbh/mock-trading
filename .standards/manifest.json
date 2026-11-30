@@ -1,5 +1,5 @@
 {
-  "centralSha": "72de2848e96a5776fd93e501ba7ba1b7d724ed2a",
+  "centralSha": "ee1d9460f3d000026e2c1038b0b8ac634ccfd66f",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -301,7 +301,7 @@
     },
     "backend/src/standard/level.ts": {
       "mode": "full",
-      "sha256": "593d88a8ae38b0f1e15d8aa733690a788311b70939289b567c3979115445c3e1",
+      "sha256": "50aa8f4baa3ac3fbd998297ba4a136a953921f0a7902090160662e4dd377e81a",
       "source": "templates/app/backend/src/standard/level.ts"
     },
     "backend/src/standard/migrate.ts": {
@@ -341,7 +341,7 @@
     },
     "backend/test/standard-level.test.ts": {
       "mode": "full",
-      "sha256": "7d75992d516c41fbeb68c8d61b20270968c3049b5806197326e375e5aac8c8f2",
+      "sha256": "c0841b09ce77b96850e21ec32bf1469d3b68d8b287868c97af1e05f9cee4eb45",
       "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
@@ -1263,17 +1263,17 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "ebb274a81faa17e87ef3651db53ce96498a22a8d682c8dc314ebd29fe9755f4c",
+      "sha256": "bb1a9ad913133f4921a397612c2cbe933ce28ef0bded7af71ccbe287bd279ebb",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "f0c3f1c7399c5360adab87984584da0ae439f3932cef8e46f5d42ee896d25f02",
+      "sha256": "b569dde3619f172467f35bd422b40e6962aecb2acefda510391f1d481d0fe8b3",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-setup.tsx": {
       "mode": "full",
-      "sha256": "3bf3c6b5c58ab56bb43f25ed1a933a5068bf57256ad1ada63af62080809498fa",
+      "sha256": "5c46f63615a7e78e2237eca52e8d28db2b910fdeaa6e7b5fac87180e42c9f023",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
     },
     "frontend/src/lib/ai-chat.test.ts": {
@@ -1303,7 +1303,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "77195be85e99a5dfeef7666ac8c280603c881cb93526beabbe82d6c99df77c88",
+      "sha256": "d4390b751b707da7f8579e66add267b77a0d6712e7531fa6c3b1458309acce19",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {
