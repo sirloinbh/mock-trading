@@ -32,6 +32,32 @@ services:
       AUTH_INTERNAL_URL: ${AUTH_INTERNAL_URL:-http://shared-auth-api:3110}
       # shared-ai's public key; /internal/tools is served only when it is set (docs/ai-tools.md).
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
+      # Price, exchange rate and live quote keys (#8). An empty key skips that source; PRICE_SOURCE=fake uses fake prices.
+      KRX_API_KEY: ${KRX_API_KEY:-}
+      TIINGO_API_KEY: ${TIINGO_API_KEY:-}
+      KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-}
+      KIS_APP_KEY: ${KIS_APP_KEY:-}
+      KIS_APP_SECRET: ${KIS_APP_SECRET:-}
+      PRICE_SOURCE: ${PRICE_SOURCE:-}
+      PRICE_JOBS: ${PRICE_JOBS:-}
+      JOBS_MODE: ${JOBS_MODE:-}
+      # News, the daily Claude pick and the base rate (#9). Without a key the job is skipped.
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
+      NEWS_SOURCE: ${NEWS_SOURCE:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PICK_MODEL: ${PICK_MODEL:-}
+      PICK_SOURCE: ${PICK_SOURCE:-}
+      ECOS_API_KEY: ${ECOS_API_KEY:-}
+      # KakaoTalk (#10). Without the keys the Kakao card says it is not set up, and with SKILL_SECRET and
+      # ALLOWED_USER_IDS empty, POST /kakao/skill refuses every request (fail closed).
+      KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI:-}
+      KAKAO_TOKEN_KEY: ${KAKAO_TOKEN_KEY:-}
+      KAKAO_APP_URL: ${KAKAO_APP_URL:-}
+      KAKAO_SKILL_SECRET: ${KAKAO_SKILL_SECRET:-}
+      KAKAO_ALLOWED_USER_IDS: ${KAKAO_ALLOWED_USER_IDS:-}
     networks:
       default: {}
       shared-auth: {}
