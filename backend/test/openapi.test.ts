@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { createApp } from '../src/app.js';
+import type { KakaoService } from '../src/kakao/service.js';
 import { document, operations } from '../src/openapi.js';
 import { buildOpenApi, schemaOf } from '../src/standard/openapi.js';
 
@@ -20,6 +21,7 @@ const accounts = '/api/mock/accounts';
 // mismatch or a leftover, so a changed or new mount cannot slip by.
 const mounts: Record<string, string[]> = {
   '': [
+    '/api/kakao',
     `${accounts}/:accountId/orders`,
     `${accounts}/:accountId/holdings`,
     `${accounts}/:accountId/snapshots`,
@@ -56,7 +58,12 @@ function registeredRoutes(instance: ReturnType<typeof app>) {
 
 // Routes are only registered here, never called, so no database is needed. The server always passes a jobs status
 // handler, so a stub stands in for it and GET /api/jobs/status is checked like every other route.
-const app = () => createApp({} as Pool, { jobsStatus: (_req, res) => void res.end() });
+const app = () =>
+  createApp({} as Pool, {
+    jobsStatus: (_req, res) => void res.end(),
+    // #311 The Kakao routes exist only with a service; a stub registers them.
+    kakao: { service: {} as KakaoService },
+  });
 
 test('docs/openapi.json is up to date with the operation table', async () => {
   const committed = JSON.parse(

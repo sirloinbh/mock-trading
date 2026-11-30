@@ -3,6 +3,15 @@ import { PgBoss } from 'pg-boss';
 
 import { createApp } from './app.js';
 import { baseRateSourceFromEnv, benchmarkQueue } from './benchmark-fetch.js';
+import { kakaoConfigFromEnv } from './kakao/api.js';
+import { comparisonFor } from './kakao/comparison.js';
+import { kakaoDailySummaryQueue } from './kakao/daily-summary.js';
+import { notifyDayTradeSales } from './kakao/day-trade-events.js';
+import { notifyLongHoldQuestions } from './kakao/long-hold-events.js';
+import { createNotifier } from './kakao/notifier.js';
+import { notifyPickBought } from './kakao/pick-events.js';
+import { createKakaoService } from './kakao/service.js';
+import { skillConfigFromEnv } from './kakao/skill.js';
 import { dayTradeQueue } from './mock/day-trade.js';
 import { longHoldQueue } from './mock/long-hold.js';
 import { snapshotOpenAccount } from './mock/snapshots.js';
@@ -37,10 +46,22 @@ const prices = sourcesFromEnv();
 const kis = liveSourceFromEnv();
 const news = newsSourceFromEnv();
 const claude = claudeFromEnv();
-// #308 The daily pick: Claude plus the all-in buy. Without an Anthropic key there is none. The KakaoTalk message of
-// the buy comes with the Kakao card (#10) as `onBought`.
+// #311 Without the Kakao settings the card says it is not set up; the web app is KAKAO_APP_URL, or the redirect URI's origin when both share one.
+const kakaoConfig = kakaoConfigFromEnv();
+const kakao = {
+  service: createKakaoService(pool, { config: kakaoConfig }),
+  appUrl: kakaoConfig ? (kakaoConfig.appUrl ?? new URL(kakaoConfig.redirectUri).origin) : undefined,
+};
+// #313 Every event (pick, sale, question, daily summary) goes out through this one notifier.
+const notifier = createNotifier(kakao.service, { link: kakao.appUrl });
+// #308 The daily pick: Claude plus the all-in buy. Without an Anthropic key there is none. #313 The buy goes to KakaoTalk once it is saved.
 const pick: PickDeps | undefined = claude
-  ? { claude, ...pickBuyDeps(pool, kis, () => serviceDate()), log: logPickEvent }
+  ? {
+      claude,
+      ...pickBuyDeps(pool, kis, () => serviceDate()),
+      onBought: (pickId) => notifyPickBought(pool, notifier, pickId, logPickEvent),
+      log: logPickEvent,
+    }
   : undefined;
 // PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one.
 const mode = process.env.PRICE_JOBS === 'off' ? 'off' : jobsModeFromEnv();
@@ -58,6 +79,8 @@ const server = createApp(pool, {
   news,
   newsLog: logNewsEvent,
   pick,
+  kakao,
+  kakaoSkill: { config: skillConfigFromEnv() },
 }).listen(port, host, () => console.log(`API http://${host}:${port}`));
 // Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
 // retried with a new PgBoss a few times (runtime.ts START_RETRY_DELAYS_MS).
@@ -75,11 +98,33 @@ void jobs.start(
         pickQueue(pool, pick),
         // #294 The Bank of Korea base rate for the deposit comparison.
         benchmarkQueue(pool, baseRateSourceFromEnv(), logPriceEvent),
-        // #309 Day trades are sold at +5% or -3% every minute during market hours. No notify hook yet: the
-        // KakaoTalk message of each sale comes with the Kakao card (#10) as `onSold`.
-        dayTradeQueue(pool, kis, () => serviceDate(), { log: logPriceEvent }),
-        // #310 The morning keep-or-sell question of each long hold. Its KakaoTalk message comes with #10 (`onOpened`).
-        longHoldQueue(pool, kis),
+        // #309 Day trades are sold at +5% or -3% every minute during market hours.
+        dayTradeQueue(pool, kis, () => serviceDate(), {
+          log: logPriceEvent,
+          // #313 Each sale goes to KakaoTalk once it is saved.
+          onSold: (sold) => notifyDayTradeSales(pool, notifier, sold, serviceDate(), logPriceEvent),
+        }),
+        // #313 The account summary to KakaoTalk once a day after the close.
+        kakaoDailySummaryQueue(pool, notifier, kakao.service, undefined, {
+          // #294 The deposit, Buffett and Renaissance returns over the account's own period.
+          comparison: (accountId, day) => comparisonFor(pool, accountId, day),
+          // lastPrice works after the close too (it is the day's close then); when KIS cannot answer, the stored close is used.
+          livePrice: kis ? async (symbol) => (await kis.lastPrice(symbol)).price : undefined,
+        }),
+        // #310 The morning keep-or-sell question of each long hold.
+        // #313 Each morning question also goes to KakaoTalk, with the live price when KIS answers.
+        longHoldQueue(pool, kis, undefined, (positionIds) => {
+          // Not awaited: one live quote and one send per position can take many seconds each, and the next minute's
+          // tick (the 09:00 sales) must not wait for them. The notify function never throws.
+          void notifyLongHoldQuestions(
+            pool,
+            notifier,
+            positionIds,
+            kis ? async (symbol) => (await kis.lastPrice(symbol)).price : undefined,
+            logPriceEvent,
+          );
+          return Promise.resolve();
+        }),
         // #321 The KRX holiday calendar, read from KIS about monthly.
         holidayQueue(pool, kis, logPriceEvent),
       ],

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
 import type { Pool } from 'pg';
@@ -53,4 +54,10 @@ export async function withApi(
 export async function resetDatabase(pool: Pool) {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   for (const sql of await migrationFiles()) await pool.query(sql);
+}
+
+/** Runs a migration file from database/migrations against the test DB (they are all safe to re-run). */
+export async function runMigration(pool: Pool, file: string) {
+  const sql = await readFile(new URL(`../../database/migrations/${file}`, import.meta.url), 'utf8');
+  await pool.query(sql);
 }
