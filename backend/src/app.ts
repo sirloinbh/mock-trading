@@ -4,6 +4,9 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import { benchmarkRouter } from './benchmark.js';
+import { kakaoRouter } from './kakao/router.js';
+import type { KakaoService } from './kakao/service.js';
+import { skillHandlers, type SkillOptions } from './kakao/skill.js';
 import { mockAccountsRouter } from './mock/accounts.js';
 import { mockHoldingsRouter } from './mock/holdings.js';
 import { addNextDayRoute, mockQuestionsRouter } from './mock/long-hold.js';
@@ -44,6 +47,11 @@ type AppOptions = {
   newsLog?: NewsLog;
   // #308 The daily pick's Claude client and buy. None by default: the manual run then answers 503.
   pick?: PickDeps;
+  // #311 The KakaoTalk connection and the URL of the web app (for the login return and message links). None: no /api/kakao.
+  kakao?: { service: KakaoService; appUrl?: string };
+  // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
+  // request is refused.
+  kakaoSkill?: SkillOptions;
 };
 
 export function createApp(pool: Pool, options: AppOptions = {}) {
@@ -56,12 +64,25 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   // Middleware order (#678): request log, rate limit, body parser, sign-in, routes, notFound, errorHandler.
   // The limit counts each client IP (trust proxy 1 + X-Forwarded-For from nginx), so it sits before any work.
   apiRateLimit(app);
+  // #312 Public webhook: before the app-wide JSON parser, so nothing is parsed before the secret is checked.
+  if (options.kakaoSkill)
+    app.use(
+      '/kakao/skill',
+      ...skillHandlers(pool, {
+        ...options.kakaoSkill,
+        today,
+        kis: options.kakaoSkill.kis ?? options.kis,
+        now: options.kakaoSkill.now ?? now,
+      }),
+    );
   app.use(express.json({ limit: '256kb' }));
   // The shared sign-in (ADR-0015) guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   registerHealthRoutes(app, pool);
+  if (options.kakao)
+    app.use('/api/kakao', kakaoRouter(options.kakao.service, { appUrl: options.kakao.appUrl }));
   // Mock trading (#8). Specific paths first: each router matches its own sub-path of the account.
   app.use('/api/mock/accounts/:accountId/orders', mockOrdersRouter(pool, today));
   app.use('/api/mock/accounts/:accountId/holdings', mockHoldingsRouter(pool, today));

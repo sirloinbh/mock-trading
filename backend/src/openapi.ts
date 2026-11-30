@@ -2,6 +2,7 @@
 // from Zod schemas (z.toJSONSchema), so this file holds only what is specific to the app. `npm run openapi -w backend`
 // writes docs/openapi.json; a test fails when it is out of date or when the table and the routes differ.
 import * as benchmark from './benchmark.js';
+import * as kakao from './kakao/router.js';
 import * as accountsModule from './mock/accounts.js';
 import * as longHold from './mock/long-hold.js';
 import * as orders from './mock/orders.js';
@@ -124,6 +125,21 @@ const table: Record<string, Operation> = {
     // 503: no news source is configured.
     status: [200, 503],
   },
+  'GET /api/kakao/status': { summary: 'Get whether KakaoTalk is connected', status: [200] },
+  'POST /api/kakao/connect': {
+    summary: 'Start the Kakao Login and get the URL to open',
+    status: [200, 503],
+  },
+  'GET /api/kakao/callback': {
+    summary: 'Finish the Kakao Login and send the browser back to Settings',
+    query: kakao.callbackQuery,
+    status: [302, 400],
+  },
+  'POST /api/kakao/test': {
+    summary: 'Send a test message to my KakaoTalk',
+    status: [200, 409, 502, 503],
+  },
+  'DELETE /api/kakao/connection': { summary: 'Disconnect KakaoTalk', status: [204] },
   'GET /api/picks': {
     summary: 'Get the Claude pick of a date (default today) with the news behind it',
     query: picks.dateQuery,
