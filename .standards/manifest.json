@@ -1,5 +1,5 @@
 {
-  "centralSha": "ee1d9460f3d000026e2c1038b0b8ac634ccfd66f",
+  "centralSha": "5b1ae16352e6cf3fca3b91d8b22d796921c18ea9",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -293,6 +293,11 @@
       "mode": "full",
       "sha256": "92bfa44e4dee30e4ca4b73010085cb5fea2a799c62898abd2c2598f421681fa8",
       "source": "templates/app/backend/src/standard/http.ts"
+    },
+    "backend/src/standard/jobs.ts": {
+      "mode": "full",
+      "sha256": "bd68835fd602904e14471809c69f3ca69112d0d1b8c1cfa924ef6df723365420",
+      "source": "templates/jobs/backend/src/standard/jobs.ts"
     },
     "backend/src/standard/level-tables.sql": {
       "mode": "full",
