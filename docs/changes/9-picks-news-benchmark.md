@@ -6,18 +6,18 @@ Mock trading moves out of money-ledger into this app (#7). This card copies the 
 
 ## Changes
 
-| File | Change |
-| --- | --- |
-| `backend/src/picks/*.ts` | Copied: Claude client (plain `fetch`, no SDK) and its fake, prompt, run, store, the all-in buy (`pickBuyDeps`), the 08:00 weekday queue and the `/api/picks` router |
-| `backend/src/news/*.ts` | Copied: Naver news source and fake, store, the 07:30 weekday queue and the `/api/news` router |
-| `backend/src/benchmark.ts`, `backend/src/benchmark-fetch.ts` | Copied: the `/api/mock/accounts/:accountId/return` route (time-weighted return against deposit and index) and the base rate fetch queue. `accountReturn` and `benchmarkReturns` are no longer exported, because only the Kakao code uses them (#10 exports them again) |
-| `backend/src/prices/ecos.ts`, `backend/src/prices/benchmark-sources.ts` | Copied: the ECOS base rate client and the base rate source type and fake |
-| `backend/src/app.ts` | Mounts `/api/mock/accounts/:accountId/return` before `/api/mock/accounts` (as money-ledger), `/api/news` and `/api/picks`. New options `news`, `newsLog` and `pick` |
-| `backend/src/server.ts` | Starts the news (07:30), pick (08:00, all-in buy through `pickBuyDeps`) and base rate queues. Without an Anthropic key there is no pick. `onBought` (KakaoTalk) is not wired; it stays optional for #10 |
-| `backend/src/openapi.ts`, `docs/openapi.json` | Entries for the return, news and picks routes; regenerated with `npm run openapi` |
-| `database/migrations/005_picks_news_benchmark.sql` | `base_rates`, `news_items`, `daily_picks` with the two foreign keys to `securities` and `mock_orders` |
-| `.env.example` | Key names `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `NEWS_SOURCE`, `ANTHROPIC_API_KEY`, `PICK_MODEL`, `PICK_SOURCE`, `ECOS_API_KEY` (no values) |
-| `backend/test/*` | Copied tests, listed under Tests; `openapi.test.ts` lists the three new mounts |
+| File                                                                    | Change                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/src/picks/*.ts`                                                | Copied: Claude client (plain `fetch`, no SDK) and its fake, prompt, run, store, the all-in buy (`pickBuyDeps`), the 08:00 weekday queue and the `/api/picks` router                                                                                                    |
+| `backend/src/news/*.ts`                                                 | Copied: Naver news source and fake, store, the 07:30 weekday queue and the `/api/news` router                                                                                                                                                                          |
+| `backend/src/benchmark.ts`, `backend/src/benchmark-fetch.ts`            | Copied: the `/api/mock/accounts/:accountId/return` route (time-weighted return against deposit and index) and the base rate fetch queue. `accountReturn` and `benchmarkReturns` are no longer exported, because only the Kakao code uses them (#10 exports them again) |
+| `backend/src/prices/ecos.ts`, `backend/src/prices/benchmark-sources.ts` | Copied: the ECOS base rate client and the base rate source type and fake                                                                                                                                                                                               |
+| `backend/src/app.ts`                                                    | Mounts `/api/mock/accounts/:accountId/return` before `/api/mock/accounts` (as money-ledger), `/api/news` and `/api/picks`. New options `news`, `newsLog` and `pick`                                                                                                    |
+| `backend/src/server.ts`                                                 | Starts the news (07:30), pick (08:00, all-in buy through `pickBuyDeps`) and base rate queues. Without an Anthropic key there is no pick. `onBought` (KakaoTalk) is not wired; it stays optional for #10                                                                |
+| `backend/src/openapi.ts`, `docs/openapi.json`                           | Entries for the return, news and picks routes; regenerated with `npm run openapi`                                                                                                                                                                                      |
+| `database/migrations/005_picks_news_benchmark.sql`                      | `base_rates`, `news_items`, `daily_picks` with the two foreign keys to `securities` and `mock_orders`                                                                                                                                                                  |
+| `.env.example`                                                          | Key names `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, `NEWS_SOURCE`, `ANTHROPIC_API_KEY`, `PICK_MODEL`, `PICK_SOURCE`, `ECOS_API_KEY` (no values)                                                                                                                        |
+| `backend/test/*`                                                        | Copied tests, listed under Tests; `openapi.test.ts` lists the three new mounts                                                                                                                                                                                         |
 
 No package was added: the Claude call uses `fetch`.
 
