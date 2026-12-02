@@ -2,7 +2,7 @@
 
 ## Why
 
-`mock-returns-chart-error.test.tsx` used a snapshot dated 2026-11-09 and the screen's default 1-month window from today. After 2026-12-09 the snapshot is outside the window, so the chart never renders and the test fails. It made the central sync PR #42 red.
+`mock-returns-chart-error.test.tsx` used a snapshot dated 2026-11-09 and the screen's default 1-month window from today. Once real time moves past the window the snapshot is outside it, so the chart never renders and the test fails. It made the central sync PR #42 red.
 
 ## Changes
 
