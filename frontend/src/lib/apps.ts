@@ -20,6 +20,7 @@ export const APPS: AppLink[] = [
   { name: 'plan-routine', label: 'Plan · Practice · Routine · Feedback', href: 'https://plan-routine.daysofme.com/' },
   { name: 'dev-career-portfolio', label: 'Dev Career Portfolio', href: 'https://dev-career-portfolio.daysofme.com/' },
   { name: 'mock-trading', label: 'Mock Trading', href: 'https://mock-trading.daysofme.com/' },
+  { name: 'news-digest', label: 'News Digest', href: 'https://news-digest.daysofme.com/' },
   { name: 'file-control', label: 'file-control', href: 'https://github.com/sirloinbh/file-control' },
   { name: 'develop-skill', label: 'develop-skill', href: 'https://wiki.daysofme.com/' },
 ];

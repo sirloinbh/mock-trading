@@ -1,5 +1,5 @@
 {
-  "centralSha": "5b1ae16352e6cf3fca3b91d8b22d796921c18ea9",
+  "centralSha": "7322543b128d9b2be6d2cfcede0ce3a42b380869",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -1308,7 +1308,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "d4390b751b707da7f8579e66add267b77a0d6712e7531fa6c3b1458309acce19",
+      "sha256": "348bb482cb3c1a90b880e98c1b914cbfd2cbad6ff49642b424d58ed5acdc0031",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {

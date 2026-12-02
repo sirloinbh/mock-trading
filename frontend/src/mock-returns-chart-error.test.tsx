@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { MockReturns } from './mock-returns';
 import { renderWithQuery } from './test/query';
@@ -16,6 +16,16 @@ vi.mock('./mock-return-chart', () => ({
     return () => <p>Chart</p>;
   },
 }));
+
+beforeEach(() => {
+  // The snapshot below is dated 2026-11-09; the screen's default window is the last month from today (#43).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-10T03:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 test('a chart file that fails to load leaves the table, and Try again loads it again', async () => {
   vi.stubGlobal(
