@@ -1,5 +1,5 @@
 {
-  "centralSha": "7322543b128d9b2be6d2cfcede0ce3a42b380869",
+  "centralSha": "0a056c623c9dd9530fa4df321935cb34fea3687c",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -525,7 +525,7 @@
         "dependencies.radix-ui": "1.7.0",
         "dependencies.react": "19.3.0",
         "dependencies.react-dom": "19.3.0",
-        "dependencies.react-router": "8.4.0",
+        "dependencies.react-router": "8.5.1",
         "dependencies.sonner": "2.0.8",
         "dependencies.tailwind-merge": "3.7.0",
         "dependencies.tw-animate-css": "1.4.0",
@@ -1506,6 +1506,7 @@
         "scripts.knip": "knip",
         "devDependencies.@sirloinbh/eslint-config": "1.2.0",
         "devDependencies.@sirloinbh/prettier-config": "1.0.0",
+        "overrides.playwright-core": "1.63.0",
         "devDependencies.@eslint/js": "10.0.1",
         "devDependencies.eslint": "10.15.0",
         "devDependencies.eslint-config-prettier": "10.1.8",
