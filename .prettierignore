@@ -15,6 +15,7 @@ backups/
 .standards/
 AGENTS.md
 CLAUDE.md
+CONTRIBUTING.md
 skills/std-*/
 .claude/skills/std-*/
 skills/orca-lanes/
@@ -78,6 +79,7 @@ frontend/tsconfig.build.json
 e2e/tsconfig.json
 e2e/support/jev.ts
 e2e/support/judged.ts
+e2e/support/overflow.ts
 e2e/fixtures/jev/
 frontend/src/vite-env.d.ts
 frontend/vite.config.ts
