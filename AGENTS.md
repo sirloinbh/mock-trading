@@ -37,6 +37,7 @@ Answering questions, giving recommendations, and read-only investigation do not 
 ## Skills and docs
 
 - Shared skills (centrally managed): [std-implementation](skills/std-implementation/SKILL.md), [std-testing](skills/std-testing/SKILL.md), [std-foundation](skills/std-foundation/SKILL.md), [std-backlog](skills/std-backlog/SKILL.md), [std-git-writing](skills/std-git-writing/SKILL.md), [std-communication](skills/std-communication/SKILL.md), [std-session-notes](skills/std-session-notes/SKILL.md), [std-code-review](skills/std-code-review/SKILL.md), [std-ux-audit](skills/std-ux-audit/SKILL.md) (UX and accessibility audits).
+- Code structure (backend layers, transactions, errors, frontend feature folders, query keys, tests per layer): the [engineering handbook](https://github.com/sirloinbh/project-standards/blob/main/docs/engineering-handbook.md). Follow it for new code.
 - Project-specific skills are the folders under `skills/` whose names do not start with `std-`; they are listed in [AGENTS.project.md](AGENTS.project.md).
 - Path-specific rules are in `.claude/rules/`: `database.md` (migrations, DB tests), `backend.md` (server validation, transactions), `frontend.md` (browser check sizes), `docs-and-skills.md` (skill copies, docs checks). Claude Code loads each one when it works on matching files; other agents read the matching file before changing those paths.
 - Work records: `docs/changes/`. Daily summaries: `docs/daily/YYYY-MM-DD.md` (the list is in `docs/daily/README.md`). Latest next steps: `docs/next-steps/README.md`.
