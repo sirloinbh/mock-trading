@@ -1,4 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 
 import { noteLimit } from '../../shared/contract';
@@ -58,36 +63,51 @@ function NoteEditor({
   const client = useQueryClient();
   const [note, setNote] = useState(entry.note ?? '');
   const [review, setReview] = useState(entry.reviewNote ?? '');
-  const [busy, setBusy] = useState(false);
   const notice = useNotice();
   const id = `journal-${entry.id}`;
 
-  const save = async (event: FormEvent) => {
+  // The saved notes go straight into the cached row, then every mock read loads again.
+  const saveNotes = useMutation<unknown, RequestError>({
+    mutationFn: () =>
+      requestJson(`/api/mock/accounts/${accountId}/orders/${entry.id}/notes`, {
+        method: 'PATCH',
+        body: { note, reviewNote: review },
+      }),
+    onSuccess: () => {
+      client.setQueryData<InfiniteData<Page, number | undefined>>(
+        mockKeys.journal(accountId),
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((p) => ({
+              ...p,
+              entries: p.entries.map((e) =>
+                e.id === entry.id ? { ...e, note: note || null, reviewNote: review || null } : e,
+              ),
+            })),
+          },
+      );
+      onDone();
+      void refreshReads(client, mockKey);
+    },
+    onError: (cause) => notice.error(cause, 'Could not save the notes'),
+  });
+  const busy = saveNotes.isPending;
+
+  const save = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     if (note.length > noteLimit || review.length > noteLimit) {
       notice.error(`Keep each note to ${noteLimit.toLocaleString('en-US')} characters or fewer`);
       return;
     }
-    setBusy(true);
-    try {
-      await requestJson(`/api/mock/accounts/${accountId}/orders/${entry.id}/notes`, {
-        method: 'PATCH',
-        body: { note, reviewNote: review },
-      });
-      onDone();
-      void refreshReads(client, mockKey);
-    } catch (cause) {
-      notice.error(cause, 'Could not save the notes');
-    } finally {
-      setBusy(false);
-    }
+    saveNotes.mutate();
   };
 
   return (
     <form
       aria-label={`Notes for order ${entry.id}`}
-      onSubmit={(event) => void save(event)}
+      onSubmit={save}
       className="flex flex-col gap-3 pt-2"
     >
       <div className="flex flex-col gap-2">
@@ -121,42 +141,40 @@ function NoteEditor({
   );
 }
 
-/** Reloads with every mock change (`mockKey`); "Load more" continues from the oldest entry shown. */
+/** Reloads the loaded pages with every mock change (`mockKey`); "Load more" continues from the oldest entry shown. */
 export function MockJournal({ accountId }: { accountId: number }) {
   const [editing, setEditing] = useState<number>();
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [more, setMore] = useState<{ after: Page; entries: Entry[]; hasMore: boolean }>();
   const notice = useNotice();
   const { error: showError, clear } = notice;
   const path = `/api/mock/accounts/${accountId}/orders/journal`;
-  const read = useQuery<Page, RequestError>({
+  const read = useInfiniteQuery<
+    Page,
+    RequestError,
+    InfiniteData<Page, number | undefined>,
+    ReturnType<typeof mockKeys.journal>,
+    number | undefined
+  >({
     queryKey: mockKeys.journal(accountId),
-    queryFn: ({ signal }) => requestJson<Page>(path, { signal }),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson<Page>(pageParam === undefined ? path : `${path}?before=${pageParam}`, { signal }),
+    initialPageParam: undefined,
+    getNextPageParam: (last) => (last.hasMore ? last.entries.at(-1)?.id : undefined),
   });
-  useLoadError(read.error, showError, 'Could not load the journal');
-  const first = read.data;
-  const page =
-    first && more?.after === first
-      ? { entries: [...first.entries, ...more.entries], hasMore: more.hasMore }
-      : first;
+  useLoadError(
+    read.error,
+    showError,
+    read.isFetchNextPageError ? 'Could not load more of the journal' : 'Could not load the journal',
+  );
+  const page = read.data && {
+    entries: read.data.pages.flatMap((p) => p.entries),
+    hasMore: read.data.pages.at(-1)?.hasMore ?? false,
+  };
+  const loadingMore = read.isFetchingNextPage;
 
-  const loadMore = async () => {
-    const last = page?.entries.at(-1);
-    if (!first || !last || loadingMore) return;
-    setLoadingMore(true);
+  const loadMore = () => {
+    if (!page?.entries.length || loadingMore) return;
     clear();
-    try {
-      const next = await requestJson<Page>(`${path}?before=${last.id}`);
-      setMore({
-        after: first,
-        entries: [...(more?.after === first ? more.entries : []), ...next.entries],
-        hasMore: next.hasMore,
-      });
-    } catch (cause) {
-      showError(cause, 'Could not load more of the journal');
-    } finally {
-      setLoadingMore(false);
-    }
+    void read.fetchNextPage();
   };
 
   return (
@@ -238,7 +256,7 @@ export function MockJournal({ accountId }: { accountId: number }) {
                 type="button"
                 variant="outline"
                 aria-busy={loadingMore || undefined}
-                onClick={() => void loadMore()}
+                onClick={loadMore}
               >
                 {loadingMore ? 'Loading…' : 'Load more'}
               </Button>

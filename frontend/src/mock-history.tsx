@@ -1,4 +1,9 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  keepPreviousData,
+  useInfiniteQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { type FormEvent, useCallback, useState } from 'react';
 
 import { Button } from './components/ui/button';
@@ -57,14 +62,13 @@ const securityName = (security: { symbol: string; name: string | null }) =>
   security.name ?? security.symbol;
 
 /**
- * The first page reloads with every mock change (`mockKey`, #213); a new first page (an order, new filters) starts
- * the list again from the newest, so the pages "Load more" added are dropped with it.
+ * Every mock change reloads the loaded pages (`mockKey`, #213). The list is an infinite query keyed by the applied
+ * filters; while new filters load, the list before stays on the screen (#197).
  */
 export function MockHistory({ accountId }: { accountId: number }) {
   const [draft, setDraft] = useState<Filter>(emptyFilter);
   const [filter, setFilter] = useState<Filter>(emptyFilter);
   const [invalid, setInvalid] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const notice = useNotice();
   const { error: showError, clear } = notice;
   const client = useQueryClient();
@@ -84,35 +88,49 @@ export function MockHistory({ accountId }: { accountId: number }) {
 
   const firstPath = path(filter);
   const key = mockKeys.orders(accountId, firstPath);
-  // While the first page of new filters loads, the one before stays on the screen (#197).
-  const read = useQuery<Page, RequestError>({
+  const read = useInfiniteQuery<
+    Page,
+    RequestError,
+    InfiniteData<Page, number | undefined>,
+    typeof key,
+    number | undefined
+  >({
     queryKey: key,
-    queryFn: ({ signal }) => requestJson<Page>(firstPath, { signal }),
+    queryFn: ({ pageParam, signal }) => requestJson<Page>(path(filter, pageParam), { signal }),
+    initialPageParam: undefined,
+    getNextPageParam: (last) => (last.hasMore ? last.orders.at(-1)?.id : undefined),
     placeholderData: keepPreviousData,
   });
-  useLoadError(read.error, showError, 'Could not load the trades');
-  // The first page last shown: it stays after the load for new filters failed, no longer "updating".
+  const moreFailed = read.isFetchNextPageError;
+  useLoadError(
+    read.error,
+    showError,
+    moreFailed ? 'Could not load more trades' : 'Could not load the trades',
+  );
+  // The list last shown: it stays after the load for new filters failed, no longer "updating".
   const [lastShown, setLastShown] = useState(read.data);
   if (read.data !== undefined && read.data !== lastShown) {
     setLastShown(read.data);
-    clear();
+    if (!read.isFetchingNextPage) clear();
   }
-  const first = read.data ?? lastShown;
-  // The pages "Load more" added, for the first page they continue.
-  const [more, setMore] = useState<{ after: Page; orders: Order[]; hasMore: boolean }>();
-  const page =
-    first && more?.after === first
-      ? { ...first, orders: [...first.orders, ...more.orders], hasMore: more.hasMore }
-      : first;
+  const shown = read.data ?? lastShown;
+  const page = shown && {
+    orders: shown.pages.flatMap((p) => p.orders),
+    hasMore: shown.pages.at(-1)?.hasMore ?? false,
+    securities: shown.pages[0]?.securities ?? [],
+  };
 
   // What is shown is about to be replaced (new filters, or a reload after an order) or belongs to other filters
   // (their load failed): it is marked busy while its load runs and cannot be continued. A quiet refetch (the window
   // got focus again) is not announced.
   const replacing =
     read.isPlaceholderData ||
-    (read.isFetching && client.getQueryState(key)?.isInvalidated === true);
+    (read.isFetching &&
+      !read.isFetchingNextPage &&
+      client.getQueryState(key)?.isInvalidated === true);
   const updating = page !== undefined && replacing;
   const old = updating || (page !== undefined && read.data === undefined);
+  const loadingMore = read.isFetchingNextPage;
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
@@ -134,25 +152,9 @@ export function MockHistory({ accountId }: { accountId: number }) {
     setFilter(emptyFilter);
   };
 
-  const loadMore = async () => {
-    const last = page?.orders.at(-1);
-    if (!first || !page || !last || loadingMore || old) return;
-    setLoadingMore(true);
-    // Only continues the first page it was asked for: a new one (an order, new filters) starts the list again.
-    const current = () => client.getQueryData(key) === first;
-    try {
-      const next = await requestJson<Page>(path(filter, last.id));
-      if (!current()) return;
-      setMore({
-        after: first,
-        orders: [...(more?.after === first ? more.orders : []), ...next.orders],
-        hasMore: next.hasMore,
-      });
-    } catch (cause) {
-      if (current()) showError(cause, 'Could not load more trades');
-    } finally {
-      setLoadingMore(false);
-    }
+  const loadMore = () => {
+    if (!page?.orders.length || loadingMore || old) return;
+    void read.fetchNextPage();
   };
 
   const filtered = filter.from !== '' || filter.to !== '' || filter.securityId !== '';
@@ -282,7 +284,7 @@ export function MockHistory({ accountId }: { accountId: number }) {
                 variant="outline"
                 aria-busy={loadingMore || undefined}
                 aria-disabled={old || undefined}
-                onClick={() => void loadMore()}
+                onClick={loadMore}
               >
                 {loadingMore ? 'Loading…' : 'Load more'}
               </Button>
