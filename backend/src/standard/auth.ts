@@ -7,9 +7,26 @@
 //   app.get('/api/me', meHandler);                           // app.ts, from @sirloinbh/auth-client
 import { createAuthMiddleware } from '@sirloinbh/auth-client';
 
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+export const CROSS_SITE_WRITE_MESSAGE = 'Requests that change data must come from this app';
+type WriteRequest = { method: string; headers: { cookie?: string; [name: string]: string | string[] | undefined } };
+type WriteResponse = { status(code: number): WriteResponse; json(body: unknown): unknown };
+
+/**
+ * True when a browser says a write came from another origin (#1455, ASVS V4). Browsers send `Sec-Fetch-Site` on
+ * every request and a page cannot change it: `same-origin` is this app's own screens and `none` is the user typing the
+ * address; `same-site` is a sibling subdomain (every app shares the session cookie) and `cross-site` is any other page.
+ * A request without the header (the AI service and other calls between servers, curl, the e2e request client) is not a
+ * browser page, so it is not judged here. Only POST, PUT, PATCH and DELETE are checked.
+ */
+export function isCrossSiteWrite(method: string, secFetchSite: string | string[] | undefined) {
+  if (!WRITE_METHODS.has(method.toUpperCase()) || secFetchSite === undefined) return false;
+  return secFetchSite !== 'same-origin' && secFetchSite !== 'none';
+}
+
 /**
  * The session check from AUTH_INTERNAL_URL (compose sets http://shared-auth-api:3110).
- * Unset: the API starts without a sign-in only in explicit local mode (NODE_ENV=development or test, or
+ * It first refuses a write that a browser sent from another origin (`isCrossSiteWrite`). Unset: the API starts without a sign-in only in explicit local mode (NODE_ENV=development or test, or
  * AUTH_DISABLED=1) and logs one warning; any other value, including unset or a typo, refuses to start (#667).
  */
 export function sharedAuth(
@@ -17,7 +34,14 @@ export function sharedAuth(
   warn: (message: string) => void = console.warn,
 ) {
   const authUrl = env.AUTH_INTERNAL_URL;
-  if (authUrl) return createAuthMiddleware({ authUrl });
+  if (authUrl) {
+    const session = createAuthMiddleware({ authUrl });
+    // The write check runs first, so a forged cross-site write never reaches the session lookup (#1455).
+    return (req: WriteRequest, res: WriteResponse, next: () => void) =>
+      isCrossSiteWrite(req.method, req.headers['sec-fetch-site'])
+        ? void res.status(403).json({ error: CROSS_SITE_WRITE_MESSAGE })
+        : session(req, res, next);
+  }
   const local = env.NODE_ENV === 'development' || env.NODE_ENV === 'test' || env.AUTH_DISABLED === '1';
   if (!local)
     throw new Error(

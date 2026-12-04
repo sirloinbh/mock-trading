@@ -1,5 +1,5 @@
 {
-  "centralSha": "1ef99769184152e931fbef13040c1241ccc66dc7",
+  "centralSha": "9e62b9e4c3255487864e6cd4f8346c9115f004f7",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -301,7 +301,7 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "7cb3e8eb7a319c56d5d89575dbbda06489bc5970b6c8f3ee1f9a1bfa312600e8",
+      "sha256": "25c5e3ae261b48d66f50f4445771ed3c46fd6d48a759fd76c4fd8608856e9db3",
       "source": "templates/app/backend/src/standard/auth.ts"
     },
     "backend/src/standard/db.ts": {
@@ -401,7 +401,7 @@
     },
     "CONTRIBUTING.md": {
       "mode": "full",
-      "sha256": "68b646147b5d9f610aba0d8429fb64896a15bf0d7d0c00f65ac09ba83aa59ec7",
+      "sha256": "381a47d07c28f65d641e6cb4c06c80c2d7a9c5e32a4947d802c28a5079e9e0aa",
       "source": "templates/app/CONTRIBUTING.md.tmpl"
     },
     "database/.gitignore": {
@@ -481,7 +481,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "7691e1520f1413f9ad7a713ba60ee4221b16279edc832e1e62474dda74f7bf0d",
+      "sha256": "bc007cc80b7c3351808c7520b1610a955288f14c1ca6cf67dc0c544bad8be237",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
