@@ -31,8 +31,8 @@ jobs:
       e2e-visual: false
       playwright-image: 'mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27'
       knip-strict: true
-      entry-budget-kb: 0
-      total-budget-kb: 0
+      entry-budget-kb: 192
+      total-budget-kb: 315
       coverage-floor: 0
       push-images: true
       image-prefix: 'ghcr.io/sirloinbh/trading'
