@@ -6,13 +6,13 @@ import { defineTool } from './standard/tools.js';
 // The AI tools of the app (ADR-0017, docs/ai-tools.md in project-standards). Read-only: shared-ai lists them as
 // `mock_trading__<name>`, and news-digest reads the holdings through it to highlight news about what I hold (#49).
 
-export type Holding = { symbol: string; name: string; market: string; currency: string };
+type Holding = { symbol: string; name: string; market: string; currency: string };
 
 /**
  * The securities held in the open mock account right now, one row each, by symbol. Names and symbols only: no quantity,
  * cost or value leaves the app through this tool.
  */
-export async function listHeldSecurities(db: Db, limit: number): Promise<Holding[]> {
+async function listHeldSecurities(db: Db, limit: number): Promise<Holding[]> {
   const { rows } = await db.query<{
     symbol: string;
     name: string | null;
