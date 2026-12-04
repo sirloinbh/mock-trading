@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { startingAmount, startingAmountMessages } from '../contract.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
@@ -18,10 +19,10 @@ const newAccountFeeRate = '0.00015';
 export const accountBody = z.object(
   {
     initialCashKrw: z
-      .number({ error: 'Enter the starting amount as a number' })
-      .int('Enter the starting amount as a whole number of won')
-      .min(10_000, 'The starting amount must be at least ₩10,000')
-      .max(10_000_000_000, 'Enter a starting amount of ₩10 billion or less')
+      .number({ error: startingAmountMessages.number })
+      .int(startingAmountMessages.whole)
+      .min(startingAmount.min, startingAmountMessages.min)
+      .max(startingAmount.max, startingAmountMessages.max)
       .default(defaultInitialCashKrw),
   },
   { error: 'The request body must be a JSON object' },

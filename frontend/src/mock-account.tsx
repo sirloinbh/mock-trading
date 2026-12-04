@@ -6,7 +6,8 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
-import { formatDateTime, formatWon, withoutThousands } from './format';
+import { parseAmount } from './form-rules';
+import { formatDateTime, formatWon } from './format';
 import { RequestError } from './lib/api';
 import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -33,17 +34,6 @@ type State = { account: Account | null; closedAccounts: Account[] };
 
 const accountsPath = '/api/mock/accounts';
 const defaultAmount = '10,000,000';
-
-/** The starting amount in won, or the message for what is wrong. Mirrors the server rules. */
-function parseAmount(text: string): { amount: number } | { message: string } {
-  const digits = withoutThousands(text);
-  if (!/^\d{1,12}$/.test(digits))
-    return { message: 'Enter the starting amount as a whole number of won' };
-  const amount = Number(digits);
-  if (amount < 10_000) return { message: 'The starting amount must be at least ₩10,000' };
-  if (amount > 10_000_000_000) return { message: 'Enter a starting amount of ₩10 billion or less' };
-  return { amount };
-}
 
 const grouped = (amount: number) => new Intl.NumberFormat('en-US').format(amount);
 

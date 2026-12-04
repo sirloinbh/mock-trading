@@ -17,12 +17,10 @@ export function won(text: string | null) {
   return amount;
 }
 
-/**
- * The one won cap: ₩1 trillion. Every won amount a person enters and every computed position is at most this much.
- * Low enough that thousands of them still add up to an exact JS number (Number.MAX_SAFE_INTEGER is about 9 × 10^15).
- * The database CHECK constraints stay at 10^15 as a backstop.
- */
-export const MAX_WON = 1_000_000_000_000;
+// The one won cap, ₩1 trillion, is in the shared contract. Every won amount a person enters and every computed position
+// is at most this much; low enough that thousands of them still add up to an exact JS number (Number.MAX_SAFE_INTEGER
+// is about 9 × 10^15). The database CHECK constraints stay at 10^15 as a backstop.
+export { MAX_WON } from './contract.js';
 
 /** A YYYY-MM-DD date in the service calendar: a real date between 1900 and 2100 ("2026-02-30" is not one). */
 export const dateInput = z
