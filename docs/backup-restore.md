@@ -19,6 +19,14 @@
 - Before installation, dumps are created in the app folder's `backups/` (excluded from git).
 - Local DB backup: `./scripts/backup.ps1` (local DB `127.0.0.1:15413`)
 
+## In-app backup (Settings)
+
+Settings has **Download backup** and **Restore backup** (#29). The file is JSON with the tables of the person's own data: securities, accounts, cash flows, holdings, orders (with notes), positions, next-day questions, snapshots and picks. Prices, news, calendars, Kakao tokens and the audit log are not in it (jobs rebuild them; tokens are secrets).
+
+- A restore works only on a database with none of those rows, and refuses a file from a newer migration. A refused restore stores nothing.
+- `backend/src/backup.ts` lists every table as backed up or excluded; a table in neither makes the download fail with its name, and `backup.integration.test.ts` checks it, so a new table has to be classified on purpose.
+- This is not a replacement for the dumps below: it is for moving data and for checking it by eye.
+
 ## S3 copy [User]
 
 The S3 bucket and the upload-only key are created by shared-aws-infrastructure. The key can only **upload** files to the bucket, so even if it leaks it cannot read or delete backups. Even if a file is overwritten under the same name, the bucket's versioning keeps the old file.
