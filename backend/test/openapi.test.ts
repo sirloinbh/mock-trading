@@ -21,6 +21,7 @@ const accounts = '/api/mock/accounts';
 // mismatch or a leftover, so a changed or new mount cannot slip by.
 const mounts: Record<string, string[]> = {
   '': [
+    '/api/backup',
     '/api/kakao',
     `${accounts}/:accountId/orders`,
     `${accounts}/:accountId/holdings`,

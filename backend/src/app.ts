@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
+import { backupRouter } from './backup.js';
 import { benchmarkRouter } from './benchmark.js';
 import { kakaoRouter } from './kakao/router.js';
 import type { KakaoService } from './kakao/service.js';
@@ -80,10 +81,19 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
         now: options.kakaoSkill.now ?? now,
       }),
     );
-  app.use(express.json({ limit: '256kb' }));
+  // The restore route parses its own, larger body after the sign-in (backup.ts).
+  app.use(
+    express.json({
+      limit: '256kb',
+      type: (req) =>
+        req.url?.split('?')[0] !== '/api/backup/restore' &&
+        /json/i.test(req.headers['content-type'] ?? ''),
+    }),
+  );
   // The shared sign-in (ADR-0015) guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
+  app.use('/api/backup', backupRouter(pool, now));
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   registerHealthRoutes(app, pool);
   if (options.kakao)

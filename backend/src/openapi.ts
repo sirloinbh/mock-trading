@@ -23,6 +23,15 @@ const table: Record<string, Operation> = {
     public: true,
   },
   'GET /api/me': { summary: 'Show the signed-in user', status: [200] },
+  'GET /api/backup': {
+    summary: 'Download a JSON backup of the accounts, orders, positions, notes and picks',
+    status: [200, 500],
+  },
+  'POST /api/backup/restore': {
+    summary:
+      'Restore a backup file into an empty database (409 when data exists or the file is from a newer version)',
+    status: [200, 400, 409],
+  },
   'GET /api/jobs/status': {
     summary: 'Get the background job queues, recent and failed jobs, and schedules',
     // 503 also when background jobs are off, still starting, or failed to start.

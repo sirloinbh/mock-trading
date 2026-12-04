@@ -1,3 +1,4 @@
+import { BackupSettings } from './backup-settings';
 import type { Health } from './health';
 import { KakaoSettings } from './kakao-settings';
 import { Page } from './page';
@@ -7,6 +8,7 @@ export function SettingsPage({ health }: { health: Health }) {
   return (
     <Page title="Settings" health={health}>
       <KakaoSettings />
+      <BackupSettings />
     </Page>
   );
 }
