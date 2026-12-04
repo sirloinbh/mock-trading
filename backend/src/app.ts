@@ -8,6 +8,7 @@ import { benchmarkRouter } from './benchmark.js';
 import { kakaoRouter } from './kakao/router.js';
 import type { KakaoService } from './kakao/service.js';
 import { skillHandlers, type SkillOptions } from './kakao/skill.js';
+import { readAccountId } from './mock/account-param.js';
 import { mockAccountsRouter } from './mock/accounts.js';
 import { mockHoldingsRouter } from './mock/holdings.js';
 import { addNextDayRoute, mockQuestionsRouter } from './mock/long-hold.js';
@@ -88,6 +89,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   if (options.kakao)
     app.use('/api/kakao', kakaoRouter(options.kakao.service, { appUrl: options.kakao.appUrl }));
   // Mock trading (#8). Specific paths first: each router matches its own sub-path of the account.
+  app.param('accountId', readAccountId);
   app.use('/api/mock/accounts/:accountId/orders', mockOrdersRouter(pool, today));
   app.use('/api/mock/accounts/:accountId/holdings', mockHoldingsRouter(pool, today));
   app.use('/api/mock/accounts/:accountId/snapshots', mockSnapshotsRouter(pool));
