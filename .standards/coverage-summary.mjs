@@ -51,7 +51,8 @@ function main(args) {
     totals = null;
   }
   const { ok, message } = judge({ label, totals, floor });
-  console.log(ok ? message : `::error title=Test coverage::${message}`);
+  // The notice becomes an annotation of the job, which the daily metrics run reads through the API (#1338).
+  console.log(`::${ok ? 'notice' : 'error'} title=Test coverage::${message}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     const header = fs.existsSync(process.env.GITHUB_STEP_SUMMARY) && fs.readFileSync(process.env.GITHUB_STEP_SUMMARY, 'utf8').includes('| Coverage |') ? '' : '| Coverage | Lines | Branches | Functions | Floor |\n|---|---|---|---|---|\n';
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${header}${summaryRow({ label, totals, ok })}\n`);
