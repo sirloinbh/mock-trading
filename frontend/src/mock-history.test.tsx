@@ -128,7 +128,7 @@ test('Load more adds the next 50 after the last one shown, with the same filter'
   expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
-test('an order after Load more starts the list again from the newest (#213)', async () => {
+test('an order after Load more reloads the pages already loaded (#213, #30)', async () => {
   const firstPage = (newest: number) => ({
     orders: Array.from({ length: 50 }, (_, index) => order(newest - index)),
     hasMore: true,
@@ -141,11 +141,13 @@ test('an order after Load more starts the list again from the newest (#213)', as
   fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
   await vi.waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(51));
 
-  // An order on the page puts a new trade first: the first 50 load again, and the older pages go.
-  answer = () => firstPage(61);
+  // An order on the page puts a new trade first: the pages already loaded load again (#30: the infinite query
+  // refetches every page, so what the user scrolled to stays), and the new trade is on top.
+  answer = (url) =>
+    url.includes('before=') ? { orders: [order(1)], hasMore: false, securities } : firstPage(61);
   await mockChanged();
-  await vi.waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(50));
-  expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+  await vi.waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(51));
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
 test('a refetch without a change (the window got focus again) is not announced as an update', async () => {
