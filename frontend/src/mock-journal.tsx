@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 
+import { noteLimit } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
@@ -14,8 +15,6 @@ import { refreshReads, useLoadError } from './query-reads';
 
 // #293 Trade journal: every order with the reason written when it was placed, a later review note, and the
 // result so far. The server works out the result (SQL numeric); this screen only shows it and saves notes.
-
-export const noteLimit = 1000;
 
 type Entry = {
   id: number;

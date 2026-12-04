@@ -1,17 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useRef, useState } from 'react';
 
+import { noteLimit } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Textarea } from './components/ui/textarea';
+import { parseQuantity } from './form-rules';
 import { formatDecimal, formatWon, sharesOf } from './format';
 import { RequestError, requestJson } from './lib/api';
 import { useNotice } from './lib/use-notice';
 import { MockAllIn } from './mock-all-in';
-import { noteLimit } from './mock-journal';
 import { MockOrderBook } from './mock-order-book';
 import { mockKey } from './mock-query';
 import { refreshReads } from './query-reads';
@@ -80,15 +81,6 @@ function newRequestKey(): string | null {
   bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 9562 variant
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-/** Whole shares from 1 to 1,000,000, as the server accepts them; commas are allowed while typing. */
-function parseQuantity(text: string): { quantity: string } | { message: string } {
-  const digits = text.trim().replaceAll(',', '');
-  if (!/^[1-9]\d{0,6}$/.test(digits))
-    return { message: 'Enter the quantity as a whole number of shares' };
-  if (Number(digits) > 1_000_000) return { message: 'Enter 1,000,000 shares or fewer' };
-  return { quantity: digits };
 }
 
 /** After an order (or one whose answer was lost) every mock read loads again (`mockKey`, #213). */

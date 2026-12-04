@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
+import { noteLimit, quantityMax, quantityMessages, quantityPattern } from '../contract.js';
 import { inTransaction } from '../db.js';
 import { dateInput as date, MAX_WON, won } from '../money.js';
 import { HttpError, parseId, serviceTimeZone } from '../standard/http.js';
@@ -16,14 +17,13 @@ import { saveSnapshot } from './snapshots.js';
 // - Whole shares only. Inactive securities (#97) cannot be bought; they can be sold.
 // - A request key from the screen makes a repeated request return the first order instead of a second fill.
 
-const maxQuantity = 1_000_000;
 // The one won cap (#186); the CHECK ceiling of cash and amounts in 015 (10^15) stays as a backstop.
 const maxWon = BigInt(MAX_WON);
 
 const quantityField = z
   .string({ error: 'Enter the quantity' })
-  .regex(/^[1-9]\d{0,6}$/, 'Enter the quantity as a whole number of shares')
-  .refine((text) => Number(text) <= maxQuantity, 'Enter 1,000,000 shares or fewer');
+  .regex(quantityPattern, quantityMessages.whole)
+  .refine((text) => Number(text) <= quantityMax, quantityMessages.max);
 const sideField = z.enum(['buy', 'sell'], { error: 'Choose buy or sell' });
 const securityField = z
   .string({ error: 'Choose a security' })
@@ -32,7 +32,7 @@ const securityField = z
 // #293 A journal note: trimmed, and empty text means "no note" (stored as NULL).
 const noteField = z
   .string({ error: 'The note must be text' })
-  .max(1000, 'Keep the note to 1,000 characters or fewer')
+  .max(noteLimit, `Keep the note to ${noteLimit.toLocaleString('en-US')} characters or fewer`)
   .transform((text) => text.trim() || null)
   .nullable();
 
