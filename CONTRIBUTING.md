@@ -36,6 +36,6 @@ The procedure for people and agents (issue, branch, commit, PR, review, merge) i
 
 ## Docs
 
-- [Deployment and operations](docs/deployment.md), [Backup and restore](docs/backup-restore.md)
+- [Deployment and operations](https://github.com/sirloinbh/project-standards/blob/main/docs/runbooks/deploy.md) and [Backup and restore](https://github.com/sirloinbh/project-standards/blob/main/docs/runbooks/backup-restore.md), the central runbooks (an app keeps its own copy as `docs/deployment.md` and `docs/backup-restore.md` once it has been deployed)
 - [Daily log](docs/daily/README.md), [Next steps](docs/next-steps/README.md)
 - [DB migrations](database/README.md)
