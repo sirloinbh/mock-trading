@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
@@ -18,6 +18,7 @@ import { mockKey, mockKeys } from './mock-query';
 import { MockReturns } from './mock-returns';
 import { useLoadError, useReadsReload } from './query-reads';
 import { ReturnComparison } from './return-comparison';
+import { useRefocus } from './use-refocus';
 
 // #50 Mock trading account. Virtual won only, never added to the ledger or portfolio totals.
 // One open account; resetting keeps the old one as a closed record (2026-11-03 decision).
@@ -52,8 +53,6 @@ export function MockAccount() {
   const saving = useRef(false);
   const accountTitle = useRef<HTMLHeadingElement>(null);
   const createInput = useRef<HTMLInputElement>(null);
-  // Set before a reload that may swap the form for the account card or back.
-  const refocus = useRef(false);
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
   const explained = useLoadError(read.error, showError, 'Could not load the mock trading account');
@@ -72,12 +71,9 @@ export function MockAccount() {
 
   // When a reload removes the focused control (the create button, the reset button), focus goes to what
   // replaced it: the account heading, or the amount field of the create form.
-  useEffect(() => {
-    if (!state || !refocus.current) return;
-    refocus.current = false;
-    if (document.activeElement && document.activeElement !== document.body) return;
-    (state.account ? accountTitle.current : createInput.current)?.focus();
-  }, [state]);
+  const refocus = useRefocus(state, () =>
+    state?.account ? accountTitle.current : createInput.current,
+  );
 
   const reload = async (done: string) => {
     // The change is saved even when the reload fails, so this is a note, not an error (#265).
@@ -106,11 +102,11 @@ export function MockAccount() {
       } catch (cause) {
         showError(cause);
         // Another tab may have created the account already: show what the server has.
-        refocus.current = true;
+        refocus.mark();
         await load();
         return;
       }
-      refocus.current = true;
+      refocus.mark();
       await reload(`Mock trading account created with ${formatWon(result.amount)}`);
     } finally {
       saving.current = false;
@@ -151,7 +147,7 @@ export function MockAccount() {
         if (cause instanceof RequestError && (cause.status === 409 || cause.status === 404)) {
           // The dialog was about the old account; closing it keeps a second press from resetting the new one.
           setConfirming(false);
-          refocus.current = true;
+          refocus.mark();
           await load();
         }
         throw cause;

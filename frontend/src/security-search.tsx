@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Badge } from './components/ui/badge';
@@ -7,7 +8,8 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { formatDecimal } from './format';
-import { requestJson } from './lib/api';
+import { type RequestError, requestJson } from './lib/api';
+import { useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { MockOrder } from './mock-order';
 import { formatClose, formatMonthDay, marketNames, type Quote, quoteBasis } from './quote-format';
@@ -47,16 +49,19 @@ const issueText: Record<QuoteIssue | 'none', string> = {
 
 const title = (security: Security) => security.name ?? security.symbol;
 
-type Search =
-  | { state: 'idle' }
-  | { state: 'loading' }
-  | { state: 'error'; message: string }
-  | { state: 'done'; query: string; securities: Found[] };
+const searchKey = (query: string) => ['security-search', query] as const;
 
 /** `orders` shows the mock order form in the detail (the Mock trading page). */
 export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
-  const [search, setSearch] = useState<Search>({ state: 'idle' });
+  // #31: the search is a query keyed by the submitted text, so only the latest search can show its answer.
+  const [submitted, setSubmitted] = useState('');
+  const search = useApiQuery<{ securities: Found[] }>(
+    searchKey(submitted),
+    `/api/prices/securities?q=${encodeURIComponent(submitted)}`,
+    { enabled: submitted !== '' },
+  );
   const [invalid, setInvalid] = useState(false);
   // `opened` counts reopenings of the selected result: clicking it again after its detail failed to load
   // opens the detail afresh (#197). A detail that loaded stays as it is, with any order being typed.
@@ -67,61 +72,54 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
   const detailFailed = useCallback((id: number) => {
     setSelection((current) => (current?.id === id ? { ...current, failed: true } : current));
   }, []);
-  // Only the latest search may change the list, whatever order the answers come back in.
-  const latest = useRef(0);
+  const searching = !invalid && submitted !== '' && search.isFetching;
+  const securities = !invalid && !search.isFetching ? search.data?.securities : undefined;
 
   // Opening a US security can fetch its name and close; the result row shows them without a new search.
-  const refreshRow = useCallback((detail: Detail) => {
-    setSearch((current) =>
-      current.state === 'done'
-        ? {
-            ...current,
-            securities: current.securities.map((found) =>
-              found.id === detail.security.id
-                ? { ...found, ...detail.security, quote: detail.quote ?? found.quote }
-                : found,
-            ),
-          }
-        : current,
-    );
-  }, []);
+  const refreshRow = useCallback(
+    (detail: Detail) => {
+      queryClient.setQueryData<{ securities: Found[] }>(searchKey(submitted), (current) =>
+        current
+          ? {
+              ...current,
+              securities: current.securities.map((found) =>
+                found.id === detail.security.id
+                  ? { ...found, ...detail.security, quote: detail.quote ?? found.quote }
+                  : found,
+              ),
+            }
+          : current,
+      );
+    },
+    [queryClient, submitted],
+  );
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     const q = query.trim();
     if (!q) {
       setInvalid(true);
-      setSearch({ state: 'error', message: 'Enter a search term' });
       return;
     }
     setInvalid(false);
-    const id = ++latest.current;
-    setSearch({ state: 'loading' });
-    try {
-      const data = await requestJson<{ securities: Found[] }>(
-        `/api/prices/securities?q=${encodeURIComponent(q)}`,
-      );
-      if (id === latest.current)
-        setSearch({ state: 'done', query: q, securities: data.securities });
-    } catch (cause) {
-      if (id === latest.current) {
-        setSearch({ state: 'error', message: errorText(cause, 'Could not search securities') });
-      }
-    }
+    // The same text again asks the server again.
+    if (q === submitted) void search.refetch();
+    else setSubmitted(q);
   };
 
-  const notice: NoticeValue | undefined =
-    search.state === 'error'
-      ? { kind: 'error', text: search.message }
-      : search.state === 'loading'
+  const notice: NoticeValue | undefined = invalid
+    ? { kind: 'error', text: 'Enter a search term' }
+    : search.isError && !search.isFetching
+      ? { kind: 'error', text: errorText(search.error, 'Could not search securities') }
+      : searching
         ? { kind: 'status', text: 'Searching' }
-        : search.state === 'done'
+        : securities
           ? {
               kind: 'status',
               text:
-                search.securities.length === 0
-                  ? `No results for "${search.query}"`
-                  : `${search.securities.length} ${search.securities.length === 1 ? 'result' : 'results'} for "${search.query}"`,
+                securities.length === 0
+                  ? `No results for "${submitted}"`
+                  : `${securities.length} ${securities.length === 1 ? 'result' : 'results'} for "${submitted}"`,
             }
           : undefined;
 
@@ -135,7 +133,7 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
           <form
             role="search"
             aria-label="Security search"
-            onSubmit={(event) => void submit(event)}
+            onSubmit={submit}
             className="flex flex-col gap-2 sm:flex-row sm:items-end"
           >
             <div className="flex flex-col gap-2 sm:w-80">
@@ -154,14 +152,14 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
                 }}
               />
             </div>
-            <Button type="submit" aria-busy={search.state === 'loading' || undefined}>
+            <Button type="submit" aria-busy={searching || undefined}>
               Search
             </Button>
           </form>
           <Notice id="security-search-notice" notice={notice} />
-          {search.state === 'done' && search.securities.length > 0 ? (
+          {securities && securities.length > 0 ? (
             <ul aria-label="Search results" className="flex flex-col divide-y rounded-xl border">
-              {search.securities.map((found) => (
+              {securities.map((found) => (
                 <li key={found.id}>
                   <button
                     type="button"
@@ -233,31 +231,24 @@ function SecurityDetail({
   onFailed: (id: number) => void;
   orders: boolean;
 }) {
-  const [detail, setDetail] = useState<Detail | undefined>(undefined);
-  const [error, setError] = useState<string | undefined>(undefined);
-  // Bumped by "Try again" after a failed load, which runs the load again (#197).
-  const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    let current = true;
-    // #98 Opening is a POST: it may fetch the quote now and follow the security for 30 days, which a
-    // plain read never does.
-    requestJson<Detail>(`/api/prices/securities/${id}/view`, { method: 'POST' })
-      .then((data) => {
-        if (!current) return;
-        setDetail(data);
-        onLoaded(data);
-      })
-      .catch((cause: unknown) => {
-        if (!current) return;
-        setError(errorText(cause, 'Could not load the security quote'));
-        onFailed(id);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id, onLoaded, onFailed, attempt]);
+  // #98 Opening is a POST: it may fetch the quote now and follow the security for 30 days, which a plain read never
+  // does. So it is a mutation (it runs on every opening), and its answer is also put in the detail cache.
+  const queryClient = useQueryClient();
+  const view = useMutation<Detail, RequestError>({
+    mutationFn: () => requestJson<Detail>(`/api/prices/securities/${id}/view`, { method: 'POST' }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['security-detail', id], data);
+      onLoaded(data);
+    },
+    onError: () => onFailed(id),
+  });
+  const { mutate: open } = view;
+  useEffect(() => open(), [open]);
+  const detail = view.data;
+  const error = view.isError
+    ? errorText(view.error, 'Could not load the security quote')
+    : undefined;
 
   // The detail replaces nothing on the screen, so focus moves to it once it is there.
   useEffect(() => {
@@ -280,8 +271,7 @@ function SecurityDetail({
               variant="outline"
               size="sm"
               onClick={() => {
-                setError(undefined);
-                setAttempt((count) => count + 1);
+                open();
                 // The button goes away while loading, so focus stays in the section on its heading.
                 heading.current?.focus();
               }}
