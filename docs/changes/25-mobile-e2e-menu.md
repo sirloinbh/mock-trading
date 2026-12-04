@@ -6,10 +6,10 @@ The phone-width Playwright project (project-standards#1349) failed one spec: on 
 
 ## Changes
 
-| File | Change |
-|---|---|
+| File                       | Change                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------- |
 | `e2e/support/main-menu.ts` | `openMainMenu(page)`: opens the sheet on a phone, uses the sidebar on a wide screen |
-| `e2e/mock-trading.spec.ts` | Uses the helper |
+| `e2e/mock-trading.spec.ts` | Uses the helper                                                                     |
 
 ## Notes
 
