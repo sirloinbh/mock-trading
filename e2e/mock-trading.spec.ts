@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+import { openMainMenu } from './support/main-menu.js';
+
 // The mock trading flow that needs no price source: the e2e API runs without PRICE_SOURCE (the Playwright config is
 // a managed file), so ordering needs a quote and is covered by the unit tests and the backend tests instead.
 test('open the mock account, see it on the Overview card, and find the Kakao card in Settings', async ({
@@ -26,7 +28,7 @@ test('open the mock account, see it on the Overview card, and find the Kakao car
   expect(violations).toEqual([]);
 
   // The Overview card reads the same account.
-  await page.getByRole('link', { name: 'Overview' }).first().click();
+  await (await openMainMenu(page)).getByRole('link', { name: 'Overview' }).click();
   const card = page.getByRole('region', { name: 'Mock trading' });
   await expect(card.getByText('Total assets', { exact: true })).toBeVisible();
   await expect(card.getByRole('link', { name: 'Open mock trading' })).toHaveAttribute(
