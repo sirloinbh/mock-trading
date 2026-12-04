@@ -3,6 +3,7 @@ import express from 'express';
 import type { Pool } from 'pg';
 import { types } from 'pg';
 
+import { tools } from './ai-tools.js';
 import { benchmarkRouter } from './benchmark.js';
 import { kakaoRouter } from './kakao/router.js';
 import type { KakaoService } from './kakao/service.js';
@@ -22,6 +23,7 @@ import { registerHealthRoutes } from './routes/health.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
+import { registerToolRoutes } from './standard/tools.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
@@ -52,6 +54,8 @@ type AppOptions = {
   // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
   // request is refused.
   kakaoSkill?: SkillOptions;
+  /** shared-ai's Ed25519 public key; the AI tools at /internal/tools are served only when it is set. */
+  toolsPublicKey?: string;
 };
 
 export function createApp(pool: Pool, options: AppOptions = {}) {
@@ -120,6 +124,14 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
     }),
   );
   app.use('/api/picks', picksRouter(pool, { deps: options.pick, today, now }));
+  // The AI tools are called by shared-ai over the private network, outside /api and the sign-in (docs/ai-tools.md).
+  registerToolRoutes(app, {
+    app: 'mock-trading',
+    tools,
+    pool,
+    publicKey: options.toolsPublicKey,
+    requireBinding: true,
+  });
   app.use('/api', notFound);
   app.use(createErrorHandler({ fields: true })); // fields: a validation 400 also lists the invalid fields by path (#674)
   return app;

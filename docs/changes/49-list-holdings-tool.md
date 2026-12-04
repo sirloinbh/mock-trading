@@ -1,0 +1,6 @@
+# Serve the read-only AI tool list_holdings to shared-ai (#49)
+
+- `backend/src/ai-tools.ts`: the tool `list_holdings` lists the securities held in the open mock account (symbol, name, market, currency; no quantity, cost or value), by symbol, at most `limit` (default 200, up to 500). `access: read`, audit action `read`, entity `holding`. shared-ai lists it as `mock_trading__list_holdings`; the registry already contains mock-trading, so shared-ai needs no code change.
+- `backend/src/app.ts`, `server.ts`: `registerToolRoutes` serves `/internal/tools` when `AI_TOOLS_PUBLIC_KEY` is set (already in `.env.example` and `compose.yaml`); without it the routes are absent. `requireBinding` is on.
+- Reader: news-digest reads the holdings through shared-ai's service API to show a Held badge on Economy news (sirloinbh/news-digest#31). User step: the news-digest entry in shared-ai's `AI_SERVICE_TOKENS` must allow the app: `news-digest:<token>:dev-career-portfolio+mock-trading[:dev_career_portfolio__create_application]`.
+- Tests: `backend/test/ai-tools.integration.test.ts` (tool shape; a signed call lists and returns the held securities; the write scope is refused with 403; a closed account holds nothing; no routes without the key). The DB tests run with `TEST_DATABASE_URL`, in CI.
