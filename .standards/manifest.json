@@ -1,5 +1,5 @@
 {
-  "centralSha": "a1a741f4b0536b530e4b22ddac91e753cd79a5e1",
+  "centralSha": "cbbd142430819687de2ecfa169694eb82d847c3b",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -200,7 +200,7 @@
     },
     ".standards/coverage-summary.mjs": {
       "mode": "full",
-      "sha256": "11f98c4357d90124c6cc1be59d0afd371c8ce72b7a48a03c0662af8ed0fc5672",
+      "sha256": "0bfb68ece1362a7c52615752a87ce3442f099461674ef8f749cb312911608664",
       "source": "scripts/coverage-summary.mjs"
     },
     ".standards/ioc-scan.mjs": {
@@ -587,7 +587,8 @@
         "devDependencies.typescript": "5.9.3",
         "devDependencies.vite": "6.4.5",
         "devDependencies.vitest": "5.0.3",
-        "dependencies.@tanstack/react-query": "5.104.1"
+        "dependencies.@tanstack/react-query": "5.104.1",
+        "devDependencies.@vitest/coverage-v8": "5.0.3"
       },
       "source": "templates/index.json"
     },
