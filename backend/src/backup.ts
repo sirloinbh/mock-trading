@@ -50,9 +50,9 @@ const IDENTITY_TABLES: readonly string[] = [
   'daily_picks',
 ];
 
-export const BACKUP_FORMAT = 1;
+const BACKUP_FORMAT = 1;
 /** The restore body can be larger than the 256 KB of the other routes. */
-export const RESTORE_LIMIT = '30mb';
+const RESTORE_LIMIT = '30mb';
 
 type Db = Pick<Pool, 'query'>;
 
@@ -78,7 +78,7 @@ async function lastMigration(db: Db) {
   return rows[0]?.name ?? '';
 }
 
-export async function exportBackup(pool: Pool, now: () => Date) {
+async function exportBackup(pool: Pool, now: () => Date) {
   const missing = await unlistedTables(pool);
   if (missing.length) {
     throw new HttpError(500, `The backup does not cover these tables yet: ${missing.join(', ')}`);
@@ -136,7 +136,7 @@ const backupFile = z.object(
  * Puts a backup into a database that holds none of its data. Refuses a file from a newer migration (this install
  * cannot know its columns) and a database that already has rows in a backed-up table. Counts per table come back.
  */
-export async function restoreBackup(pool: Pool, input: unknown) {
+async function restoreBackup(pool: Pool, input: unknown) {
   const parsed = backupFile.safeParse(input);
   if (!parsed.success)
     throw new HttpError(400, parsed.error.issues[0]?.message ?? 'Invalid backup');
