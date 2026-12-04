@@ -1,5 +1,5 @@
 {
-  "centralSha": "9e62b9e4c3255487864e6cd4f8346c9115f004f7",
+  "centralSha": "a1a741f4b0536b530e4b22ddac91e753cd79a5e1",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "3b97ff8cdc6cd98b51057f08517790a7cc6f5799bac3568ee87eed912a5cb69e",
+      "sha256": "4b5c0996584570f331662189e606f7a817891f67d175f9937b865c21959cb7ac",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -193,6 +193,11 @@
       "sha256": "cb46e78d0ee4acf968d9e5d49d9675c48f0d4457c5457515729183515326d414",
       "source": "scripts/ci-migrate.sh"
     },
+    ".standards/coverage-command.mjs": {
+      "mode": "full",
+      "sha256": "ab0d6e7ae54a7378b0ac8bbcc82167f86d966c53ca2201a30c1b940fd9ff66c6",
+      "source": "scripts/coverage-command.mjs"
+    },
     ".standards/coverage-summary.mjs": {
       "mode": "full",
       "sha256": "11f98c4357d90124c6cc1be59d0afd371c8ce72b7a48a03c0662af8ed0fc5672",
@@ -237,6 +242,11 @@
       "mode": "full",
       "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
       "source": "scripts/migration-lint.mjs"
+    },
+    ".standards/migration-order.mjs": {
+      "mode": "full",
+      "sha256": "bf22ace63e5cd0a9c22659e34bc3608f1454dd52f4c3930bf10924e0e4855701",
+      "source": "scripts/migration-order.mjs"
     },
     ".standards/migration-seeded-check.sh": {
       "mode": "full",
