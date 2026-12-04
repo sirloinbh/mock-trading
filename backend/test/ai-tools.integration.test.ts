@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 
 import { tools } from '../src/ai-tools.js';
 import { createApp } from '../src/app.js';
-import { listen, resetDatabase, withApi } from './helpers.js';
+import { listen, resetDatabase } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
 // #49 The read-only AI tool list_holdings, called the way shared-ai calls it: a short-lived EdDSA token.
@@ -113,7 +113,8 @@ test(
 test('without the public key the tool routes are not served', { skip: !url }, async (t) => {
   const pool = new Pool({ connectionString: url });
   t.after(() => pool.end());
-  await withApi(pool, async (call) => {
-    assert.equal((await call('/internal/tools')).status, 404);
-  });
+  // Not under /api, so the answer is Express's own 404 page, not the app's JSON.
+  const { server, port } = await listen(createApp(pool));
+  t.after(() => void server.close());
+  assert.equal((await fetch(`http://127.0.0.1:${port}/internal/tools`)).status, 404);
 });
