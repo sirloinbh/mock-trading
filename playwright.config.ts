@@ -35,10 +35,7 @@ export default defineConfig({
   },
   // Specs run in a desktop project; features.mobileE2e in the central registry adds a phone-sized touch project (#1349, #1424).
   // With e2e/support/overflow.ts a page that scrolls sideways fails there. The phone project skips screenshot comparison.
-  projects: [
-    { name: 'desktop' },
-    
-  ],
+  projects: [{ name: 'desktop' }, { name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true }],
   webServer: [
     {
       command: 'npx --no-install tsx backend/src/server.ts',
