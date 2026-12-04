@@ -14,7 +14,7 @@ export const maxWon = BigInt(MAX_WON);
  * development special tax, KOSDAQ 0.20%, for sales from 2026-01-01. Taken from news reports of the 2026 tax law
  * revision; no official page was reachable when this was written (docs/changes/307-all-in-buy-strategy.md).
  */
-export const SALE_TAX_RATE = '0.0020';
+const SALE_TAX_RATE = '0.0020';
 
 export type Side = 'buy' | 'sell';
 export type Db = Pool | PoolClient;

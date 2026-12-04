@@ -56,7 +56,7 @@ const orderColumns = `o.id, o.account_id, o.security_id, o.request_key, o.side, 
   o.created_at, s.symbol, s.name`;
 
 // Won amounts stay within MAX_WON (and the 10^15 CHECK of 015), so they are exact as JSON numbers.
-export const toOrder = (row: OrderRow) => ({
+const toOrder = (row: OrderRow) => ({
   id: row.id,
   accountId: row.account_id,
   security: { id: row.security_id, symbol: row.symbol, name: row.name },

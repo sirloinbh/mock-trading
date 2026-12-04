@@ -12,17 +12,17 @@ import { dateInput as date } from '../../money.js';
 // - Whole shares only. Inactive securities (#97) cannot be bought; they can be sold.
 // - A request key from the screen makes a repeated request return the first order instead of a second fill.
 
-export const quantityField = z
+const quantityField = z
   .string({ error: 'Enter the quantity' })
   .regex(quantityPattern, quantityMessages.whole)
   .refine((text) => Number(text) <= quantityMax, quantityMessages.max);
-export const sideField = z.enum(['buy', 'sell'], { error: 'Choose buy or sell' });
-export const securityField = z
+const sideField = z.enum(['buy', 'sell'], { error: 'Choose buy or sell' });
+const securityField = z
   .string({ error: 'Choose a security' })
   .regex(/^[1-9]\d{0,14}$/, 'The security ID is not valid');
 
 // #293 A journal note: trimmed, and empty text means "no note" (stored as NULL).
-export const noteField = z
+const noteField = z
   .string({ error: 'The note must be text' })
   .max(noteLimit, `Keep the note to ${noteLimit.toLocaleString('en-US')} characters or fewer`)
   .transform((text) => text.trim() || null)
