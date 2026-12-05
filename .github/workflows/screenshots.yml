@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  packages: read # the reusable workflow installs @sirloinbh shared packages
 
 concurrency:
   group: screenshots
