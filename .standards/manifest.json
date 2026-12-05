@@ -1,5 +1,5 @@
 {
-  "centralSha": "dba6f413f5b58b01da963642dc24103e923851b3",
+  "centralSha": "9223b7361afec3a96287c4f190cdbd1f9029b60b",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -521,7 +521,7 @@
     },
     "e2e/readme-screenshots.spec.ts": {
       "mode": "full",
-      "sha256": "24522e938e377a8279c9e1b754d4189def52e6c47afe774e61644c78b737a857",
+      "sha256": "e582b4fd6c9b6dd6a00b1c0bfcd1233fb9682fc8629ccb6fe54f5a7939f78c21",
       "source": "templates/screenshots/e2e/readme-screenshots.spec.ts"
     },
     "e2e/support/jev.ts": {
@@ -1484,7 +1484,7 @@
     },
     "frontend/src/service-worker.test.tsx": {
       "mode": "full",
-      "sha256": "001906baa70c65f2bec7fb2b32882894817fd7f751e7a683cc4b0fd0452582b4",
+      "sha256": "81a91c52b93cff4946c2fe5b4acb018bb8ef29896de5ee68fc65b0f23eec72ea",
       "source": "templates/ui/frontend/src/service-worker.test.tsx"
     },
     "frontend/src/service-worker.ts": {
