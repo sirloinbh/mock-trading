@@ -103,7 +103,7 @@ test('a re-plan needs a reason before it is sent', async () => {
   const fetch = vi.fn((_url: string) => Promise.resolve(json(fixed)));
   renderPage(fetch);
   fireEvent.click(await screen.findByRole('button', { name: 'Re-plan Lift total from the latest result' }));
-  expect(screen.getByRole('alert').textContent).toBe('Enter a reason for the re-plan.');
+  expect(screen.getAllByRole('alert').find((el) => el.textContent)?.textContent).toBe('Enter a reason for the re-plan.');
   expect(fetch.mock.calls.some(([url]) => url === '/api/level/replan')).toBe(false);
 });
 

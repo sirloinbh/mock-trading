@@ -10,6 +10,7 @@ import { DateField } from '../components/ui/date-field';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
+import { Notice } from '../components/ui/notice';
 import { Textarea } from '../components/ui/textarea';
 import { apiKey, useApiMutation } from '../lib/query';
 import { type CurveName, draftTargets, formatValue, latestResult, LEVEL_PATH, type LevelMetric, type LevelView, type MetricKind } from './level-model';
@@ -218,11 +219,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
               Save setup
             </Button>
           </div>
-          {error && (
-            <p role="alert" className="text-body-sm text-destructive">
-              {error}
-            </p>
-          )}
+          <Notice notice={error ? { kind: 'error', text: error } : undefined} />
         </CardContent>
       </Card>
       {view.metrics.some((m) => m.kind !== 'milestone') && (

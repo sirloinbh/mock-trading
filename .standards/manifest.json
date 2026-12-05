@@ -1,5 +1,5 @@
 {
-  "centralSha": "cbbd142430819687de2ecfa169694eb82d847c3b",
+  "centralSha": "dba6f413f5b58b01da963642dc24103e923851b3",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -147,6 +147,11 @@
       "mode": "full",
       "sha256": "4b5c0996584570f331662189e606f7a817891f67d175f9937b865c21959cb7ac",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
+    },
+    ".github/workflows/screenshots.yml": {
+      "mode": "full",
+      "sha256": "673ad028923025b05d7a6eeaaa05cbd7d4daaa19170c3fd3f050469133e5cb89",
+      "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
       "mode": "section",
@@ -514,6 +519,11 @@
       "sha256": "09a4b0d2d81e7097f07a15d23abf22f37287c27b6982705cf72159c6e4982c3f",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
     },
+    "e2e/readme-screenshots.spec.ts": {
+      "mode": "full",
+      "sha256": "24522e938e377a8279c9e1b754d4189def52e6c47afe774e61644c78b737a857",
+      "source": "templates/screenshots/e2e/readme-screenshots.spec.ts"
+    },
     "e2e/support/jev.ts": {
       "mode": "full",
       "sha256": "1d22cca3fb7e6c1c210c0d8f3652c9e9e1a8fe805c37aaf48692df1bd1cf12b7",
@@ -605,7 +615,7 @@
     "frontend/public/sw.js": {
       "mode": "full",
       "sha256": "2f1fcd4cc1ff75fe95619ae5a9a86c2a91a4970119a41b4c56b2d8a30477fec7",
-      "source": "templates/app/frontend/public/sw.js"
+      "source": "templates/app/frontend/public/sw.js.tmpl"
     },
     "frontend/public/theme-init.js": {
       "mode": "full",
@@ -1314,17 +1324,17 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "bb1a9ad913133f4921a397612c2cbe933ce28ef0bded7af71ccbe287bd279ebb",
+      "sha256": "26f0d4b1291c9640a5cbca999ba249564e3dcb2141e441ccd2d39d48edfbd90c",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "b569dde3619f172467f35bd422b40e6962aecb2acefda510391f1d481d0fe8b3",
+      "sha256": "4b4e816e7696af699123095dcbeb30163007bf661003fa7d2dae68bbd6ce03ce",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-setup.tsx": {
       "mode": "full",
-      "sha256": "5c46f63615a7e78e2237eca52e8d28db2b910fdeaa6e7b5fac87180e42c9f023",
+      "sha256": "74b48e7b8703c39c6705c3c2d0f92a3f57b5a8a924ddfa38b018705848dc1598",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
     },
     "frontend/src/lib/ai-chat.test.ts": {
@@ -1529,7 +1539,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "6f40c126f9829f7b6b8a670e48a30492f6372a1835050c6c4e4edd87aa43d31d",
+      "sha256": "bf61575133a976b4f132d67851bb5dcb7dc724763a099ea8e3470ccafd3bd46e",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {

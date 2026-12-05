@@ -9,6 +9,7 @@
     "shared/contract.ts",
     "backend/src/contract.ts",
     "e2e/support/**",
+    "e2e/readme-screenshots.config.ts",
     "frontend/src/auth-origin.test.ts",
     "frontend/src/auth-origin.ts",
     "frontend/src/components/backup-section/**",
