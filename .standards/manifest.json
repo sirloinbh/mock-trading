@@ -1,5 +1,5 @@
 {
-  "centralSha": "e25b55e94ff556e67356a7a20bdd20f3f364cebe",
+  "centralSha": "968e2968658f209d5720c996bbf01cc8cc30288d",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -145,12 +145,12 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "4b5c0996584570f331662189e606f7a817891f67d175f9937b865c21959cb7ac",
+      "sha256": "cd15259512f16efb2fd465635dec44bd2e95345ed4d57709fcf043d944a516db",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "b4d963cfcb83ab3ab74e5f8df3286e2490eb76f7164b4a58a5d08168919392e6",
+      "sha256": "065629a0a488ec730d35306ceb529dfbdbd4840195b1b0589ac9c4e98d4656e5",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
