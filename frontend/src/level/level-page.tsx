@@ -21,6 +21,7 @@ import { DateField } from '../components/ui/date-field';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
+import { Notice } from '../components/ui/notice';
 import { PageHeader } from '../components/ui/page-header';
 import { SegmentedControl } from '../components/ui/segmented-control';
 import { APPS, CURRENT_APP } from '../lib/apps';
@@ -32,11 +33,7 @@ import { LevelSetup } from './level-setup';
 const invalidate = [apiKey(LEVEL_PATH)];
 
 function ErrorText({ error }: { error: string | null }) {
-  return error ? (
-    <p role="alert" className="text-body-sm text-destructive">
-      {error}
-    </p>
-  ) : null;
+  return <Notice notice={error ? { kind: 'error', text: error } : undefined} />;
 }
 
 /** Milestone items due up to the current level, checked when done. */

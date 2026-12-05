@@ -1,0 +1,27 @@
+# Managed file. Edit it in sirloinbh/project-standards templates/screenshots/.github/workflows/
+# Takes the README screenshots from the e2e seed data every week and opens a PR when they changed (#1304). Calls the central
+# reusable-app-screenshots workflow pinned to the central commit that was synced. Only for apps with registry features.screenshots.
+name: screenshots
+
+on:
+  schedule:
+    - cron: '0 18 * * 0' # Sunday 03:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    uses: sirloinbh/project-standards/.github/workflows/reusable-app-screenshots.yml@fe8b4ab555568e2e5b9fd2a8abcb1203418dacd4
+    with:
+      node-version: '24.21.0'
+      npm-version: '11.19.0'
+      postgres-image: 'postgres:17-alpine'
+      db-name: 'trading_test'
+      playwright-image: 'mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27'
