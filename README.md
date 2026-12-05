@@ -1,19 +1,47 @@
 # Mock Trading
 
-A personal service for practicing investment decisions with mock trades, daily picks, news and return comparison, with Kakao alerts. There is one user (me); sign-in is the shared owner-only sign-in. Moved out of money-ledger (#1226).
+A personal service for practicing investment decisions with mock trades, daily picks, news and return comparison, with Kakao alerts.
 
-## Development baseline
+## What and why
 
-Node.js **24.21.0**, npm **11.19.0**. The common rules come from the central repo [sirloinbh/project-standards](https://github.com/sirloinbh/project-standards), and the centrally managed files in this repo change only through sync PRs.
+Mock Trading lets one person try investment decisions with no real money: place mock orders at real quotes, see how a pick or a long hold would have done, and compare the result with a bank base rate. It started inside money-ledger and moved out on its own (#1226), so real-money bookkeeping and practice trading stay apart. There is one user (the owner); sign-in is the shared owner-only sign-in.
 
-| Command                   | What it does                                                 |
-| ------------------------- | ------------------------------------------------------------ |
-| `npm ci`                  | Install dependencies (`.npmrc` blocks install scripts)       |
-| `npm run check`           | Format, lint, contract copy, skill copy, types, tests, build |
-| `npm run standards:check` | Check the centrally managed files and the registry values    |
-| `npm run test:e2e`        | Playwright browser checks (needs a test DB)                  |
-| `npm run db:migrate`      | Apply DB migrations                                          |
-| `npm run openapi`         | Regenerate `docs/openapi.json` after changing the API        |
+## Screenshots
+
+Screenshots are made from fake seed data by CI and will be added under `docs/screenshots/` when the screenshots workflow is turned on for this app (#1304).
+
+## Demo
+
+The app is private (owner-only sign-in), so there is no public demo. To try it, follow [Run](#run); the dev stack shows fake quotes and fake data.
+
+## Features
+
+- Mock account with buy and sell orders, positions, holdings, a trade history and a journal note per trade.
+- Security search with quotes from KIS (Korea) and other price sources; day-trade and long-hold modes.
+- A daily pick from Claude (08:00 on weekdays) with an all-in mock buy, and a keep-or-sell prompt.
+- Economy news from Naver (07:30 on weekdays) next to the picks.
+- Return chart and comparison of the mock return with the Bank of Korea base rate.
+- KakaoTalk alerts and a chatbot skill (daily summary, pick and trade events, commands).
+- In-app JSON backup and restore from Settings.
+
+## Architecture
+
+```text
+browser (React + Vite) → API (Express, Zod) → PostgreSQL
+                              ├─ job runner: prices, picks, news, daily summary
+                              └─ outside services: KIS, KRX, Naver, Claude, Kakao
+```
+
+- `frontend/`: React, TypeScript and TanStack Query; one page per area (overview, mock trading, settings).
+- `backend/`: Express routers split by area (`mock`, `prices`, `picks`, `news`, `kakao`); input schemas live in `shared/contract.ts` and are checked on the server too.
+- `database/`: numbered SQL migrations, PostgreSQL 17.
+
+## Technical highlights
+
+- Every outside service has a fake (KIS, Naver, Claude, Kakao), so tests, e2e and local runs make no network calls.
+- Orders, positions and the all-in math are split into schema, service and router layers, and the money math is shared by the web order, the pick buy and the Kakao commands.
+- Backup and restore run in one repeatable-read snapshot and one transaction, and refuse a newer-migration file or a database that already has trading data.
+- Kakao tokens are stored with AES-256-GCM, and the skill webhook needs a secret header and a user allowlist.
 
 ## Run
 
@@ -22,25 +50,4 @@ Copy-Item .env.example .env   # change the password, then run
 docker compose up --build -d
 ```
 
-Open http://localhost:8113 . Data is stored in the `trading-data` volume. `docker compose down -v` deletes the data.
-
-## Ports (central registry slot 13)
-
-| Use             | Port        |
-| --------------- | ----------- |
-| Web (Docker)    | 8113        |
-| API             | 3113        |
-| Vite dev server | 5213        |
-| DB (host)       | 15413       |
-| e2e API / web   | 3213 / 5313 |
-
-## Repo layout
-
-The repo `mock-trading` is the only source and the only deploy repository (ADR-0022); `main` changes only through PRs.
-
-## Docs
-
-- [Agent instructions](AGENTS.md), [Project-specific instructions](AGENTS.project.md)
-- [Deployment and operations](docs/deployment.md), [Backup and restore](docs/backup-restore.md)
-- [Daily log](docs/daily/README.md), [Next steps](docs/next-steps/README.md)
-- [DB migrations](database/README.md)
+Open http://localhost:8113 . Data is stored in the `trading-data` volume; `docker compose down -v` deletes it. Build, test and contribution steps, the command table and the ports are in [CONTRIBUTING.md](CONTRIBUTING.md); deploy and backups are in [docs/deployment.md](docs/deployment.md) and [docs/backup-restore.md](docs/backup-restore.md).
