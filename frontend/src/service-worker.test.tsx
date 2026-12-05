@@ -59,21 +59,26 @@ test('the new-version notice waits for the user and reloads only from its button
 // public/sw.js is centrally managed; this guards the app's own rule that API answers (sign-in in
 // #303, saved records) always come from the server and never from a cache.
 test('the service worker leaves /api/ requests to the network and never caches them', () => {
-  const listeners = new Map<string, (event: unknown) => void>();
+  // A worker may add more than one listener for a type (an app with the phone share target adds a second fetch listener),
+  // so keep them all and call each one, as the browser does.
+  const listeners = new Map<string, Array<(event: unknown) => void>>();
   const self = {
     location: { origin: 'https://form.example' },
-    addEventListener: (type: string, listener: (event: unknown) => void) =>
-      listeners.set(type, listener),
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+    },
   };
   const caches = { match: vi.fn(() => Promise.resolve(undefined)), open: vi.fn() };
   const fetch = vi.fn(() => Promise.resolve({ ok: false }));
   new Function('self', 'caches', 'fetch', swSource)(self, caches, fetch);
   const handled = (path: string, mode = 'cors', method = 'GET') => {
     const respondWith = vi.fn();
-    listeners.get('fetch')!({
-      request: { url: 'https://form.example' + path, mode, method },
-      respondWith,
-    });
+    for (const listener of listeners.get('fetch') ?? []) {
+      listener({
+        request: { url: 'https://form.example' + path, mode, method, headers: new Headers() },
+        respondWith,
+      });
+    }
     return respondWith.mock.calls.length > 0;
   };
   expect(handled('/api/workouts?from=2026-11-01&to=2026-11-30')).toBe(false);
@@ -85,4 +90,8 @@ test('the service worker leaves /api/ requests to the network and never caches t
   // Pages fall back to offline.html and hashed build files are cached, as docs/mobile-app.md says.
   expect(handled('/journal', 'navigate')).toBe(true);
   expect(handled('/assets/index-abc123.js')).toBe(true);
+  // With features.shareTarget the worker also receives a shared POST to /share (and only that); a plain GET is left alone.
+  const receivesShares = swSource.includes('SHARE_TYPES');
+  expect(handled('/share', 'navigate', 'POST')).toBe(receivesShares);
+  expect(handled('/share', 'cors')).toBe(false);
 });

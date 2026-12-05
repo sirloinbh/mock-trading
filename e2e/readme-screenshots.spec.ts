@@ -41,7 +41,12 @@ test('README screenshots', async ({ browser, baseURL, request }) => {
       'README screenshots run only against a test database whose name ends in _test.',
     );
   const configFile: string = './readme-screenshots.config.js';
-  const { default: config } = (await import(configFile)) as { default: ReadmeScreenshotConfig };
+  // Playwright loads a TypeScript config as CommonJS in some apps, which wraps the default export once more (`default.default`).
+  const loaded = (await import(configFile)) as {
+    default: ReadmeScreenshotConfig | { default: ReadmeScreenshotConfig };
+  };
+  const config: ReadmeScreenshotConfig =
+    'default' in loaded.default ? loaded.default.default : loaded.default;
   await config.seed?.(request);
   mkdirSync(OUT_DIR, { recursive: true });
   for (const device of DEVICES) {
