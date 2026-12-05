@@ -1,5 +1,5 @@
 {
-  "centralSha": "9223b7361afec3a96287c4f190cdbd1f9029b60b",
+  "centralSha": "e25b55e94ff556e67356a7a20bdd20f3f364cebe",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -150,7 +150,7 @@
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "673ad028923025b05d7a6eeaaa05cbd7d4daaa19170c3fd3f050469133e5cb89",
+      "sha256": "b4d963cfcb83ab3ab74e5f8df3286e2490eb76f7164b4a58a5d08168919392e6",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
