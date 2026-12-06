@@ -324,11 +324,16 @@ test('a holding order form left open does not carry over to the account after a 
   open = account(1, 10_000_000);
   heldBy = 1;
   renderWithQuery(<MockAccount />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Samsung Electronics order' }));
-  expect(screen.getByRole('form', { name: 'Samsung Electronics mock order' })).toBeInTheDocument();
+  // #39 The holding's order form is in a modal, which hides the page behind it from the accessibility tree; the
+  // reset is pressed anyway, as a reset from another tab would arrive while the form is open.
+  const [orderButton] = await screen.findAllByRole('button', { name: 'Samsung Electronics order' });
+  fireEvent.click(orderButton);
+  expect(
+    await screen.findByRole('form', { name: 'Samsung Electronics mock order' }),
+  ).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Reset', hidden: true }));
+  const dialog = await screen.findByRole('dialog', { name: /Reset/ });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
   expect(await screen.findByText(/Account reset/)).toBeInTheDocument();
   await screen.findByText(/No holdings/);
