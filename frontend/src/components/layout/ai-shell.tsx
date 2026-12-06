@@ -9,12 +9,20 @@ import { ROOT_DOMAIN } from '../../lib/auth-config';
 import { AssistantIcon, RetryIcon, SendIcon } from '../../lib/icons';
 import { type ToolCallView, useAiChat } from '../../lib/use-ai-chat';
 import { Button } from '../ui/button';
+import { SegmentedControl } from '../ui/segmented-control';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../ui/sheet';
 import { Textarea } from '../ui/textarea';
+import { CapturePanel } from './capture-panel';
 
 // The AI shell (#612, ADR-0017): a chat panel opened from the top bar. It talks to shared-ai with the shared
 // session cookie, shows each tool call with its app, and asks before any tool that changes data.
+// The panel has two modes (#1313): Chat, and Quick capture, where one sentence becomes records after one confirmation.
 // It is hidden where there is no AI service (local, IP and foreign hosts).
+
+const MODES = [
+  { value: 'chat', label: 'Chat' },
+  { value: 'capture', label: 'Quick capture' },
+] as const;
 
 const STATUS_TEXT: Record<ToolCallView['status'], string> = {
   waiting: 'Waiting for your answer',
@@ -156,6 +164,7 @@ function AiShellPanel({ origin }: { origin: string }) {
   const { pathname } = useLocation();
   const chat = useAiChat(origin, { app: CURRENT_APP, page: pathname });
   const [draft, setDraft] = useState('');
+  const [mode, setMode] = useState<'chat' | 'capture'>('chat');
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -168,7 +177,18 @@ function AiShellPanel({ origin }: { origin: string }) {
           <SheetTitle>AI assistant</SheetTitle>
           <SheetDescription className="sr-only">Chat with the assistant about the data in your apps</SheetDescription>
         </SheetHeader>
-        <ChatPanel chat={chat} draft={draft} setDraft={setDraft} />
+        <SegmentedControl
+          label="Assistant mode"
+          options={MODES}
+          value={mode}
+          onValueChange={setMode}
+          className="mx-4 mt-3 self-start"
+        />
+        {mode === 'chat' ? <ChatPanel chat={chat} draft={draft} setDraft={setDraft} /> : null}
+        {/* Hidden, not unmounted, so a sentence being typed or a list waiting for confirmation survives a switch. */}
+        <div hidden={mode !== 'capture'} className={mode === 'capture' ? 'flex min-h-0 flex-1 flex-col pt-3' : 'hidden'}>
+          <CapturePanel origin={origin} />
+        </div>
       </SheetContent>
     </Sheet>
   );

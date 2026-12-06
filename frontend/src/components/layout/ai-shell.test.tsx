@@ -259,3 +259,84 @@ test('a failed confirm shows the error and marks the call failed', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('No change is waiting for an answer');
   stream.close();
 });
+
+// Quick capture (#1313): one sentence, a list to confirm, only the approved ones run.
+const proposals = [
+  { id: 'p1', app: 'workout_memo', tool: 'add_workout', input: { name: 'Bench', weight: 60 } },
+  { id: 'p2', app: 'health_log', tool: 'add_meal', input: { name: 'Kimchi stew', amount: 9000 } },
+];
+
+function openCapture() {
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AiShell origin="https://ai.daysofme.com" />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Quick capture' }));
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test('quick capture proposes records, runs only the approved ones, and lists the results (#1313)', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json({ captureId: 'c1', proposals, note: '' }))
+    .mockResolvedValueOnce(json({ results: [{ id: 'p1', ok: true, summary: 'Added Bench' }] }));
+  vi.stubGlobal('fetch', fetchMock);
+  openCapture();
+  fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'bench 60kg and lunch' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+
+  expect(await screen.findByText('Workout memo: Add workout')).toBeInTheDocument();
+  expect(screen.getByText('Name: Bench · Weight: 60')).toBeInTheDocument();
+  const [first, second] = fetchMock.mock.calls as [string, RequestInit][];
+  expect(first[0]).toBe('https://ai.daysofme.com/api/chat/capture');
+  expect(JSON.parse(first[1].body as string)).toEqual({ text: 'bench 60kg and lunch' });
+  expect(first[1].headers).toMatchObject({ 'x-requested-with': 'ai-shell' });
+  expect(second).toBeUndefined();
+
+  fireEvent.click(screen.getByRole('checkbox', { name: /Health log: Add meal/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Record 1 item' }));
+  expect(await screen.findByText('Done: Added Bench')).toBeInTheDocument();
+  const confirmCall = fetchMock.mock.calls[1] as [string, RequestInit];
+  expect(confirmCall[0]).toBe('https://ai.daysofme.com/api/chat/capture/confirm');
+  expect(JSON.parse(confirmCall[1].body as string)).toEqual({ captureId: 'c1', approve: ['p1'] });
+});
+
+test('quick capture writes nothing before confirmation and can be cancelled (#1313)', async () => {
+  const fetchMock = vi.fn().mockResolvedValueOnce(json({ captureId: 'c1', proposals, note: '' }));
+  vi.stubGlobal('fetch', fetchMock);
+  openCapture();
+  fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'bench' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  await screen.findByRole('button', { name: 'Record 2 items' });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('button', { name: /Record/ })).toBeNull();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test('quick capture says so when nothing can be recorded, and shows a refusal (#1313)', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json({ captureId: 'c1', proposals: [], note: 'No app fits that.' }))
+    .mockResolvedValueOnce(json({ error: 'Too many requests' }, 429));
+  vi.stubGlobal('fetch', fetchMock);
+  openCapture();
+  const field = screen.getByLabelText('What did you do?');
+  fireEvent.change(field, { target: { value: 'hello' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  expect(await screen.findByText('No app fits that.')).toHaveAttribute('role', 'status');
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  expect(await screen.findByText('Too many requests')).toHaveAttribute('role', 'alert');
+});
+
+test('a sentence being typed survives a switch to chat and back (#1313)', () => {
+  vi.stubGlobal('fetch', vi.fn());
+  openCapture();
+  fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'half a sentence' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Chat' }));
+  expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: 'Quick capture' }));
+  expect(screen.getByLabelText('What did you do?')).toHaveValue('half a sentence');
+});

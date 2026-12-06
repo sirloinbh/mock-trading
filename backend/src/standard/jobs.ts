@@ -121,7 +121,7 @@ export type JobLog = (line: Record<string, unknown>) => void;
 /** One JSON line per job run, like requestLog in http.ts. Never the payload: it may hold IDs a log should not. */
 export const logJob: JobLog = (line) => {
   const text = JSON.stringify({ time: new Date().toISOString(), ...line });
-  if (line.level === 'error') console.error(text);
+  if (line['level'] === 'error') console.error(text);
   else console.log(text);
 };
 
@@ -132,7 +132,8 @@ export function jobBossOptions(connectionString: string) {
 
 /** JOBS_MODE from the environment; anything else than `send` or `off` is `all`. */
 export function jobsModeFromEnv(env: Record<string, string | undefined> = process.env): JobsMode {
-  return env.JOBS_MODE === 'send' || env.JOBS_MODE === 'off' ? env.JOBS_MODE : 'all';
+  const mode = env['JOBS_MODE'];
+  return mode === 'send' || mode === 'off' ? mode : 'all';
 }
 
 function queueOptions(queue: JobQueue) {
@@ -302,7 +303,7 @@ async function newestJobs(boss: JobBoss, name: string, count: number) {
     const rows = await boss.findJobs(name, after ? { limit: PAGE, after } : { limit: PAGE });
     tail = [...tail, ...rows].slice(-count);
     if (rows.length < PAGE) break;
-    after = rows[rows.length - 1].id;
+    after = rows[rows.length - 1]?.id;
   }
   return tail.reverse();
 }

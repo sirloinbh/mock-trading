@@ -67,6 +67,7 @@
     "frontend/src/components/unsaved-changes/**",
     "frontend/src/health.test.ts",
     "frontend/src/health.ts",
+    "frontend/src/lib/ai-capture.ts",
     "frontend/src/lib/ai-chat.test.ts",
     "frontend/src/lib/ai-chat.ts",
     "frontend/src/lib/ai-config.ts",
