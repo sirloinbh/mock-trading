@@ -37,7 +37,7 @@ function Textarea({ className, limit, value, defaultValue, onChange, 'aria-descr
   );
   if (limit === undefined) return field;
   return (
-    <div data-slot="textarea-field" className="grid gap-1.5">
+    <div data-slot="textarea-field" className="grid gap-2">
       {field}
       <p id={counterId} data-slot="textarea-counter" data-over={over || undefined} className={cn('text-caption text-muted-foreground', over && 'font-medium text-destructive')}>
         {length}/{limit}

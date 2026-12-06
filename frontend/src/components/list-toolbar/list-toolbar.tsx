@@ -71,7 +71,7 @@ function ListToolbar({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         {search ? (
-          <div className="flex min-w-0 flex-col gap-1.5 sm:min-w-56 sm:flex-1">
+          <div className="flex min-w-0 flex-col gap-2 sm:min-w-56 sm:flex-1">
             <label htmlFor={searchId} className="text-body-sm font-medium">
               {search.label}
             </label>
@@ -113,7 +113,7 @@ function ListToolbar({
 function ToolbarSelect({ select }: { select: ListToolbarSelect }) {
   const id = useId();
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 sm:w-44">
+    <div className="flex min-w-0 flex-col gap-2 sm:w-44">
       <label htmlFor={id} className="text-body-sm font-medium">
         {select.label}
       </label>

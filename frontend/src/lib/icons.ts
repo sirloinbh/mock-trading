@@ -27,6 +27,7 @@ export {
   Sun as LightModeIcon,
   LoaderCircle as LoadingIcon,
   Menu as MenuIcon,
+  Ellipsis as MoreIcon,
   ChevronRight as NextIcon,
   ChevronLeft as PreviousIcon,
   Circle as RadioDotIcon,

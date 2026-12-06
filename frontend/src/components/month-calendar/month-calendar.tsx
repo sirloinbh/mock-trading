@@ -113,11 +113,11 @@ function MonthCalendar({
                   </>
                 );
                 const cell = cn(
-                  'flex min-h-11 w-full flex-col items-center justify-start gap-0.5 rounded-md py-1 text-body-sm pointer-coarse:min-h-12',
+                  'flex min-h-11 w-full flex-col items-center justify-start gap-1 rounded-md py-1 text-body-sm pointer-coarse:min-h-12',
                   day === today && 'ring-1 ring-ring',
                 );
                 return (
-                  <td key={day} className="p-0.5 align-top">
+                  <td key={day} className="p-1 align-top">
                     {onSelect ? (
                       <button
                         type="button"

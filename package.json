@@ -29,7 +29,7 @@
     "@axe-core/playwright": "4.13.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.63.0",
-    "@sirloinbh/eslint-config": "1.2.0",
+    "@sirloinbh/eslint-config": "1.3.0",
     "@sirloinbh/prettier-config": "1.0.0",
     "@types/node": "24.19.2",
     "eslint": "10.15.0",

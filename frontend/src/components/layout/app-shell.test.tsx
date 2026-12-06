@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test } from 'vitest';
 
@@ -134,4 +134,40 @@ test('an item with activePaths is the current page on those paths and below them
   // A similar prefix is another page, and the home item stays marked only on '/'.
   expect(mark('/careers-old')).toEqual([]);
   expect(mark('/')).toEqual(['Overview']);
+});
+
+function renderAdaptive(path: string, items: NavItem[] = nav) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppShell appName="Sample App" nav={items} navigation="adaptive">
+        <h1>Page</h1>
+      </AppShell>
+    </MemoryRouter>,
+  );
+}
+
+test('adaptive navigation has the tab bar, the rail and the sidebar, all marking the current page', () => {
+  renderAdaptive('/journal');
+  const menus = screen.getAllByRole('navigation', { name: 'Main menu' });
+  expect(menus).toHaveLength(3);
+  for (const menu of menus) {
+    expect(within(menu).getByRole('link', { name: 'Journal' })).toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('adaptive navigation hides the header menu button; the default keeps it', () => {
+  renderAdaptive('/');
+  expect(screen.getByRole('button', { name: 'Open menu' })).toHaveClass('hidden');
+  cleanup();
+  renderAt('/');
+  expect(screen.getByRole('button', { name: 'Open menu' })).toHaveClass('md:hidden');
+  expect(screen.getAllByRole('navigation', { name: 'Main menu' })).toHaveLength(1);
+});
+
+test('with more than 5 pages the More tab opens the full menu as a sheet', () => {
+  const many: NavItem[] = Array.from({ length: 7 }, (_, i) => ({ to: `/p${i}`, label: `Page ${i}` }));
+  renderAdaptive('/', many);
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  const sheet = screen.getByRole('dialog', { name: 'Sample App' });
+  expect(within(sheet).getAllByRole('link')).toHaveLength(7);
 });

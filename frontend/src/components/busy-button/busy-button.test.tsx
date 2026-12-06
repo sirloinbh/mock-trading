@@ -129,3 +129,68 @@ test('useBusy reports a failed task to the caller and is free to run again', asy
   });
   expect(value).toBe(7);
 });
+
+test('useBusy gives focus back to a button that is disabled while busy (#182)', async () => {
+  let finish: () => void = () => {};
+  function Disabling() {
+    const { busy, run } = useBusy();
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void run(
+            () =>
+              new Promise<void>((resolve) => {
+                // A browser drops focus from a control that becomes disabled; jsdom does not, so do it here.
+                (document.activeElement as HTMLElement).blur();
+                finish = resolve;
+              }),
+          )
+        }
+      >
+        Save
+      </button>
+    );
+  }
+  render(<Disabling />);
+  const button = screen.getByRole('button', { name: 'Save' });
+  button.focus();
+  fireEvent.click(button);
+  expect(button).toBeDisabled();
+  expect(button).not.toHaveFocus();
+  await act(() => {
+    finish();
+    return Promise.resolve();
+  });
+  expect(button).toBeEnabled();
+  expect(button).toHaveFocus();
+});
+
+test('useBusy leaves focus alone when the user moved it elsewhere while the task ran', async () => {
+  let finish: () => void = () => {};
+  function Two() {
+    const { run } = useBusy();
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => void run(() => new Promise<void>((resolve) => (finish = resolve)))}
+        >
+          Save
+        </button>
+        <button type="button">Other</button>
+      </>
+    );
+  }
+  render(<Two />);
+  const save = screen.getByRole('button', { name: 'Save' });
+  save.focus();
+  fireEvent.click(save);
+  screen.getByRole('button', { name: 'Other' }).focus();
+  await act(() => {
+    finish();
+    return Promise.resolve();
+  });
+  expect(screen.getByRole('button', { name: 'Other' })).toHaveFocus();
+});
