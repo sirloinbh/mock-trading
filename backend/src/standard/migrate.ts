@@ -19,7 +19,7 @@ if (unknown.length) {
   console.error(`Unknown option: ${unknown.join(' ')}. The only option is --status.`);
   process.exit(2);
 }
-const url = process.env.DATABASE_URL;
+const url = process.env['DATABASE_URL'];
 if (!url) {
   console.error('DATABASE_URL is required. Check .env.');
   process.exit(1);

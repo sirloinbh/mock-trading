@@ -51,7 +51,7 @@ export const REQUEST_ID_PATTERN = /^[\w.-]{1,128}$/;
 
 /** The request's ID, set by requestLog; undefined before it runs. */
 export function requestIdOf(res: Response): string | undefined {
-  const id: unknown = res.locals.requestId;
+  const id: unknown = res.locals['requestId'];
   return typeof id === 'string' ? id : undefined;
 }
 
@@ -65,7 +65,7 @@ export function requestLog(req: Request, res: Response, next: NextFunction) {
   const incoming = req.get('x-request-id');
   const requestId = incoming && REQUEST_ID_PATTERN.test(incoming) ? incoming : randomUUID();
   const started = performance.now();
-  res.locals.requestId = requestId;
+  res.locals['requestId'] = requestId;
   res.setHeader('X-Request-Id', requestId);
   // 'close' also fires when the client aborts, where 'finish' would not.
   res.on('close', () => {

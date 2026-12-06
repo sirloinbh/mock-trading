@@ -72,7 +72,7 @@ export function useApiMutation<TData = unknown, TVariables = void>(
   return useMutation<TData, RequestError, TVariables>({
     mutationFn: (variables) => {
       const { path, method = 'POST', body, headers } = request(variables);
-      return requestJson<TData>(path, { method, body, headers });
+      return requestJson<TData>(path, { method, body, ...(headers ? { headers } : {}) });
     },
     onSuccess: async (data, variables) => {
       // A read already on its way may have started before this write was stored. React Query hands that running read to

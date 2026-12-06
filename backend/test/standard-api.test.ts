@@ -51,7 +51,7 @@ test('withApi sends JSON, returns status, data, headers and bytes, and treats 20
     assert.equal(echoed.headers.get('content-type'), 'application/json');
 
     const raw = await call('/echo', { method: 'PUT', rawBody: '{bad', contentType: 'application/json' });
-    assert.equal(raw.data.raw, '{bad');
+    assert.equal(raw.data['raw'], '{bad');
 
     const empty = await call('/empty', { method: 'DELETE' });
     assert.deepEqual([empty.status, empty.data], [204, {}]);

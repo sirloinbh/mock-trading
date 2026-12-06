@@ -65,7 +65,7 @@ export async function withApi(app: RequestListener, run: (call: ApiCall) => Prom
       if (init.body !== undefined) headers['content-type'] = 'application/json';
       else if (init.contentType) headers['content-type'] = init.contentType;
       const body = init.form ?? (init.body === undefined ? init.rawBody : JSON.stringify(init.body));
-      const response = await fetch(`http://127.0.0.1:${port}${path}`, { method: init.method ?? 'GET', headers, body });
+      const response = await fetch(`http://127.0.0.1:${port}${path}`, { method: init.method ?? 'GET', headers, ...(body === undefined ? {} : { body }) });
       const bytes = Buffer.from(await response.arrayBuffer());
       const text = bytes.toString('utf8');
       let data: Record<string, unknown> = {};

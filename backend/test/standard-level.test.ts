@@ -33,7 +33,7 @@ import { withApi } from './standard/api.js';
 // test makes an empty database of its own through the maintenance database instead, with only the Level tables, and
 // drops it at the end. The returned function opens a pool on a new schema in that database.
 async function ownDatabase(t: TestContext) {
-  const source = new URL(process.env.TEST_DATABASE_URL ?? '');
+  const source = new URL(process.env['TEST_DATABASE_URL'] ?? '');
   const name = `level_test_${process.pid}_${randomBytes(4).toString('hex')}`;
   const adminUrl = new URL(source);
   adminUrl.pathname = '/postgres';
@@ -158,11 +158,11 @@ test('a level is rated by its lowest metric, only when every curve and hold metr
     result(3, 3, 1, 1, '2027-02-01', 'a'),
   ];
   const lv1 = buildLadder(metrics, plan, results, dates)[1];
-  assert.equal(lv1.metrics[0].rate, 1.2);
-  assert.equal(lv1.metrics[1].rate, 1);
-  assert.equal(lv1.metrics[2].rate, 0.5, 'one of the two Lv1 books is done');
-  assert.equal(lv1.rate, 0.5);
-  assert.equal(lv1.status, 'missed');
+  assert.equal(lv1?.metrics[0]?.rate, 1.2);
+  assert.equal(lv1?.metrics[1]?.rate, 1);
+  assert.equal(lv1?.metrics[2]?.rate, 0.5, 'one of the two Lv1 books is done');
+  assert.equal(lv1?.rate, 0.5);
+  assert.equal(lv1?.status, 'missed');
 
   const done = buildLadder(
     metrics,
@@ -170,12 +170,12 @@ test('a level is rated by its lowest metric, only when every curve and hold metr
     [...results, result(4, 3, 1, 1, '2027-04-01', 'b')],
     dates,
   )[1];
-  assert.equal(done.rate, 1);
-  assert.equal(done.status, 'met');
-  assert.equal(done.late, false);
+  assert.equal(done?.rate, 1);
+  assert.equal(done?.status, 'met');
+  assert.equal(done?.late, false);
 
   const lv2 = buildLadder(metrics, plan, [result(5, 1, 2, 125, '2028-02-01')], dates)[2];
-  assert.equal(lv2.rate, null, 'the hold metric has no Lv2 result yet');
+  assert.equal(lv2?.rate, null, 'the hold metric has no Lv2 result yet');
 });
 
 test('the latest result counts, a result on or after the end date is late, and down metrics rate the same way', () => {
@@ -196,8 +196,8 @@ test('the latest result counts, a result on or after the end date is late, and d
     [result(1, 9, 1, 395, '2027-05-01'), result(2, 9, 1, lv1Target, '2028-01-01')],
     dates,
   );
-  assert.equal(rows[1].rate, 1);
-  assert.equal(rows[1].late, true);
+  assert.equal(rows[1]?.rate, 1);
+  assert.equal(rows[1]?.late, true);
 });
 
 test('a sub-goal with a target is rated from the previous level target of its metric', () => {
@@ -261,7 +261,7 @@ test('a migration that creates the Level tables is an unchanged copy of standard
 
 test(
   'the Level routes keep a plan, its results, changes, re-plans, sub-goals and links',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
     const pool = await (await ownDatabase(t))('level_routes');
     const app = express();
@@ -272,7 +272,7 @@ test(
     await withApi(app, async (call) => {
       const empty = await call('/api/level');
       assert.equal(empty.status, 200);
-      assert.equal(empty.data.fixed, false);
+      assert.equal(empty.data['fixed'], false);
 
       const setup = {
         lv0Start: '2020-01-01',
@@ -316,7 +316,7 @@ test(
       );
       const fixed = await call('/api/level/plan', { method: 'POST' });
       assert.equal(fixed.status, 200);
-      assert.equal(fixed.data.version, 1);
+      assert.equal(fixed.data['version'], 1);
       assert.equal((await call('/api/level/plan', { method: 'POST' })).status, 409);
       assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 409);
 
@@ -368,7 +368,7 @@ test(
         body: { metricId: liftId, level: 2, target: 125, reason: 'Made-up change' },
       });
       assert.equal(changed.status, 200);
-      assert.equal(changed.data.version, 2);
+      assert.equal(changed.data['version'], 2);
       const replanned = await call('/api/level/replan', {
         method: 'POST',
         body: { metricId: liftId, reason: 'Ahead of plan' },
@@ -395,9 +395,9 @@ test(
         view.revisions.map((r) => r.field),
         ['Re-plan from Lv1', 'Target'],
       );
-      assert.equal(view.revisions[1].from, '120 kg');
+      assert.equal(view.revisions[1]?.from, '120 kg');
       assert.equal(
-        view.ladder[1].status,
+        view.ladder[1]?.status,
         'met',
         'the lift is over its target, but the level takes the lowest rate',
       );
@@ -415,7 +415,7 @@ test(
       assert.equal(goal.status, 201);
       assert.equal(
         (
-          await call(`/api/level/sub-goals/${goal.data.id}`, {
+          await call(`/api/level/sub-goals/${goal.data['id']}`, {
             method: 'PUT',
             body: {
               level: 1,
@@ -442,7 +442,7 @@ test(
         subGoals: { done: boolean }[];
         links: unknown[];
       };
-      assert.equal(final.subGoals[0].done, true);
+      assert.equal(final.subGoals[0]?.done, true);
       assert.equal(final.links.length, 1);
       assert.equal((await call('/api/level/sub-goals/999999', { method: 'DELETE' })).status, 404);
     });
@@ -461,20 +461,20 @@ test('the backup section is checked before a restore', () => {
   };
   assert.equal(levelBackup.safeParse({ version: 1, tables }).success, true);
   assert.equal(
-    levelBackup.safeParse({ version: 2, tables }).error?.issues[0].message,
+    levelBackup.safeParse({ version: 2, tables }).error?.issues[0]?.message,
     'This Level backup version is not supported.',
   );
   assert.equal(levelBackup.safeParse({ version: 1, tables: { ...tables, goal_links: 'x' } }).success, false);
   assert.equal(
     levelBackup.safeParse({ version: 1, tables: { ...tables, goal_settings: [{}, {}] } }).error?.issues[0]
-      .message,
+      ?.message,
     'The Level settings hold one row.',
   );
 });
 
 test(
   'a Level backup restores the same Level view into an empty database, and merge never mixes two plans',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async (t) => {
     const schemaPool = await ownDatabase(t);
     const from = await schemaPool('level_from');
@@ -522,7 +522,7 @@ test(
     assert.deepEqual(await readLevelView(to, today), await readLevelView(from, today));
 
     // The id counters moved past the restored ids, so a new row does not collide.
-    const metricId = file.tables.goal_metrics[0].id;
+    const metricId = file.tables.goal_metrics[0]?.['id'];
     await to.query("INSERT INTO level_results (metric_id, level, value, measured_on) VALUES ($1, 1, 120, '2021-04-01')", [metricId]);
 
     // Merge into a database that has a plan skips the section; replace swaps it.

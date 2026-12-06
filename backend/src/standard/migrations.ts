@@ -63,9 +63,10 @@ export async function readMigrations(dir: string): Promise<Migration[]> {
   for (const name of names) {
     const match = filePattern.exec(name);
     if (!match) throw new Error(`A migration file name must look like NNN_name.sql: ${name}`);
-    const previous = prefixes.get(match[1]);
+    const prefix = match[1] ?? '';
+    const previous = prefixes.get(prefix);
     if (previous) throw new Error(`Two migration files share a number: ${previous}, ${name}`);
-    prefixes.set(match[1], name);
+    prefixes.set(prefix, name);
     const raw = await readFile(join(dir, name), 'utf8');
     const problem = transactionProblem(raw);
     if (problem) {

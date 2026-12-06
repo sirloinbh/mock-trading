@@ -104,7 +104,7 @@ export function planTargets(view: LevelView, metricId: number) {
 
 function curveOf(metric: LevelMetric, targets: number[]): CurveMetric {
   if (metric.curve === 'table' || metric.curve === null) return { curve: 'table', direction: metric.direction, table: targets };
-  return { curve: metric.curve, direction: metric.direction, baseline: targets[0], final: targets[LAST_LEVEL], unit: metric.roundingUnit ?? undefined };
+  return { curve: metric.curve, direction: metric.direction, baseline: targets[0] ?? Number.NaN, final: targets[LAST_LEVEL] ?? Number.NaN, ...(metric.roundingUnit === null ? {} : { unit: metric.roundingUnit }) };
 }
 
 /** The status a value would get at a level, for LevelResultEntry's preview; null when it cannot be rated. */
@@ -122,7 +122,7 @@ export function draftTargets(metric: Pick<LevelMetric, 'kind' | 'curve' | 'direc
   try {
     if (metric.curve === 'table') return metric.table ? levelTargets({ curve: 'table', direction: metric.direction, table: metric.table }) : null;
     if (metric.baseline === null || metric.final === null) return null;
-    return levelTargets({ curve: metric.curve, direction: metric.direction, baseline: metric.baseline, final: metric.final, unit: metric.roundingUnit ?? undefined });
+    return levelTargets({ curve: metric.curve, direction: metric.direction, baseline: metric.baseline, final: metric.final, ...(metric.roundingUnit === null ? {} : { unit: metric.roundingUnit }) });
   } catch {
     return null;
   }
