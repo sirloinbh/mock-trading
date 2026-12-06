@@ -176,7 +176,7 @@ test('a holding opens the order form, so a suspended security found by no search
   fireEvent.click(button);
   expect(button).toHaveAttribute('aria-expanded', 'true');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sell' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
   fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value: '10' } });
   fireEvent.click(screen.getByRole('button', { name: 'Review order' }));
   const dialog = await screen.findByRole('dialog', {

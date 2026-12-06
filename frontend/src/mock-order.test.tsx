@@ -134,8 +134,8 @@ test('a US sale shows the rate and a delayed close, and sends side sell', async 
     heldQuantity: '3.00000000',
   };
   renderWithQuery(<MockOrder securityId={2} title="Apple Inc" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Sell' }));
-  expect(screen.getByRole('button', { name: 'Sell' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
+  expect(screen.getByRole('radio', { name: 'Sell' })).toBeChecked();
   orderFor('3');
   const dialog = await screen.findByRole('dialog', { name: 'Sell 3 shares of Apple Inc' });
   expect(dialog).toHaveTextContent('Fills at the Nov 6 close of $231.5 (delayed quote)');
@@ -261,4 +261,45 @@ test('a browser without any random source says why the order cannot be placed (#
   );
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(posts()).toHaveLength(0);
+});
+
+test('the order type is a Buy/Sell segmented control and Buy is chosen first (#36)', () => {
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" />);
+  const group = screen.getByRole('radiogroup', { name: 'Order type' });
+  expect(
+    within(group)
+      .getAllByRole('radio')
+      .map((radio) => radio.textContent),
+  ).toEqual(['Buy', 'Sell']);
+  expect(within(group).getByRole('radio', { name: 'Buy' })).toBeChecked();
+});
+
+test('the quantity stepper adds and removes one share and stops at 1,000,000 (#36)', () => {
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" />);
+  const input = screen.getByLabelText('Quantity (shares)');
+  fireEvent.click(screen.getByRole('button', { name: 'Increase quantity (shares)' }));
+  expect(input).toHaveValue('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Increase quantity (shares)' }));
+  expect(input).toHaveValue('2');
+  fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity (shares)' }));
+  expect(input).toHaveValue('1');
+  fireEvent.change(input, { target: { value: '1000000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Increase quantity (shares)' }));
+  expect(input).toHaveValue('1000000');
+});
+
+test('Sell all fills in the whole shares held, and only a sale shows it (#36)', () => {
+  renderWithQuery(
+    <MockOrder securityId={1} title="Samsung Electronics" heldQuantity="12.50000000" />,
+  );
+  expect(screen.queryByRole('button', { name: /Sell all/ })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sell all 12 held' }));
+  expect(screen.getByLabelText('Quantity (shares)')).toHaveValue('12');
+});
+
+test('nothing held shows no Sell all button (#36)', () => {
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" heldQuantity="0" />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
+  expect(screen.queryByRole('button', { name: /Sell all/ })).toBeNull();
 });
