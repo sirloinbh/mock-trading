@@ -55,13 +55,13 @@ test('1 month by default; 3 months and everything start further back, from 0% on
   renderWithQuery(<MockReturns accountId={7} />);
   expect(await screen.findByTestId('chart')).toHaveTextContent('2026-10-10,2026-10-20,2026-11-09');
   expect(urls).toEqual(['/api/mock/accounts/7/snapshots']);
-  expect(screen.getByRole('button', { name: '1 month' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('radio', { name: '1M' })).toBeChecked();
 
-  fireEvent.click(screen.getByRole('button', { name: '3 months' }));
+  fireEvent.click(screen.getByRole('radio', { name: '3M' }));
   expect(screen.getByTestId('chart')).toHaveTextContent(
     '2026-08-15,2026-10-10,2026-10-20,2026-11-09',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'All' }));
   expect(screen.getByTestId('chart')).toHaveTextContent(
     '2026-07-01,2026-08-15,2026-10-10,2026-10-20,2026-11-09',
   );

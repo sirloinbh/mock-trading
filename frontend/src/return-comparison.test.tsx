@@ -51,7 +51,7 @@ afterEach(() => {
 
 test('shows the return with the values it starts and ends from, and the money added', async () => {
   renderWithQuery(<ReturnComparison accountId={7} />);
-  expect(await screen.findAllByText('+17.81%')).toHaveLength(2);
+  expect(await screen.findAllByText('+17.81%')).toHaveLength(3);
   expect(screen.getByText('₩10,000,000')).toBeInTheDocument();
   expect(screen.getByText('₩16,781,000')).toBeInTheDocument();
   expect(screen.getByText('+₩5,000,000')).toBeInTheDocument();
@@ -84,10 +84,10 @@ test('a deposit without a stored base rate says so, and the fixed rates still sh
 test('3 months and All ask for a longer period', async () => {
   renderWithQuery(<ReturnComparison accountId={7} />);
   await screen.findAllByText('+17.81%');
-  expect(screen.getByRole('button', { name: '1 month' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: '3 months' }));
+  expect(screen.getByRole('radio', { name: '1M' })).toBeChecked();
+  fireEvent.click(screen.getByRole('radio', { name: '3M' }));
   await screen.findAllByText('+17.81%');
-  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'All' }));
   await screen.findAllByText('+17.81%');
   expect(urls).toEqual([
     '/api/mock/accounts/7/return?from=2026-10-10',
@@ -102,7 +102,7 @@ test('says so when the period has no return yet, and reloads with every mock cha
   expect(await screen.findByText(/No return yet for this period/)).toBeInTheDocument();
   body = { account: result, benchmarks };
   await act(() => testQueryClient().invalidateQueries({ queryKey: mockKey }));
-  expect(await screen.findAllByText('+17.81%')).toHaveLength(2);
+  expect(await screen.findAllByText('+17.81%')).toHaveLength(3);
 });
 
 test('a failed load shows the reason', async () => {
@@ -117,4 +117,23 @@ test('a failed load shows the reason', async () => {
   );
   renderWithQuery(<ReturnComparison accountId={7} />);
   expect(await findLive('alert')).toHaveTextContent('A server error occurred');
+});
+
+test('bars set the account return against the benchmarks, with a text alternative naming the best one (#41)', async () => {
+  renderWithQuery(<ReturnComparison accountId={7} />);
+  const bars = await screen.findByRole('img', { name: /^Return over the period: your trades/ });
+  expect(bars).toHaveAccessibleName(
+    expect.stringMatching(
+      /the best benchmark is .+ at [+-]?[\d.]+%\. The same values are in the table below\.$/,
+    ),
+  );
+});
+
+test('the period is kept in the address and shared with the return trend (#41)', async () => {
+  renderWithQuery(<ReturnComparison accountId={7} />);
+  await screen.findByRole('img', { name: /^Return over the period/ });
+  fireEvent.click(screen.getByRole('radio', { name: '3M' }));
+  expect(window.location.search).toBe('?period=3m');
+  fireEvent.click(screen.getByRole('radio', { name: '1M' }));
+  expect(window.location.search).toBe('');
 });

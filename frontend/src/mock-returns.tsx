@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 import { ChartBoundary } from './chart-boundary';
-import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
+import { SegmentedControl } from './components/ui/segmented-control';
 import { formatWon, signedPercent } from './format';
 import { lazyChart } from './lazy-chart';
 import { serviceToday } from './lib/format';
@@ -12,6 +12,7 @@ import { useNotice } from './lib/use-notice';
 import { mockKeys } from './mock-query';
 import type { ReturnPoint } from './mock-return-chart';
 import { useLoadError } from './query-reads';
+import { type Period, periodOptions as periods, usePeriod } from './return-period';
 
 // #54 How the mock account's return moved by day (decisions 2026-11-10): the chart starts at 0% on the day the
 // account started and joins the saved daily values; days before snapshots existed are not filled in. The
@@ -22,13 +23,6 @@ type Snapshots = {
   initialCashKrw: number;
   snapshots: ReturnPoint[];
 };
-type Period = '1m' | '3m' | 'all';
-
-const periods: { value: Period; label: string; months: number | null }[] = [
-  { value: '1m', label: '1 month', months: 1 },
-  { value: '3m', label: '3 months', months: 3 },
-  { value: 'all', label: 'All', months: null },
-];
 
 // Recharts is large: the chart loads in its own file, as in #40.
 // After a failed download, ChartBoundary (#202) loads the file again on the next try; a drawing error is logged.
@@ -68,7 +62,7 @@ export function MockReturns({ accountId }: { accountId: number }) {
     mockKeys.snapshots(accountId),
     `/api/mock/accounts/${accountId}/snapshots`,
   );
-  const [period, setPeriod] = useState<Period>('1m');
+  const [period, setPeriod] = usePeriod();
   // Bumped by Try again so a chart that failed to load is tried again.
   const [attempt, setAttempt] = useState(0);
   const notice = useNotice();
@@ -96,20 +90,12 @@ export function MockReturns({ accountId }: { accountId: number }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <div role="group" aria-label="Period" className="flex gap-2">
-          {periods.map((item) => (
-            <Button
-              key={item.value}
-              type="button"
-              size="sm"
-              variant={period === item.value ? 'default' : 'outline'}
-              aria-pressed={period === item.value}
-              onClick={() => setPeriod(item.value)}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Period"
+          options={periods}
+          value={period}
+          onValueChange={(next: Period) => setPeriod(next)}
+        />
         <Notice id="mock-returns-notice" notice={notice.notice} />
         {!loaded ? (
           notice.notice?.kind === 'error' ? null : (
