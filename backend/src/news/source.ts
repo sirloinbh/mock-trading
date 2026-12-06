@@ -46,7 +46,7 @@ export function stripTags(text: string) {
     plain = plain.replace(/<[^>]*>/g, '');
   }
   return plain
-    .replace(/&(?:quot|apos|#39|lt|gt|nbsp|amp);/g, (entity) => entities[entity])
+    .replace(/&(?:quot|apos|#39|lt|gt|nbsp|amp);/g, (entity) => entities[entity] ?? entity)
     .replace(/\s+/g, ' ')
     .trim();
 }

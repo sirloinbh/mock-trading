@@ -44,9 +44,9 @@ export function sourcesFromEnv(
   const tiingo = key(env['TIINGO_API_KEY']);
   const fx = key(env['KOREAEXIM_API_KEY']);
   return {
-    krx: krx ? krxSource(krx) : undefined,
-    tiingo: tiingo ? tiingoSource(tiingo) : undefined,
-    fx: fx ? koreaEximSource(fx) : undefined,
+    ...(krx ? { krx: krxSource(krx) } : {}),
+    ...(tiingo ? { tiingo: tiingoSource(tiingo) } : {}),
+    ...(fx ? { fx: koreaEximSource(fx) } : {}),
   };
 }
 

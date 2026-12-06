@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { won } from '../money.js';
 import type { KisSource } from '../prices/kis.js';
 import { isBusinessDay } from '../prices/krx-calendar.js';
+import { requireRow } from '../rows.js';
 import { HttpError, parseId } from '../standard/http.js';
 import type { JobQueue } from '../standard/jobs.js';
 import { sellPosition } from './positions.js';
@@ -210,7 +211,7 @@ export async function answerQuestion(
   const { rows } = await pool.query<QuestionRow>(`${questionSelect} WHERE q.id = $1`, [
     question.id,
   ]);
-  return toQuestion(rows[0]);
+  return toQuestion(requireRow(rows));
 }
 
 export function mockQuestionsRouter(pool: Pool, now: () => Date) {

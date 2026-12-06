@@ -23,6 +23,7 @@ export function ReturnSparkline({ points }: { points: ReturnPoint[] }) {
     .join(' ');
   const first = points[0];
   const last = points[points.length - 1];
+  if (!first || !last) return null;
   return (
     <svg
       role="img"

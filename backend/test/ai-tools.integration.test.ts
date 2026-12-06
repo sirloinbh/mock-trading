@@ -81,7 +81,7 @@ test(
           authorization: `Bearer ${token(tool, scope)}`,
           'content-type': 'application/json',
         },
-        body: body ? JSON.stringify(body) : undefined,
+        ...(body ? { body: JSON.stringify(body) } : {}),
       });
       return { status: response.status, data: (await response.json()) as Record<string, unknown> };
     };

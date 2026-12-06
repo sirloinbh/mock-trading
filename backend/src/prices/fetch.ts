@@ -194,11 +194,12 @@ export async function fetchUsCloses(
     state.lastAttemptAt === null ? Infinity : now.getTime() - state.lastAttemptAt.getTime();
   // Checked before "up to date" so a reopen on the day of the 404 still says the ticker is missing.
   if (state.notFound && since < notFoundRetryMs) return 'known_missing';
-  if (dates.length === 0) return 'up_to_date';
+  const firstDate = dates[0];
+  if (firstDate === undefined) return 'up_to_date';
   if (since < retryAfterMs) return state.lastError === null ? 'tried_recently' : 'failed_recently';
   if (!(await reserveCall(pool, stateSources.tiingo, limit, now))) return 'rate_limited';
   try {
-    const closes = await tiingo.closes(security.symbol, dates[0], latest);
+    const closes = await tiingo.closes(security.symbol, firstDate, latest);
     if (closes === null) {
       // Not retried: Tiingo does not know the ticker. The date is still checked so the next run moves on.
       await saveUsCloses(pool, security.id, security.symbol, [], latest, tiingo.name, now, {
@@ -207,7 +208,7 @@ export async function fetchUsCloses(
       });
       return 'not_found';
     }
-    const inRange = closes.filter((close) => close.date >= dates[0] && close.date <= latest);
+    const inRange = closes.filter((close) => close.date >= firstDate && close.date <= latest);
     // A weekend has no US close, so an empty Saturday or Sunday is done; any other empty latest day may
     // just not be out yet and is asked for again (#51 review).
     const through =

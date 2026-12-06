@@ -59,7 +59,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     const client: ClaudeClient = {
       complete: ({ user }) => {
         prompts.push(user);
-        const text = texts[Math.min(prompts.length, texts.length) - 1];
+        const text = texts[Math.min(prompts.length, texts.length) - 1]!;
         return Promise.resolve({
           text,
           model: 'claude-opus-5-5',
@@ -86,7 +86,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
       [account!.id, securityId],
     );
     orders.push(Number(rows[0]!.id));
-    return orders[orders.length - 1];
+    return orders[orders.length - 1]!;
   };
   const deps = (client: ClaudeClient, extra: Partial<PickDeps> = {}) => {
     const buys: { pickId: number; securityId: number; day: string }[] = [];
@@ -125,7 +125,8 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
         ),
         '23503',
       );
-      const [{ id }] = (await pool.query<{ id: number }>('SELECT id FROM securities LIMIT 1')).rows;
+      const { id } = (await pool.query<{ id: number }>('SELECT id FROM securities LIMIT 1'))
+        .rows[0]!;
       assert.equal(
         await violation(
           `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
@@ -265,7 +266,7 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     async () => {
       await reset();
       const ids = await newsIds();
-      const { client } = scripted([answerFor([ids[0]], '005930')]);
+      const { client } = scripted([answerFor([ids[0]!], '005930')]);
       const { value } = deps(client);
       await withApi(
         pool,

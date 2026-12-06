@@ -2,7 +2,8 @@ import type { Pool } from 'pg';
 import type { z } from 'zod/v4';
 
 import { inTransaction } from '../../db.js';
-import { won } from '../../money.js';
+import { wholePart,won } from '../../money.js';
+import { requireRow } from '../../rows.js';
 import { HttpError, serviceTimeZone } from '../../standard/http.js';
 import type { Side } from '../pricing.js';
 import {
@@ -189,7 +190,7 @@ export async function saveNotes(
     `SELECT ${orderColumns} FROM mock_orders o JOIN securities s ON s.id = o.security_id WHERE o.id = $1`,
     [id],
   );
-  return { order: toOrder(rows[0]) };
+  return { order: toOrder(requireRow(rows)) };
 }
 
 // What the order would do now, for the confirmation step. Nothing is saved.
@@ -242,7 +243,7 @@ export async function placeOrder(
         first.account_id === accountId &&
         first.security_id === body.securityId &&
         first.side === body.side &&
-        BigInt(first.quantity.split('.')[0]) === BigInt(body.quantity);
+        BigInt(wholePart(first.quantity)) === BigInt(body.quantity);
       if (!same) throw new HttpError(409, 'A different order was sent with the same order key');
       // A replay answers with what the first fill left, not the cash after later orders (#196).
       return { order: first, cashKrw: first.cash_after_krw, created: false };
@@ -263,6 +264,7 @@ export async function placeOrder(
       'UPDATE mock_accounts SET cash_krw = cash_krw + $2 WHERE id = $1 RETURNING cash_krw',
       [accountId, cashChange(row, body.side).toString()],
     );
+    const cashAfter = requireRow(cash.rows).cash_krw;
     if (body.side === 'buy') {
       await client.query(
         `INSERT INTO mock_holdings (account_id, security_id, quantity, cost_krw) VALUES ($1, $2, $3, $4)
@@ -304,7 +306,7 @@ export async function placeOrder(
         row.rate_date,
         row.amount_krw,
         row.fee_krw,
-        cash.rows[0].cash_krw,
+        cashAfter,
         body.note ?? null,
       ],
     );
@@ -312,9 +314,9 @@ export async function placeOrder(
     await saveSnapshot(client, accountId, day, day);
     const order = await client.query<OrderRow>(
       `SELECT ${orderColumns} FROM mock_orders o JOIN securities s ON s.id = o.security_id WHERE o.id = $1`,
-      [inserted.rows[0].id],
+      [requireRow(inserted.rows).id],
     );
-    return { order: order.rows[0], cashKrw: cash.rows[0].cash_krw, created: true };
+    return { order: requireRow(order.rows), cashKrw: cashAfter, created: true };
   }).catch((error: unknown) => {
     // The same key sent at once for two accounts passes both account locks; the unique key stops one.
     const pg = error as { code?: unknown; constraint?: unknown } | null;

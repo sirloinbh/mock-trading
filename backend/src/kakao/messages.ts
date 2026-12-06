@@ -191,7 +191,7 @@ export type PriceSources = { live: number; close: number; stale: number; cost: n
 
 export type DailySummary = {
   summary: AccountSummary;
-  comparison?: Comparison;
+  comparison?: Comparison | undefined;
   prices?: PriceSources;
 };
 

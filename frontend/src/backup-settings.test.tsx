@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { BackupSettings } from './backup-settings';
 import { renderWithQuery } from './test/query';
 
-type Call = { url: string; method: string; body?: string };
+type Call = { url: string; method: string; body?: string | undefined };
 let calls: Call[];
 let restore: { status: number; body: unknown };
 

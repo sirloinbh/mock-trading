@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
 import { inTransaction } from '../db.js';
+import { requireRow } from '../rows.js';
 import {
   type KrxMarket,
   type KrxRow,
@@ -321,7 +322,7 @@ export async function trackingRoom(db: Db, id: number, now: Date): Promise<Track
     `SELECT count(*)::int AS count FROM securities s WHERE ${trackedUs}`,
     [now, trackedDays],
   );
-  return count.rows[0].count >= trackedUsLimit ? 'full' : 'room';
+  return requireRow(count.rows).count >= trackedUsLimit ? 'full' : 'room';
 }
 
 /**

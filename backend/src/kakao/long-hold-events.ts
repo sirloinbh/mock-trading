@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 
+import { requireRow } from '../rows.js';
 import type { LivePrice } from './daily-summary.js';
 import type { Notifier } from './notifier.js';
 
@@ -70,7 +71,7 @@ export async function notifyLongHoldQuestions(
         quantity: position.quantity,
         // A Korean price is whole won, so this is only the number to print.
         priceKrw: Number(price.split('.')[0]),
-        returnPct: pct[0].pct,
+        returnPct: requireRow(pct).pct,
       });
     } catch (error) {
       log({

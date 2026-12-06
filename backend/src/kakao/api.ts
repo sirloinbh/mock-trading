@@ -4,7 +4,7 @@ export type Fetch = typeof fetch;
 
 export type KakaoConfig = {
   /** KAKAO_APP_URL: where the web app is, when it is not on the same origin as the redirect URI (local development). */
-  appUrl?: string;
+  appUrl?: string | undefined;
   restApiKey: string;
   clientSecret: string | undefined;
   redirectUri: string;

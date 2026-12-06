@@ -10,7 +10,12 @@ export const listQuery = z.object({
   date: z.iso.date({ error: 'Enter the date as YYYY-MM-DD' }).optional(),
 });
 
-type Options = { source?: NewsSource; today: () => string; now: () => Date; log: NewsLog };
+type Options = {
+  source?: NewsSource | undefined;
+  today: () => string;
+  now: () => Date;
+  log: NewsLog;
+};
 
 export function newsRouter(pool: Pool, { source, today, now, log }: Options) {
   const router = Router();

@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { startingAmount, startingAmountMessages } from '../contract.js';
 import { inTransaction } from '../db.js';
 import { won } from '../money.js';
+import { requireRow } from '../rows.js';
 import { HttpError, parseId } from '../standard/http.js';
 
 // #50 Mock trading account: virtual won kept apart from the ledger and the portfolio.
@@ -78,7 +79,7 @@ export function mockAccountsRouter(pool: Pool) {
          RETURNING ${columns}`,
         [body.initialCashKrw],
       );
-      res.status(201).json({ account: toAccount(rows[0]) });
+      res.status(201).json({ account: toAccount(requireRow(rows)) });
     } catch (error) {
       if (isUniqueViolation(error))
         throw new HttpError(409, 'A mock trading account already exists');
@@ -107,7 +108,7 @@ export function mockAccountsRouter(pool: Pool) {
          SELECT $1, $1, fee_rate FROM mock_accounts WHERE id = $2 RETURNING ${columns}`,
         [body.initialCashKrw, id],
       );
-      return rows[0];
+      return requireRow(rows);
     });
     res.json({ account: toAccount(account) });
   });

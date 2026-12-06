@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { won } from './money.js';
+import { requireRow } from './rows.js';
 import { HttpError, parseId, serviceTimeZone } from './standard/http.js';
 
 // #294 Time-weighted return of a mock account (user decision 2026-11-24: deposits are not counted as gains).
@@ -52,7 +53,7 @@ export async function accountReturn(
   pool: Pool,
   accountId: number,
   today: string,
-  range: { from?: string; to?: string } = {},
+  range: { from?: string | undefined; to?: string | undefined } = {},
 ) {
   const { rows: found } = await pool.query<{ id: number }>(
     'SELECT id FROM mock_accounts WHERE id = $1',
@@ -99,7 +100,7 @@ export async function accountReturn(
              FROM flowed WHERE prev_v > 0) AS twr_pct`,
     [accountId, range.from ?? null, range.to && range.to < today ? range.to : today],
   );
-  const row = rows[0];
+  const row = requireRow(rows);
   const steps = Number(row.steps);
   return {
     // The days the figures belong to. The start can be the day before the account began (its initial cash).
@@ -164,15 +165,16 @@ export async function benchmarkReturns(
      FROM rated`,
     [startDate, endDate],
   );
-  deposit.returnPct = rows[0].deposit_pct;
-  deposit.annualPct = rows[0].rate_pct;
+  const depositRow = requireRow(rows);
+  deposit.returnPct = depositRow.deposit_pct;
+  deposit.annualPct = depositRow.rate_pct;
   const fixed: Benchmark[] = [];
   for (const item of fixedBenchmarks) {
     const result = await pool.query<{ pct: string }>(
       `SELECT round((power(1 + $1::numeric / 100, ($3::date - $2::date)::numeric / 365) - 1) * 100, 2)::text AS pct`,
       [item.annualPct, startDate, endDate],
     );
-    fixed.push({ ...item, returnPct: result.rows[0].pct });
+    fixed.push({ ...item, returnPct: requireRow(result.rows).pct });
   }
   return [deposit, ...fixed];
 }

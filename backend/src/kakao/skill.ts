@@ -56,7 +56,7 @@ export type SkillOptions = {
   config: SkillConfig | undefined;
   sources?: CommandSources;
   /** For selling after a 매도 answer; the app passes its own. */
-  kis?: KisSource;
+  kis?: KisSource | undefined;
   now?: () => Date;
   log?: SkillLog;
   timeoutMs?: number;

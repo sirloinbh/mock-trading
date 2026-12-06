@@ -19,13 +19,13 @@ type BoundaryProps = {
  * it a new `key` to try again. A failed download is loaded again next time; a drawing error is logged.
  */
 export class ChartBoundary extends Component<BoundaryProps, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  componentDidCatch(error: unknown, info: ErrorInfo) {
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
     if (error instanceof ChartLoadError) {
       this.props.chart.reload();
       console.warn('[chart] the chart file did not load', error.cause);
@@ -34,7 +34,7 @@ export class ChartBoundary extends Component<BoundaryProps, { failed: boolean }>
     }
   }
 
-  render() {
+  override render() {
     if (!this.state.failed) {
       return (
         <Suspense

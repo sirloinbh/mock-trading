@@ -51,8 +51,14 @@ type Bar = { name: string; pct: number; text: string; account: boolean };
  * to it (no legend to decode). A benchmark with no rate yet has no bar. The tables under the bars are the same numbers.
  */
 function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benchmark[] }) {
+  const accountBar: Bar = {
+    name: 'Your trades',
+    pct: Number(account),
+    text: signedPercent(account),
+    account: true,
+  };
   const bars: Bar[] = [
-    { name: 'Your trades', pct: Number(account), text: signedPercent(account), account: true },
+    accountBar,
     ...benchmarks.flatMap((item) =>
       item.returnPct === null
         ? []
@@ -69,8 +75,8 @@ function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benc
   const best = bars.filter((bar) => !bar.account).sort((a, b) => b.pct - a.pct)[0];
   const scale = Math.max(...bars.map((bar) => Math.abs(bar.pct)), 0.01);
   const label = best
-    ? `Return over the period: your trades ${bars[0].text}; the best benchmark is ${best.name} at ${best.text}. The same values are in the table below.`
-    : `Return over the period: your trades ${bars[0].text}. No benchmark has a rate yet.`;
+    ? `Return over the period: your trades ${accountBar.text}; the best benchmark is ${best.name} at ${best.text}. The same values are in the table below.`
+    : `Return over the period: your trades ${accountBar.text}. No benchmark has a rate yet.`;
   return (
     <div role="img" aria-label={label} className="flex flex-col gap-2">
       {bars.map((bar) => (

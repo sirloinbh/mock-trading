@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 
+import { requireRow } from '../rows.js';
 import { serviceDate } from '../standard/http.js';
 import { seoulHour } from './dates.js';
 import { type PriceLog, runDailyFetch } from './fetch.js';
@@ -37,7 +38,7 @@ export async function runIfDue(
     const { rows } = await lock.query<{ locked: boolean }>(
       `SELECT pg_try_advisory_lock(${runLock}) AS locked`,
     );
-    if (!rows[0].locked) return false;
+    if (!requireRow(rows).locked) return false;
     try {
       return await runLocked(pool, sources, now, log, afterFetch);
     } finally {

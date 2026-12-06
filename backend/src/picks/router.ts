@@ -10,7 +10,7 @@ export const dateQuery = z.object({
   date: z.iso.date({ error: 'Enter the date as YYYY-MM-DD' }).optional(),
 });
 
-type Options = { deps?: PickDeps; today: () => string; now: () => Date };
+type Options = { deps?: PickDeps | undefined; today: () => string; now: () => Date };
 
 export function picksRouter(pool: Pool, { deps, today, now }: Options) {
   const router = Router();

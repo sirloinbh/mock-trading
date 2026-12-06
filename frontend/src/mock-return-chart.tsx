@@ -38,12 +38,13 @@ function ReturnTooltip({ active, payload }: TooltipContentProps) {
 export function MockReturnChart({ points }: { points: ReturnPoint[] }) {
   // Numbers only for drawing; the labels use the decimal text from the server.
   const data = points.map((point) => ({ ...point, value: Number(point.returnPct) }));
+  const first = points[0];
   const last = points.at(-1);
-  if (!last) return <EmptyChart />;
+  if (!first || !last) return <EmptyChart />;
   return (
     <div
       role="img"
-      aria-label={`Return by date line chart. From ${formatMonthDay(points[0].date)} to ${formatMonthDay(last.date)}, the latest return is ${signedPercent(last.returnPct)}. All values are in the table below.`}
+      aria-label={`Return by date line chart. From ${formatMonthDay(first.date)} to ${formatMonthDay(last.date)}, the latest return is ${signedPercent(last.returnPct)}. All values are in the table below.`}
       className="h-64 w-full"
     >
       <ResponsiveContainer width="100%" height="100%">
