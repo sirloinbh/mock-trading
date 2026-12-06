@@ -79,7 +79,7 @@ const SESSION_COOKIE = 'sirloinbh.session_token';
 /** A Zod schema as OpenAPI 3.1 (JSON Schema 2020-12). A type JSON Schema cannot express throws. */
 export function schemaOf(schema: ZodType, io: 'input' | 'output' = 'input'): Json {
   const json = toJSONSchema(schema, { target: 'draft-2020-12', io, unrepresentable: 'throw' }) as Json;
-  delete json.$schema;
+  delete json['$schema'];
   return json;
 }
 
@@ -148,8 +148,9 @@ export function buildOpenApi(options: OpenApiOptions) {
   for (const route of Object.keys(options.operations).sort()) {
     const [method, path] = route.split(' ') as [string, string];
     const op = options.operations[route];
+    if (!op) continue;
     checkOperation(route, op);
-    const parameters: Json[] =[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({
+    const parameters: Json[] =[...path.matchAll(/:(\w+)/g)].map(([, name = '']) => ({
       name,
       in: 'path',
       required: true,

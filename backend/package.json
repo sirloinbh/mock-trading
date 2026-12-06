@@ -18,7 +18,7 @@
     "pg": "8.23.1",
     "pg-boss": "12.38.0",
     "zod": "4.6.7",
-    "@sirloinbh/auth-client": "1.1.0",
+    "@sirloinbh/auth-client": "1.1.1",
     "@sirloinbh/goal-levels": "1.0.0"
   },
   "devDependencies": {

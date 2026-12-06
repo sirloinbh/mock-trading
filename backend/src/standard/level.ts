@@ -188,13 +188,13 @@ export type LevelView = {
 export function currentLevelOf(dates: { level: number; start: string; end: string }[], today: string) {
   const found = dates.find((d) => d.start <= today && today < d.end);
   if (found) return found.level;
-  return today < dates[0].start ? 0 : LAST_LEVEL;
+  return today < (dates[0]?.start ?? '') ? 0 : LAST_LEVEL;
 }
 
 /** A metric as @sirloinbh/goal-levels sees it, with the plan's current targets as the source of truth. */
 export function curveOf(metric: LevelMetric, targets: number[]): CurveMetric {
   if (metric.curve === 'table' || metric.curve === null) return { curve: 'table', direction: metric.direction, table: targets };
-  return { curve: metric.curve, direction: metric.direction, baseline: targets[0], final: targets[LAST_LEVEL], unit: metric.roundingUnit ?? undefined };
+  return { curve: metric.curve, direction: metric.direction, baseline: targets[0] ?? Number.NaN, final: targets[LAST_LEVEL] ?? Number.NaN, ...(metric.roundingUnit === null ? {} : { unit: metric.roundingUnit }) };
 }
 
 /** The targets of one metric, Lv0 to Lv11, from plan rows; a level without a target is NaN. */
@@ -236,11 +236,11 @@ export function buildLadder(metrics: LevelMetric[], plan: PlanRow[], results: Le
         return { metricId: metric.id, target: null, actual: result?.value ?? null, rate, status: rate === null ? null : statusOf(rate), measuredOn: result?.measuredOn ?? null };
       }
       const targets = targetsOf(plan, metric.id);
-      const target = Number.isNaN(targets[lv]) ? null : targets[lv];
+      const target = targets[lv] === undefined || Number.isNaN(targets[lv]) ? null : targets[lv];
       const rate = result && target !== null && targets.every((t) => !Number.isNaN(t)) ? curveRate(curveOf(metric, targets), targets, lv, result.value) : null;
       return { metricId: metric.id, target, actual: result?.value ?? null, rate, status: rate === null ? null : statusOf(rate), measuredOn: result?.measuredOn ?? null };
     });
-    const missing = metrics.some((m, i) => m.kind !== 'milestone' && rows[i].actual === null);
+    const missing = metrics.some((m, i) => m.kind !== 'milestone' && rows[i]?.actual === null);
     const rate = !metrics.length || missing ? null : levelRate(rows.map((r) => r.rate));
     const reachedOn = rows.map((r) => r.measuredOn).filter((d): d is string => d !== null).sort().at(-1);
     const late = rate !== null && rate >= 1 && reachedOn !== undefined && isLate(reachedOn, end);
@@ -253,7 +253,7 @@ export function subGoalStatus(goal: Omit<LevelSubGoal, 'status'>, metrics: Level
   if (goal.target === null || goal.actual === null) return null;
   const metric = metrics.find((m) => m.id === goal.metricId);
   const targets = metric ? targetsOf(plan, metric.id) : [];
-  const from = metric && goal.level > 0 && !Number.isNaN(targets[goal.level - 1]) ? targets[goal.level - 1] : 0;
+  const from = (metric && goal.level > 0 && !Number.isNaN(targets[goal.level - 1]) ? targets[goal.level - 1] : 0) ?? 0;
   const direction = metric?.direction ?? 'up';
   if (goal.target === from) return statusOf(direction === 'up' ? (goal.actual >= goal.target ? 1 : 0) : goal.actual <= goal.target ? 1 : 0);
   return statusOf((goal.actual - from) / (goal.target - from));
@@ -266,10 +266,10 @@ export function firstPlan(metrics: LevelMetric[], dates: { level: number; start:
     if (metric.kind === 'curve') {
       if (metric.curve === 'table') targets = levelTargets({ curve: 'table', direction: metric.direction, table: metric.table ?? [] });
       else if (metric.curve && metric.baseline !== null && metric.final !== null) {
-        targets = levelTargets({ curve: metric.curve, direction: metric.direction, baseline: metric.baseline, final: metric.final, unit: metric.roundingUnit ?? undefined });
+        targets = levelTargets({ curve: metric.curve, direction: metric.direction, baseline: metric.baseline, final: metric.final, ...(metric.roundingUnit === null ? {} : { unit: metric.roundingUnit }) });
       } else throw new HttpError(400, `Enter the baseline and final value of ${metric.label}, or record its Lv0 result.`);
     }
-    return dates.map((d) => ({ metricId: metric.id, level: d.level, start: d.start, end: d.end, target: targets[d.level], items: metric.items.filter((it) => it.level === d.level) }));
+    return dates.map((d) => ({ metricId: metric.id, level: d.level, start: d.start, end: d.end, target: targets[d.level] ?? null, items: metric.items.filter((it) => it.level === d.level) }));
   });
 }
 
@@ -285,20 +285,20 @@ const metricSql = `SELECT id, key, label, kind, direction, unit, rounding_unit, 
 
 function metricOf(r: Record<string, unknown>): LevelMetric {
   return {
-    id: Number(r.id),
-    key: String(r.key),
-    label: String(r.label),
-    kind: r.kind as LevelMetric['kind'],
-    direction: r.direction as LevelMetric['direction'],
-    unit: String(r.unit),
-    roundingUnit: num(r.rounding_unit),
-    curve: (r.curve ?? null) as LevelMetric['curve'],
-    baseline: num(r.baseline),
-    final: num(r.final_value),
-    table: Array.isArray(r.table_values) ? r.table_values.map(Number) : null,
-    bandMin: num(r.band_min),
-    bandMax: num(r.band_max),
-    items: (r.items ?? []) as LevelMetric['items'],
+    id: Number(r['id']),
+    key: String(r['key']),
+    label: String(r['label']),
+    kind: r['kind'] as LevelMetric['kind'],
+    direction: r['direction'] as LevelMetric['direction'],
+    unit: String(r['unit']),
+    roundingUnit: num(r['rounding_unit']),
+    curve: (r['curve'] ?? null) as LevelMetric['curve'],
+    baseline: num(r['baseline']),
+    final: num(r['final_value']),
+    table: Array.isArray(r['table_values']) ? r['table_values'].map(Number) : null,
+    bandMin: num(r['band_min']),
+    bandMax: num(r['band_max']),
+    items: (r['items'] ?? []) as LevelMetric['items'],
   };
 }
 
@@ -655,8 +655,8 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
       const next = replan(curveOf(metric, targets), targets, k, Number(result.value));
       const changed = next.map((t, n) => (t === targets[n] ? null : n)).filter((n): n is number => n !== null);
       if (!changed.length) throw new HttpError(409, 'The re-plan gives the same targets as the current plan.');
-      const list = (values: number[]) => changed.map((n) => `Lv${n} ${formatValue(values[n])}`).join(', ');
-      await revise(db, (plan) => plan.map((p) => (p.metricId === metric.id ? { ...p, target: next[p.level] } : p)), {
+      const list = (values: number[]) => changed.map((n) => `Lv${n} ${formatValue(values[n] ?? null)}`).join(', ');
+      await revise(db, (plan) => plan.map((p) => (p.metricId === metric.id ? { ...p, target: next[p.level] ?? null } : p)), {
         metricId: metric.id,
         level: k,
         field: `Re-plan from Lv${k}`,

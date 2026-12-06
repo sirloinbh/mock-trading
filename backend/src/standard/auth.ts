@@ -9,7 +9,7 @@ import { createAuthMiddleware } from '@sirloinbh/auth-client';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const CROSS_SITE_WRITE_MESSAGE = 'Requests that change data must come from this app';
-type WriteRequest = { method: string; headers: { cookie?: string; [name: string]: string | string[] | undefined } };
+type WriteRequest = { method: string; headers: { cookie?: string | undefined; [name: string]: string | string[] | undefined } };
 type WriteResponse = { status(code: number): WriteResponse; json(body: unknown): unknown };
 
 /**
@@ -33,7 +33,7 @@ export function sharedAuth(
   env: Record<string, string | undefined> = process.env,
   warn: (message: string) => void = console.warn,
 ) {
-  const authUrl = env.AUTH_INTERNAL_URL;
+  const authUrl = env['AUTH_INTERNAL_URL'];
   if (authUrl) {
     const session = createAuthMiddleware({ authUrl });
     // The write check runs first, so a forged cross-site write never reaches the session lookup (#1455).
@@ -42,7 +42,7 @@ export function sharedAuth(
         ? void res.status(403).json({ error: CROSS_SITE_WRITE_MESSAGE })
         : session(req, res, next);
   }
-  const local = env.NODE_ENV === 'development' || env.NODE_ENV === 'test' || env.AUTH_DISABLED === '1';
+  const local = env['NODE_ENV'] === 'development' || env['NODE_ENV'] === 'test' || env['AUTH_DISABLED'] === '1';
   if (!local)
     throw new Error(
       'AUTH_INTERNAL_URL is required (the shared sign-in service). For local development set NODE_ENV=development or AUTH_DISABLED=1',
@@ -59,6 +59,6 @@ export function sharedAuth(
  *   const host = listenHost(auth !== undefined);   // server.ts
  */
 export function listenHost(authEnabled: boolean, env: Record<string, string | undefined> = process.env) {
-  if (env.HOST) return env.HOST;
+  if (env['HOST']) return env['HOST'];
   return authEnabled ? '0.0.0.0' : '127.0.0.1';
 }

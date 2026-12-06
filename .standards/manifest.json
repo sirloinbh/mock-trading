@@ -1,5 +1,5 @@
 {
-  "centralSha": "44201e6be7664f2570289aa8f6fe8a5157b6b3a8",
+  "centralSha": "731d60c6ae9dbc7a6ec08524276782d5975dc0ba",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -294,7 +294,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.0",
+        "dependencies.@sirloinbh/auth-client": "1.1.1",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
         "dependencies.express": "5.3.0",
@@ -311,12 +311,12 @@
     },
     "backend/src/standard/audit.ts": {
       "mode": "full",
-      "sha256": "2a2323841a38845c268b53939875d4072c8819500caf501ce0adfdb059266a21",
+      "sha256": "c559c4eca124188f6be9c825e49144147fb0a26320f68bffb41ac7271a43d4ce",
       "source": "templates/app/backend/src/standard/audit.ts"
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "25c5e3ae261b48d66f50f4445771ed3c46fd6d48a759fd76c4fd8608856e9db3",
+      "sha256": "4eb8166a19400c990832e373ba7dcc49092d48b88ed58cd7dd132d077276d6d4",
       "source": "templates/app/backend/src/standard/auth.ts"
     },
     "backend/src/standard/db.ts": {
@@ -326,7 +326,7 @@
     },
     "backend/src/standard/http.ts": {
       "mode": "full",
-      "sha256": "92bfa44e4dee30e4ca4b73010085cb5fea2a799c62898abd2c2598f421681fa8",
+      "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
       "source": "templates/app/backend/src/standard/http.ts"
     },
     "backend/src/standard/jobs.ts": {
@@ -341,17 +341,17 @@
     },
     "backend/src/standard/level.ts": {
       "mode": "full",
-      "sha256": "50aa8f4baa3ac3fbd998297ba4a136a953921f0a7902090160662e4dd377e81a",
+      "sha256": "0063f7355b852574a6aa7903ce5e60c92b7540425d1221e53d539458bc1a22b3",
       "source": "templates/app/backend/src/standard/level.ts"
     },
     "backend/src/standard/migrate.ts": {
       "mode": "full",
-      "sha256": "5d3e096f2066f0d0e07970ae71d6094731b8642152f46622021f58ecf02520c5",
+      "sha256": "48e8395038cfb4e2a3979c7c3b658ebdab321c62043860661dd6c59372adb899",
       "source": "templates/app/backend/src/standard/migrate.ts.tmpl"
     },
     "backend/src/standard/migrations.ts": {
       "mode": "full",
-      "sha256": "bfa8fae509a6ae1998dd88ce9983de742ff22ea80ef34b9b67295e9cafc67727",
+      "sha256": "9556cbcad70e5f1bd32f2beec3a4034393bd889f6fdc61a8566aa6cc2aff925d",
       "source": "templates/app/backend/src/standard/migrations.ts"
     },
     "backend/src/standard/openapi-cli.ts": {
@@ -361,7 +361,7 @@
     },
     "backend/src/standard/openapi.ts": {
       "mode": "full",
-      "sha256": "678e5e52ddac21b4404e4cd2b645edef586948c52bb8b6e019b3a5e9773663a0",
+      "sha256": "3b8f5544b7c9836939c9460085ae18059d155fc755d5739725208123f8e0286d",
       "source": "templates/app/backend/src/standard/openapi.ts"
     },
     "backend/src/standard/rate-limit.ts": {
@@ -371,17 +371,17 @@
     },
     "backend/src/standard/tools.ts": {
       "mode": "full",
-      "sha256": "a495d8224ba162ac906d743ad39cfa210f2e618356f6b54d27e7e6960ae75a15",
+      "sha256": "ebbb4ec89710d1f410ad274c617715f2cef21415c4ffd7fabdb400fc3e2c06c1",
       "source": "templates/app/backend/src/standard/tools.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
-      "sha256": "b88ce1260d7cadea93a03d64460e383e5d6a999ace73f519409109cb88abe2e6",
+      "sha256": "c42cc922ace99cf8b0a97e24c66a639b6b6d1aeb7ae225033747bc2aaf264070",
       "source": "templates/app/backend/test/standard-api.test.ts"
     },
     "backend/test/standard-level.test.ts": {
       "mode": "full",
-      "sha256": "c0841b09ce77b96850e21ec32bf1469d3b68d8b287868c97af1e05f9cee4eb45",
+      "sha256": "0595142ebaffbcafefe033cede5bcd04e54343a5234a9608fe99bc8a2d54f774",
       "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
@@ -391,7 +391,7 @@
     },
     "backend/test/standard/api.ts": {
       "mode": "full",
-      "sha256": "012f5a71dfe953afec372042ccc373164031dc17ba56c13bacee399cc54cafd1",
+      "sha256": "779aafa168ac4130382685d1ad83e9b47d511aef502f170ea92dd35c335c8bb0",
       "source": "templates/app/backend/test/standard/api.ts"
     },
     "backend/test/standard/response.ts": {
@@ -570,7 +570,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.0",
+        "dependencies.@sirloinbh/auth-client": "1.1.1",
         "dependencies.@sirloinbh/design-tokens": "1.1.1",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
@@ -1374,7 +1374,7 @@
     },
     "frontend/src/level/level-model.ts": {
       "mode": "full",
-      "sha256": "c8856b3e5373eb3acb930d14e798321678cdf2166efe127d2b5f8a69ce1ba0f0",
+      "sha256": "acf0c85cb68541815283acff150d7a2ca5e5b27f5a9f1557654b482eecf75141",
       "source": "templates/query/frontend/src/level/level-model.ts"
     },
     "frontend/src/level/level-page.test.tsx": {
@@ -1454,7 +1454,7 @@
     },
     "frontend/src/lib/query.ts": {
       "mode": "full",
-      "sha256": "2e52a616145430bb06abd3bd09c91a5e2dcae3163a0fe57075c68b6750d2fbe0",
+      "sha256": "39490c5ce93bea93b59d8f9b2d060e48192e68fecd928727d6ec745dcd023fb5",
       "source": "templates/query/frontend/src/lib/query.ts"
     },
     "frontend/src/lib/retry-keys.test.ts": {
@@ -1584,7 +1584,7 @@
     },
     "frontend/vite.config.ts": {
       "mode": "full",
-      "sha256": "4596782d02bf0afdb589861d562f7be88b9a03d46c5974143a48620c0d7c26fa",
+      "sha256": "cf3b6957aa5fa238c1375f0ebe259d59f704a4ea70e725af58cd7ec2250ea743",
       "source": "templates/app/frontend/vite.config.ts.tmpl"
     },
     "frontend/vitest.config.ts": {
@@ -1743,7 +1743,7 @@
     "@sirloinbh/prettier-config": "1.0.0",
     "@sirloinbh/tsconfig": "1.1.0",
     "@sirloinbh/design-tokens": "1.1.1",
-    "@sirloinbh/auth-client": "1.1.0",
+    "@sirloinbh/auth-client": "1.1.1",
     "@sirloinbh/goal-levels": "1.0.0"
   },
   "registry": {
