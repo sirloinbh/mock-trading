@@ -4,9 +4,10 @@ import { type FormEvent, useId, useRef, useState } from 'react';
 import { noteLimit } from '../../shared/contract';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
-import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import { NumberInput } from './components/ui/number-input';
+import { SegmentedControl } from './components/ui/segmented-control';
 import { Textarea } from './components/ui/textarea';
 import { parseQuantity } from './form-rules';
 import { formatDecimal, formatWon, sharesOf } from './format';
@@ -47,6 +48,10 @@ type Ready = Preview & {
 type Placed = { order: { priceDate: string }; cashKrw: number };
 
 const sideNames: Record<Side, string> = { buy: 'Buy', sell: 'Sell' };
+const sideOptions = [
+  { value: 'buy', label: 'Buy' },
+  { value: 'sell', label: 'Sell' },
+] as const;
 
 /**
  * The preview as a fillable order, or null. Every field the dialog and the order use is checked here (#197),
@@ -88,10 +93,13 @@ export function MockOrder({
   securityId,
   title,
   currency,
+  heldQuantity,
 }: {
   securityId: number;
   title: string;
   currency?: 'KRW' | 'USD';
+  /** Shares of this security held now, when the caller knows them: it turns on the sell-all shortcut (#36). */
+  heldQuantity?: string;
 }) {
   const client = useQueryClient();
   const ordered = () => void refreshReads(client, mockKey);
@@ -111,6 +119,8 @@ export function MockOrder({
   // Unique ids: a holding (#53) and the security detail can both show an order form on one page.
   const id = useId();
   const quantityInput = useRef<HTMLInputElement>(null);
+  // Whole shares held (the order takes whole shares), for the sell-all shortcut.
+  const sellAll = Math.floor(Number(heldQuantity ?? 0)) || 0;
   // One key per order: kept while the same order is retried (also after closing the dialog, in case the
   // answer to a filled order was lost), replaced once it filled, was refused or the order changed.
   const requestKey = useRef<{ order: string; key: string } | undefined>(undefined);
@@ -251,37 +261,46 @@ export function MockOrder({
         onSubmit={(event) => void check(event)}
         className="flex flex-col gap-3 sm:flex-row sm:items-end"
       >
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-body-sm font-medium">Order type</legend>
-          <div className="flex gap-2">
-            {(['buy', 'sell'] as const).map((value) => (
-              <Button
-                key={value}
-                type="button"
-                variant={side === value ? 'default' : 'outline'}
-                aria-pressed={side === value}
-                onClick={() => setSide(value)}
-              >
-                {sideNames[value]}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
-        <div className="flex flex-col gap-2 sm:w-40">
+        <div className="flex flex-col gap-2">
+          <span className="text-body-sm font-medium">Order type</span>
+          <SegmentedControl
+            label="Order type"
+            options={sideOptions}
+            value={side}
+            onValueChange={setSide}
+          />
+        </div>
+        <div className="flex flex-col gap-2 sm:w-52">
           <Label htmlFor={`${id}-quantity`}>Quantity (shares)</Label>
-          <Input
+          <NumberInput
             id={`${id}-quantity`}
             ref={quantityInput}
-            inputMode="numeric"
+            label="Quantity (shares)"
+            min={0}
+            max={1_000_000}
             autoComplete="off"
             value={quantity}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? `${id}-notice` : undefined}
-            onChange={(event) => {
+            onValueChange={(next) => {
               if (invalid) setInvalid(false);
-              setQuantity(event.target.value);
+              setQuantity(next);
             }}
           />
+          {side === 'sell' && sellAll > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                setInvalid(false);
+                setQuantity(String(sellAll));
+              }}
+            >
+              {`Sell all ${sellAll.toLocaleString('en-US')} held`}
+            </Button>
+          ) : null}
         </div>
         <div className="flex flex-col gap-2 sm:min-w-64 sm:flex-1">
           <Label htmlFor={`${id}-note`}>Why this order (optional)</Label>
@@ -292,10 +311,13 @@ export function MockOrder({
             onChange={(event) => setNote(event.target.value)}
           />
         </div>
-        {/* Stays enabled while checking so focus is kept; `busy` ignores a second press. */}
-        <Button type="submit" aria-busy={busy || undefined}>
-          {busy ? 'Checking…' : 'Review order'}
-        </Button>
+        {/* #36: on a phone the button stays above the tab bar while the note is typed. It stays enabled while
+            checking so focus is kept; `busy` ignores a second press. */}
+        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] -mx-1 border-t bg-background px-1 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0">
+          <Button type="submit" aria-busy={busy || undefined} className="max-sm:w-full">
+            {busy ? 'Checking…' : 'Review order'}
+          </Button>
+        </div>
       </form>
       <Notice id={`${id}-notice`} notice={notice.notice} />
       <ConfirmDialog

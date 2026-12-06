@@ -202,6 +202,7 @@ export function MockHoldings({ accountId }: { accountId: number }) {
                         securityId={held.security.id}
                         title={heldTitle(held)}
                         currency={held.security.currency}
+                        heldQuantity={held.quantity}
                       />
                     </div>
                   ) : null}
