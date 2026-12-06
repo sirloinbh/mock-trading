@@ -46,10 +46,15 @@ beforeEach(() => {
       urls.push(url);
       // A detail is opened with a POST; any other method is keyed with its name.
       const key = (init.method ?? 'GET') === 'GET' ? url : `${init.method} ${url}`;
-      const answer = answers[key] ?? {
-        status: 404,
-        body: { error: 'The requested API was not found' },
-      };
+      // #38 The price history under a detail is checked in security-closes.test.tsx; here it has no closes.
+      const closes = url.includes('/closes?from=')
+        ? { status: 200, body: { currency: 'KRW', closes: [] } }
+        : undefined;
+      const answer = answers[key] ??
+        closes ?? {
+          status: 404,
+          body: { error: 'The requested API was not found' },
+        };
       return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }));
     }),
   );

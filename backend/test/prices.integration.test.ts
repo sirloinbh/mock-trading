@@ -420,6 +420,42 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     },
   );
 
+  await t.test(
+    'the stored daily closes of a security come oldest first, from a date (#38)',
+    async () => {
+      await reset();
+      await runDailyFetch(pool, counted().sources, noon, quiet);
+      await withApi(
+        pool,
+        async (call) => {
+          const id = ((await call('/api/prices/securities?q=005930')).data.securities as Found[])[0]
+            .id;
+          const all = await call(`/api/prices/securities/${id}/closes`);
+          assert.equal(all.status, 200);
+          const data = all.data as { currency: string; closes: { date: string; close: string }[] };
+          assert.equal(data.currency, 'KRW');
+          // The six weekdays the daily fetch stored; weekends are absent, not filled in.
+          assert.deepEqual(
+            data.closes.map((row) => row.date),
+            ['2026-10-30', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'],
+          );
+          assert.equal(data.closes.at(-1)?.close, '70600.0000');
+
+          const from = await call(`/api/prices/securities/${id}/closes?from=2026-11-04`);
+          assert.deepEqual(
+            (from.data as typeof data).closes.map((row) => row.date),
+            ['2026-11-04', '2026-11-05', '2026-11-06'],
+          );
+
+          assert.equal((await call(`/api/prices/securities/${id}/closes?from=soon`)).status, 400);
+          assert.equal((await call('/api/prices/securities/999999/closes')).status, 404);
+          assert.equal((await call('/api/prices/securities/abc/closes')).status, 400);
+        },
+        { today: () => '2026-11-09' },
+      );
+    },
+  );
+
   await t.test('opening a US security fetches its closes and name now and tracks it', async () => {
     await reset();
     const { sources, calls } = counted();

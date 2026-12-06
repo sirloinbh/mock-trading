@@ -13,6 +13,7 @@ import { useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { MockOrder } from './mock-order';
 import { formatClose, formatMonthDay, marketNames, type Quote, quoteBasis } from './quote-format';
+import { SecurityCloses } from './security-closes';
 
 // #51 Security search and quote detail on the shared price API (/api/prices). Korean securities are found by
 // name or code, US ones by ticker; a US name is saved once its detail is opened (2026-11-08 decision).
@@ -361,6 +362,7 @@ function SecurityDetail({
             </div>
           ) : null}
         </dl>
+        <SecurityCloses securityId={security.id} title={title(security)} />
         {orders ? (
           <MockOrder
             securityId={security.id}

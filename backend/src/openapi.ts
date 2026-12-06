@@ -165,6 +165,11 @@ const table: Record<string, Operation> = {
     status: [200, 400],
   },
   'GET /api/prices/securities/:id': { summary: 'Get a security', status: [200, 400, 404] },
+  'GET /api/prices/securities/:id/closes': {
+    summary: 'List the stored daily closes of a security, oldest first',
+    query: prices.closesQuery,
+    status: [200, 400, 404],
+  },
   'POST /api/prices/securities/:id/view': {
     summary: 'Open a security: fetch its latest prices and keep tracking it',
     status: [200, 400, 404],
