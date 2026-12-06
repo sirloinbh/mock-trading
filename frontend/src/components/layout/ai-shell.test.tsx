@@ -291,6 +291,7 @@ test('quick capture proposes records, runs only the approved ones, and lists the
   expect(await screen.findByText('Workout memo: Add workout')).toBeInTheDocument();
   expect(screen.getByText('Name: Bench · Weight: 60')).toBeInTheDocument();
   const [first, second] = fetchMock.mock.calls as [string, RequestInit][];
+  if (!first) throw new Error('expected one capture request');
   expect(first[0]).toBe('https://ai.daysofme.com/api/chat/capture');
   expect(JSON.parse(first[1].body as string)).toEqual({ text: 'bench 60kg and lunch' });
   expect(first[1].headers).toMatchObject({ 'x-requested-with': 'ai-shell' });

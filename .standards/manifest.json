@@ -1045,7 +1045,7 @@
     },
     "frontend/src/components/layout/ai-shell.test.tsx": {
       "mode": "full",
-      "sha256": "76059edd52c301867528a590e9678737a1f860a81e05a1ec86d6633eb1c03a45",
+      "sha256": "b080c65fbab90a9965cbdc8a989a7152c6a8c78b0a4dce39aca34281738dede2",
       "source": "design-system/delivery/ui/frontend/src/components/layout/ai-shell.test.tsx"
     },
     "frontend/src/components/layout/ai-shell.tsx": {
