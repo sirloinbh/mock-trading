@@ -37,7 +37,7 @@ export default defineConfig({
   // With e2e/support/overflow.ts a page that scrolls sideways fails there. The phone project skips screenshot comparison.
   projects: [
     { name: 'desktop' },
-    
+    { name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true },
   ],
   webServer: [
     {

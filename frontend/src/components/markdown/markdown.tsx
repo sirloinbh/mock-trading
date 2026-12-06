@@ -108,7 +108,7 @@ function InlineView({ nodes }: { nodes: Inline[] }) {
             );
           case 'code':
             return (
-              <code key={index} className="rounded-sm bg-muted px-1 py-0.5 font-mono text-body-sm">
+              <code key={index} className="rounded-sm bg-muted px-1 font-mono text-body-sm">
                 {node.text}
               </code>
             );

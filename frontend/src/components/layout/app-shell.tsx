@@ -1,11 +1,10 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
-import type { LucideIcon } from 'lucide-react';
 import type * as React from 'react';
 import { useCallback, useRef, useState } from 'react';
-import { Link, useLocation, useMatch, useResolvedPath } from 'react-router';
+import { Link } from 'react-router';
 
 import { CurrentAppIcon } from '../../lib/apps';
-import { ICON_SIZE, MenuIcon, SearchIcon } from '../../lib/icons';
+import { ICON_SIZE, MenuIcon, MoreIcon, SearchIcon } from '../../lib/icons';
 import { DARK_ONLY } from '../../lib/theme-config';
 import { cn } from '../../lib/utils';
 import { type SearchContent,SearchDialog } from '../search/search-dialog';
@@ -15,6 +14,9 @@ import { Button } from '../ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../ui/sheet';
 import { AiShell } from './ai-shell';
 import { AppSwitcher } from './app-switcher';
+import { BottomTabBar } from './bottom-tab-bar';
+import { type NavItem, useNavActive } from './nav-item';
+import { NavigationRail } from './navigation-rail';
 import { ThemeToggle } from './theme-toggle';
 
 // The common app frame (docs/layout.md): top bar, main menu (LNB), content and footer.
@@ -22,25 +24,10 @@ import { ThemeToggle } from './theme-toggle';
 // The header adds the top safe-area inset to its 3.5rem, so the sidebar's top and height add it too (#686).
 // Only the app name and icon differ between apps; menu items come from the app's own page list.
 
-export type NavItem = {
-  to: string;
-  label: string;
-  icon?: LucideIcon;
-  end?: boolean;
-  /**
-   * More paths the item stands for. The item is also the current page on each of these paths and everything below
-   * them, so one item can cover an area whose pages keep their own addresses. `/a` matches `/a` and `/a/b`, not `/ab`.
-   */
-  activePaths?: string[];
-};
-
-const isUnder = (pathname: string, path: string) =>
-  pathname === path || pathname.startsWith(`${path.replace(/\/$/, '')}/`);
+export type { NavItem };
 
 function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavItem & { onNavigate?: () => void }) {
-  const { pathname } = useLocation();
-  const own = useMatch({ path: useResolvedPath(to).pathname, end: end ?? to === '/' });
-  const active = own !== null || (activePaths?.some((path) => isUnder(pathname, path)) ?? false);
+  const active = useNavActive({ to, end, activePaths });
   return (
     <Link
       to={to}
@@ -74,6 +61,7 @@ function AppShell({
   nav,
   pages,
   searchContent,
+  navigation = 'sidebar',
   actions,
   footer,
   children,
@@ -84,10 +72,16 @@ function AppShell({
   pages?: SearchPage[];
   /** The app's own content search for the top bar search; it must stop when `signal` aborts. */
   searchContent?: SearchContent;
+  /**
+   * `sidebar` (default): the sidebar from md, a menu sheet below it. `adaptive`: a bottom tab bar under md (768px), a
+   * navigation rail from md up to xl (1280px) and the sidebar from xl; the menu sheet is the bar's "More" tab.
+   */
+  navigation?: 'sidebar' | 'adaptive';
   actions?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const adaptive = navigation === 'adaptive';
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -108,10 +102,10 @@ function AppShell({
         Skip to main content
       </a>
       <header className="sticky top-0 z-[var(--z-sticky)] border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="flex h-14 items-center gap-2 pr-[max(env(safe-area-inset-right),var(--page-x))] pl-[max(env(safe-area-inset-left),var(--page-x))]">
+        <div className="flex h-14 items-center gap-1 min-[360px]:gap-2 pr-[max(env(safe-area-inset-right),var(--page-x))] pl-[max(env(safe-area-inset-left),var(--page-x))]">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+              <Button variant="ghost" size="icon" className={adaptive ? 'hidden' : 'md:hidden'} aria-label="Open menu">
                 <MenuIcon aria-hidden />
               </Button>
             </SheetTrigger>
@@ -129,7 +123,7 @@ function AppShell({
             to="/"
             aria-label={appName}
             title={appName}
-            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center pointer-coarse:min-h-12 pointer-coarse:min-w-12 rounded-md px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center pointer-coarse:min-h-12 pointer-coarse:min-w-12 max-[359px]:min-w-0 rounded-md px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <CurrentAppIcon className={ICON_SIZE.feature} aria-hidden />
           </Link>
@@ -152,12 +146,21 @@ function AppShell({
           searchOpener.current?.focus();
         }}
       />
-      <div className="md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] hidden h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto border-r bg-sidebar text-sidebar-foreground md:block">
-          <nav aria-label="Main menu">
-            <NavList items={nav} />
-          </nav>
-        </aside>
+      <div className={adaptive ? 'md:grid md:grid-cols-[5rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]' : 'md:grid md:grid-cols-[15rem_minmax(0,1fr)]'}>
+        {adaptive ? (
+          <aside className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] hidden h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto border-r bg-sidebar md:block">
+            <NavigationRail label="Main menu" items={nav} className="xl:hidden" />
+            <nav aria-label="Main menu" className="hidden text-sidebar-foreground xl:block">
+              <NavList items={nav} />
+            </nav>
+          </aside>
+        ) : (
+          <aside className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] hidden h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto border-r bg-sidebar text-sidebar-foreground md:block">
+            <nav aria-label="Main menu">
+              <NavList items={nav} />
+            </nav>
+          </aside>
+        )}
         <div className="flex min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] min-w-0 flex-col">
           <main
             id="main"
@@ -166,11 +169,25 @@ function AppShell({
           >
             {children}
           </main>
-          <footer className="border-t px-[max(var(--page-x),env(safe-area-inset-left))] pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-caption text-muted-foreground">
+          <footer
+            className={cn(
+              'border-t px-[max(var(--page-x),env(safe-area-inset-left))] pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-caption text-muted-foreground',
+              // Room for the fixed bottom tab bar (3.5rem and its border) on a phone.
+              adaptive && 'max-md:pb-[calc(env(safe-area-inset-bottom)+5rem)]',
+            )}
+          >
             {footer ?? appName}
           </footer>
         </div>
       </div>
+      {adaptive ? (
+        <BottomTabBar
+          label="Main menu"
+          items={nav}
+          more={{ onClick: () => setMenuOpen(true), icon: MoreIcon }}
+          className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] md:hidden"
+        />
+      ) : null}
     </div>
   );
 }

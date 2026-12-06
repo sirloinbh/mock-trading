@@ -58,7 +58,7 @@ function Heatmap({
       >
         <div className="flex w-max gap-2">
           <div
-            className="flex flex-col gap-0.5 pt-5 text-meta text-muted-foreground"
+            className="flex flex-col gap-1 pt-5 text-meta text-muted-foreground"
             aria-hidden="true"
           >
             {Array.from({ length: 7 }, (_, d) => (
@@ -67,11 +67,11 @@ function Heatmap({
               </span>
             ))}
           </div>
-          <div className="flex gap-0.5">
+          <div className="flex gap-1">
             {weeks.map((week) => {
               const first = week.find((day) => day >= from && day.slice(8) === '01') ?? null;
               return (
-                <div key={week[0]} className="flex flex-col gap-0.5">
+                <div key={week[0]} className="flex flex-col gap-1">
                   <span
                     className="h-5 text-meta whitespace-nowrap text-muted-foreground"
                     aria-hidden="true"

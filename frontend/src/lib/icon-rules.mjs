@@ -78,6 +78,7 @@ export const ICON_MEANINGS = [
   },
   { name: 'HomeIcon', icon: 'Home', alternates: ['House'] },
   { name: 'MenuIcon', icon: 'Menu', alternates: ['AlignJustify', 'PanelLeft', 'PanelLeftOpen'] },
+  { name: 'MoreIcon', icon: 'Ellipsis', alternates: ['EllipsisVertical', 'MoreHorizontal'] },
   { name: 'AppSwitcherIcon', icon: 'LayoutGrid', alternates: ['Grid', 'Grid3x3'] },
   {
     name: 'DownloadIcon',

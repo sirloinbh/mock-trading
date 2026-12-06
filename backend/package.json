@@ -27,7 +27,7 @@
     "@types/pg": "8.23.1",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "@sirloinbh/tsconfig": "1.0.0"
+    "@sirloinbh/tsconfig": "1.1.0"
   },
   "engines": {
     "node": "24.21.0",
