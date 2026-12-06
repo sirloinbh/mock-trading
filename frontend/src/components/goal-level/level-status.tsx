@@ -17,8 +17,8 @@ export function LevelStatusBadge({
   status,
   late = false,
 }: {
-  status?: LevelStatus | null;
-  late?: boolean;
+  status?: LevelStatus | null | undefined;
+  late?: boolean | undefined;
 }) {
   return (
     <span data-slot="level-status" className="inline-flex flex-wrap items-center gap-1">

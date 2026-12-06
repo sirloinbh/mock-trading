@@ -1,6 +1,7 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/responsive-modal/
 import type * as React from 'react';
 
+import { omitUndefined } from '../../lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -28,17 +29,17 @@ function ResponsiveModal({
   className,
 }: {
   title: string;
-  description?: React.ReactNode;
-  children?: React.ReactNode;
-  footer?: React.ReactNode;
-  layout?: 'sheet' | 'full';
-  trigger?: React.ReactElement;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  className?: string;
+  description?: React.ReactNode | undefined;
+  children?: React.ReactNode | undefined;
+  footer?: React.ReactNode | undefined;
+  layout?: 'sheet' | 'full' | undefined;
+  trigger?: React.ReactElement | undefined;
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
+  className?: string | undefined;
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog {...omitUndefined({ open, onOpenChange })}>
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
       <DialogContent
         layout={layout}

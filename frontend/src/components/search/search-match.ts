@@ -8,7 +8,7 @@ export type SearchResult = {
   title: string;
   href: string;
   kind: SearchResultKind;
-  snippet?: string;
+  snippet?: string | undefined;
 };
 
 /** A page of the app that is not in the menu (title, path, extra words to find it by). */

@@ -22,9 +22,9 @@ function ConfirmDelete<T>({
   label: (item: T) => string;
   onConfirm: (item: T) => void | Promise<unknown>;
   onClose: () => void;
-  description?: React.ReactNode;
-  confirmLabel?: string;
-  returnFocusRef?: React.RefObject<HTMLElement | null>;
+  description?: React.ReactNode | undefined;
+  confirmLabel?: string | undefined;
+  returnFocusRef?: React.RefObject<HTMLElement | null> | undefined;
 }) {
   // While the dialog fades out the item is already cleared, so keep the last one for the title.
   const last = useRef<T | null>(null);

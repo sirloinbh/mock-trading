@@ -33,11 +33,11 @@ function PeriodNav({
   /** Today's date; the Today button is off while the date is today. */
   today: string;
   onDateChange: (date: string) => void;
-  weekStartsOn?: WeekStart;
-  label?: string;
+  weekStartsOn?: WeekStart | undefined;
+  label?: string | undefined;
   /** A note after the range, for example a total. */
-  children?: React.ReactNode;
-  className?: string;
+  children?: React.ReactNode | undefined;
+  className?: string | undefined;
 }) {
   const { from, to } = periodRange(period, date, weekStartsOn);
   return (

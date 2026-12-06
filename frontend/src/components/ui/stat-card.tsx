@@ -18,7 +18,7 @@ export function StatCard({
   unit: string;
   icon: ReactNode;
   foot: string;
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <Card data-slot="stat" className={cn('gap-3 p-4 shadow-none xl:p-5', className)}>

@@ -148,3 +148,78 @@ test('Pagination reports page changes', () => {
   fireEvent.click(screen.getByRole('button', { name: /Next/ }));
   expect(seen).toEqual([1, 3]);
 });
+
+test('selectable adds a checkbox per row named for the row, and a header checkbox for the page', () => {
+  setup({ selectable: true, rowLabel: (r) => r.name });
+  expect(screen.getByRole('checkbox', { name: 'Select Pear' })).not.toBeChecked();
+  expect(
+    screen.getByRole('checkbox', { name: 'Select all rows on this page' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+});
+
+test('picking rows shows the bulk bar with the count and the actions', () => {
+  const seen: string[][] = [];
+  setup({
+    selectable: true,
+    rowLabel: (r) => r.name,
+    bulkActions: ({ selectedRows }) => (
+      <button type="button" onClick={() => seen.push(selectedRows.map((r) => r.name))}>
+        Delete
+      </button>
+    ),
+  });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Pear' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Fig' }));
+  const bar = screen.getByRole('region', { name: 'Bulk actions' });
+  expect(within(bar).getByText('2 selected')).toBeInTheDocument();
+  fireEvent.click(within(bar).getByRole('button', { name: 'Delete' }));
+  expect(seen).toEqual([['Pear', 'Fig']]);
+});
+
+test('the header checkbox selects the rows on the page and shows a mixed state', () => {
+  setup({ selectable: true });
+  const head = screen.getByRole('checkbox', { name: 'Select all rows on this page' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select a' }));
+  expect(head).toHaveAttribute('aria-checked', 'mixed');
+  fireEvent.click(head);
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('3 selected');
+  fireEvent.click(head);
+  expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+});
+
+test('clear selection empties it', () => {
+  setup({ selectable: true });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select b' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(screen.getByRole('checkbox', { name: 'Select b' })).not.toBeChecked();
+});
+
+test('the selection survives sorting and filtering, and a chosen row is marked', () => {
+  setup({ selectable: true, rowLabel: (r) => r.name });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Pear' }));
+  fireEvent.change(screen.getByLabelText('Filter rows'), { target: { value: 'fig' } });
+  expect(screen.queryByRole('checkbox', { name: 'Select Pear' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('1 selected');
+  fireEvent.change(screen.getByLabelText('Filter rows'), { target: { value: '' } });
+  const pear = screen.getByRole('checkbox', { name: 'Select Pear' });
+  expect(pear).toBeChecked();
+  expect(pear.closest('tr')).toHaveAttribute('data-state', 'selected');
+});
+
+test('select all offers the rows beyond the page', () => {
+  setup({ selectable: true, pageSize: 2 });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all rows on this page' }));
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('2 selected');
+  fireEvent.click(screen.getByRole('button', { name: 'Select all 3 rows' }));
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('3 selected');
+});
+
+test('a controlled selection follows the selected prop and reports changes', () => {
+  const calls: string[][] = [];
+  setup({ selectable: true, selected: ['b'], onSelectedChange: (k) => calls.push(k) });
+  expect(screen.getByRole('checkbox', { name: 'Select b' })).toBeChecked();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select a' }));
+  expect(calls).toEqual([['b', 'a']]);
+  expect(screen.getByRole('checkbox', { name: 'Select a' })).not.toBeChecked();
+});

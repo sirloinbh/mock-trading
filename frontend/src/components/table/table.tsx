@@ -16,7 +16,7 @@ function Table({
 }: React.ComponentProps<'table'> & {
   /** Names the scrollable region (usually the same text as the caption). */
   label: string;
-  wrapperClassName?: string;
+  wrapperClassName?: string | undefined;
 }) {
   return (
     <div
@@ -72,9 +72,9 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
 
 type CellProps = {
   /** Right-aligned digits that line up (`tabular-nums`). */
-  numeric?: boolean;
+  numeric?: boolean | undefined;
   /** Keeps the cell in place while the table scrolls sideways (the first column). */
-  sticky?: boolean;
+  sticky?: boolean | undefined;
 };
 
 const cellClasses = ({ numeric, sticky }: CellProps) =>

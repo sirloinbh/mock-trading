@@ -26,16 +26,16 @@ function ScoreField({
   label: string;
   value: number | null;
   onChange: (value: number | null) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-  lowLabel?: string;
-  highLabel?: string;
-  clearLabel?: string;
-  allowClear?: boolean;
-  disabled?: boolean;
-  name?: string;
-  className?: string;
+  min?: number | undefined;
+  max?: number | undefined;
+  step?: number | undefined;
+  lowLabel?: string | undefined;
+  highLabel?: string | undefined;
+  clearLabel?: string | undefined;
+  allowClear?: boolean | undefined;
+  disabled?: boolean | undefined;
+  name?: string | undefined;
+  className?: string | undefined;
 }) {
   const id = useId();
   const group = name ?? `score-${id}`;

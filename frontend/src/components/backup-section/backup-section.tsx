@@ -31,21 +31,21 @@ function BackupSection({
   importedText = 'Backup imported.',
   className,
 }: {
-  title?: string;
-  description?: React.ReactNode;
+  title?: string | undefined;
+  description?: React.ReactNode | undefined;
   fileName: string;
-  mimeType?: string;
-  accept?: string;
+  mimeType?: string | undefined;
+  accept?: string | undefined;
   onExport: () => BlobPart | Promise<BlobPart>;
   onImport: (file: File) => void | Promise<unknown>;
-  exportLabel?: string;
-  importLabel?: string;
-  confirmTitle?: string;
-  confirmDescription?: React.ReactNode;
-  confirmLabel?: string;
-  exportedText?: string;
-  importedText?: string;
-  className?: string;
+  exportLabel?: string | undefined;
+  importLabel?: string | undefined;
+  confirmTitle?: string | undefined;
+  confirmDescription?: React.ReactNode | undefined;
+  confirmLabel?: string | undefined;
+  exportedText?: string | undefined;
+  importedText?: string | undefined;
+  className?: string | undefined;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);

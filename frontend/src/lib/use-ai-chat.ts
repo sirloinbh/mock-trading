@@ -14,7 +14,7 @@ import {
 
 export type ToolCallStatus = 'waiting' | 'running' | 'done' | 'failed' | 'refused';
 
-export type ToolCallView = ToolCallInfo & { status: ToolCallStatus; summary?: string };
+export type ToolCallView = ToolCallInfo & { status: ToolCallStatus; summary?: string | undefined };
 
 export type ChatMessage = {
   id: number;
@@ -67,7 +67,10 @@ export function useAiChat(origin: string, context: ChatContext) {
   useEffect(() => () => abort.current?.abort(), []);
 
   const updateLast = useCallback((fn: (message: ChatMessage) => ChatMessage) => {
-    setMessages((all) => (all.length === 0 ? all : [...all.slice(0, -1), fn(all[all.length - 1])]));
+    setMessages((all) => {
+      const last = all[all.length - 1];
+      return last === undefined ? all : [...all.slice(0, -1), fn(last)];
+    });
   }, []);
 
   const send = useCallback(

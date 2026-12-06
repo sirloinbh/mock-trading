@@ -60,3 +60,9 @@ test('the range summary reads the first and last day before its note', () => {
     '2026-10-12 — 2026-10-18 Records for the selected period',
   );
 });
+
+test('the date field gets narrower under 360px so the stepper fits a 320px screen (#247)', () => {
+  render(<DateStepper label="Reference date" value="2026-10-15" onValueChange={() => {}} />);
+  const field = screen.getByLabelText('Reference date').closest('[data-slot="date-field"]');
+  expect(field).toHaveClass('w-52', 'max-[359px]:w-40');
+});

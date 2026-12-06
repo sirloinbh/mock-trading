@@ -15,17 +15,17 @@ import { Spinner } from './spinner';
 
 type ConfirmDialogProps = {
   title: string;
-  description?: React.ReactNode;
-  confirmLabel?: string;
-  cancelLabel?: string;
+  description?: React.ReactNode | undefined;
+  confirmLabel?: string | undefined;
+  cancelLabel?: string | undefined;
   /** Destructive actions (the default) get the destructive button style. */
-  destructive?: boolean;
+  destructive?: boolean | undefined;
   onConfirm: () => void | Promise<unknown>;
-  trigger?: React.ReactElement;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  trigger?: React.ReactElement | undefined;
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
   /** Where focus goes after closing. Takes precedence over `trigger`; ignored while the ref is empty. */
-  returnFocusRef?: React.RefObject<HTMLElement | null>;
+  returnFocusRef?: React.RefObject<HTMLElement | null> | undefined;
 };
 
 function ConfirmDialog({

@@ -16,7 +16,7 @@ function FileField({
   className,
   ...props
 }: Omit<React.ComponentProps<'input'>, 'type' | 'onChange' | 'children'> & {
-  children?: React.ReactNode;
+  children?: React.ReactNode | undefined;
   onFiles: (files: File[]) => void;
 }) {
   return (

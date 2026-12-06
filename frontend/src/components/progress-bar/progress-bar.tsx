@@ -17,13 +17,13 @@ function ProgressBar({
   /** What is progressing, for example "Storage used". Always the accessible name. */
   label: string;
   /** Current value from 0 to `max`; leave it out while the amount is unknown. */
-  value?: number | null;
-  max?: number;
+  value?: number | null | undefined;
+  max?: number | undefined;
   /** Spoken and shown text for the value, for example "40 of 100 GB". Defaults to a percentage. */
-  valueText?: string;
+  valueText?: string | undefined;
   /** Hide the visible label; it still names the bar. */
-  hideLabel?: boolean;
-  className?: string;
+  hideLabel?: boolean | undefined;
+  className?: string | undefined;
 }) {
   const labelId = useId();
   const known = typeof value === 'number' && Number.isFinite(value) && max > 0;

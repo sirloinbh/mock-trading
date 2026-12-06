@@ -2,31 +2,31 @@
 import { ToggleGroup } from 'radix-ui';
 import type * as React from 'react';
 
-import { cn } from '../../lib/utils';
+import { cn, omitUndefined } from '../../lib/utils';
 
 type ToggleChipOption = { value: string; label: React.ReactNode; disabled?: boolean };
 
 type Shared = {
   options: ToggleChipOption[];
-  disabled?: boolean;
-  className?: string;
-  'aria-label'?: string;
-  'aria-labelledby'?: string;
-  id?: string;
+  disabled?: boolean | undefined;
+  className?: string | undefined;
+  'aria-label'?: string | undefined;
+  'aria-labelledby'?: string | undefined;
+  id?: string | undefined;
 };
 
 type Single = Shared & {
-  type?: 'single';
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (value: string) => void;
+  type?: 'single' | undefined;
+  value?: string | undefined;
+  defaultValue?: string | undefined;
+  onValueChange?: ((value: string) => void) | undefined;
 };
 
 type Multiple = Shared & {
   type: 'multiple';
-  value?: string[];
-  defaultValue?: string[];
-  onValueChange?: (value: string[]) => void;
+  value?: string[] | undefined;
+  defaultValue?: string[] | undefined;
+  onValueChange?: ((value: string[]) => void) | undefined;
 };
 
 const chip =
@@ -61,10 +61,12 @@ function ToggleChips(props: Single | Multiple) {
     return (
       <ToggleGroup.Root
         type="multiple"
-        value={props.value}
-        defaultValue={props.defaultValue}
-        onValueChange={props.onValueChange}
-        {...common}
+        {...omitUndefined({
+          value: props.value,
+          defaultValue: props.defaultValue,
+          onValueChange: props.onValueChange,
+        })}
+        {...omitUndefined(common)}
       >
         {items}
       </ToggleGroup.Root>
@@ -73,10 +75,12 @@ function ToggleChips(props: Single | Multiple) {
   return (
     <ToggleGroup.Root
       type="single"
-      value={props.value}
-      defaultValue={props.defaultValue}
-      onValueChange={props.onValueChange}
-      {...common}
+      {...omitUndefined({
+        value: props.value,
+        defaultValue: props.defaultValue,
+        onValueChange: props.onValueChange,
+      })}
+      {...omitUndefined(common)}
     >
       {items}
     </ToggleGroup.Root>

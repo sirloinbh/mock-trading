@@ -34,20 +34,20 @@ function MonthCalendar({
   /** Any day of the month to show (`YYYY-MM-DD`). */
   month: string;
   onMonthChange: (day: string) => void;
-  selected?: string | null;
+  selected?: string | null | undefined;
   /** Without it the days are not buttons. */
-  onSelect?: (day: string) => void;
+  onSelect?: ((day: string) => void) | undefined;
   /** Content under the day number, for example a dot or a count. A month with no data still renders. */
-  renderDay?: (day: string) => ReactNode;
-  minDate?: string;
-  maxDate?: string;
-  weekStartsOn?: 0 | 1;
-  today?: string;
-  className?: string;
+  renderDay?: ((day: string) => ReactNode) | undefined;
+  minDate?: string | undefined;
+  maxDate?: string | undefined;
+  weekStartsOn?: 0 | 1 | undefined;
+  today?: string | undefined;
+  className?: string | undefined;
 }) {
   const valid = isDate(month);
   const weeks = monthWeeks(month, weekStartsOn);
-  const heads = Array.from({ length: 7 }, (_, i) => weekdayNames[(weekStartsOn + i) % 7]);
+  const heads = Array.from({ length: 7 }, (_, i) => weekdayNames[(weekStartsOn + i) % 7] ?? '');
   const prefix = month.slice(0, 7);
   const title = monthTitle(month);
   const previous = addMonths(month, -1);

@@ -15,7 +15,8 @@ test.skipIf(APPS.length < 2)('the menu lists every app as a link and marks the c
   }
   expect(APPS.map((app) => app.name)).toContain(CURRENT_APP);
   const current = APPS.find((app) => app.name === CURRENT_APP);
-  expect(within(menu).getByRole('menuitem', { name: current?.label })).toHaveAttribute('aria-current', 'page');
+  expect(current).toBeDefined();
+  expect(within(menu).getByRole('menuitem', { name: current?.label ?? '' })).toHaveAttribute('aria-current', 'page');
 });
 
 test.skipIf(APPS.length >= 2)('the menu is hidden when there is no other app', () => {

@@ -8,9 +8,9 @@ import { useSearchParams } from 'react-router';
 
 type Options = {
   /** Replace the history entry instead of adding one. Use it for a field the person types into. */
-  replace?: boolean;
+  replace?: boolean | undefined;
   /** Other parameters to remove when this one changes, for example `['page']` so a new filter starts on page one. */
-  resetKeys?: string[];
+  resetKeys?: string[] | undefined;
 };
 
 /**

@@ -49,10 +49,10 @@ function SearchDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   nav: SearchNavItem[];
-  pages?: SearchPage[];
-  searchContent?: SearchContent;
+  pages?: SearchPage[] | undefined;
+  searchContent?: SearchContent | undefined;
   /** Where focus goes when the dialog closes; the dialog has no trigger of its own, so the opener decides. */
-  onCloseAutoFocus?: (event: Event) => void;
+  onCloseAutoFocus?: ((event: Event) => void) | undefined;
 }) {
   const navigate = useNavigate();
   const listId = useId();

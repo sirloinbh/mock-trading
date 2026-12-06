@@ -64,10 +64,10 @@ test('date helpers: real dates only, month arithmetic, whole weeks, English name
   expect(monthTitle('2026-11-27')).toBe('November 2026');
   expect(longDate('2026-11-27')).toBe('November 27, 2026');
   const weeks = monthWeeks('2026-11-27');
-  expect(weeks[0][0]).toBe('2026-11-01'); // a Sunday
+  expect(weeks[0]?.[0]).toBe('2026-11-01'); // a Sunday
   expect(weeks.every((week) => week.length === 7)).toBe(true);
   expect(weeks.at(-1)!.includes('2026-11-30')).toBe(true);
-  expect(monthWeeks('2026-11-27', 1)[0][0]).toBe('2026-10-26'); // Monday first
+  expect(monthWeeks('2026-11-27', 1)[0]?.[0]).toBe('2026-10-26'); // Monday first
   expect(seoulToday(new Date('2026-11-26T16:00:00Z'))).toBe('2026-11-27');
   expect(parseTime('09:05')).toEqual({ hour: 9, minute: 5 });
   expect(parseTime('24:00')).toBeNull();

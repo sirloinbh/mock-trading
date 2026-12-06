@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, expect, test, vi } from 'vitest';
 
+import { omitUndefined } from '../../lib/utils';
 import { Label } from './label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 
@@ -12,11 +13,11 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-function Period({ onValueChange }: { onValueChange?: (value: string) => void }) {
+function Period({ onValueChange }: { onValueChange?: ((value: string) => void) | undefined }) {
   return (
     <>
       <Label htmlFor="period">Period</Label>
-      <Select onValueChange={onValueChange}>
+      <Select {...omitUndefined({ onValueChange })}>
         <SelectTrigger id="period">
           <SelectValue placeholder="Select period" />
         </SelectTrigger>
