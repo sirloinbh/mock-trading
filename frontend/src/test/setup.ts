@@ -12,4 +12,6 @@ import { forgetQueryClient } from './query';
 afterEach(() => {
   cleanup();
   forgetQueryClient();
+  // #41 The return period lives in the address; the next test starts on the default.
+  window.history.replaceState(null, '', '/');
 });
