@@ -28,7 +28,12 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <SignInGate>
-          <AppShell appName="Mock Trading" nav={nav} actions={<AccountActions />}>
+          <AppShell
+            appName="Mock Trading"
+            nav={nav}
+            navigation="adaptive"
+            actions={<AccountActions />}
+          >
             <Routes>
               <Route path={pages.overview} element={<DashboardPage health={health} />} />
               <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />

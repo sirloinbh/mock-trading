@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -24,4 +24,19 @@ test('the menu has the Overview, Mock trading and Settings pages', () => {
     '/mock-trading',
   );
   expect(screen.getAllByRole('link', { name: 'Settings' })[0]).toHaveAttribute('href', '/settings');
+});
+
+test('a bottom tab bar lists the three pages and marks the current one (#35)', () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))),
+  );
+  render(<App />);
+  const bar = document.querySelector<HTMLElement>('[data-slot="bottom-tab-bar"]');
+  expect(bar).not.toBeNull();
+  const links = within(bar as HTMLElement).getAllByRole('link');
+  expect(links.map((link) => link.textContent)).toEqual(['Overview', 'Mock trading', 'Settings']);
+  expect(links[0]).toHaveAttribute('aria-current', 'page');
+  // Three pages fit in the bar, so there is no "More" tab.
+  expect(within(bar as HTMLElement).queryByRole('button', { name: 'More' })).toBeNull();
 });
