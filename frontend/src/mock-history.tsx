@@ -4,20 +4,24 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type FormEvent, useCallback, useState } from 'react';
+import { type FormEvent, Fragment, useCallback, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { formatDateTime, formatDecimal, formatWon, realDate, sharesOf } from './format';
 import { type RequestError, requestJson } from './lib/api';
+import { serviceToday } from './lib/format';
 import { useNotice } from './lib/use-notice';
 import { mockKeys } from './mock-query';
 import { useLoadError } from './query-reads';
 import { formatMonthDay, formatPrice } from './quote-format';
 
+// #40 Quick date chips (Today, 7 days, This month), the applied filters as removable chips, and an empty state
+// with Clear all filters when nothing matches.
 // #54 Orders of the mock account, newest first, 50 at a time (decision 2026-11-10). Filtered by order day
 // (KST) and security; the server does the filtering, this screen only formats what it returns.
 
@@ -58,8 +62,30 @@ function filterProblem(filter: Filter) {
   return null;
 }
 
+/** `date` moved by `days` days, as YYYY-MM-DD. */
+function addDays(date: string, days: number) {
+  const moved = new Date(`${date}T00:00:00Z`);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return moved.toISOString().slice(0, 10);
+}
+
+/** The quick ranges, ending today (service time zone). */
+const quickRanges = [
+  { label: 'Today', range: (today: string) => ({ from: today, to: today }) },
+  { label: '7 days', range: (today: string) => ({ from: addDays(today, -6), to: today }) },
+  {
+    label: 'This month',
+    range: (today: string) => ({ from: `${today.slice(0, 8)}01`, to: today }),
+  },
+];
+
 const securityName = (security: { symbol: string; name: string | null }) =>
   security.name ?? security.symbol;
+
+const securityLabel = (securities: Page['securities'], id: string) => {
+  const found = securities.find((security) => String(security.id) === id);
+  return found ? securityName(found) : `#${id}`;
+};
 
 /**
  * Every mock change reloads the loaded pages (`mockKey`, #213). The list is an infinite query keyed by the applied
@@ -146,6 +172,14 @@ export function MockHistory({ accountId }: { accountId: number }) {
     setFilter({ ...draft });
   };
 
+  // A chip or a removed filter applies at once; the draft follows so the fields show what is applied.
+  const applyNow = (next: Filter) => {
+    setInvalid(false);
+    clear();
+    setDraft(next);
+    setFilter(next);
+  };
+
   const reset = () => {
     setInvalid(false);
     setDraft(emptyFilter);
@@ -222,6 +256,49 @@ export function MockHistory({ accountId }: { accountId: number }) {
             </Button>
           </div>
         </form>
+        <div role="group" aria-label="Quick ranges" className="flex flex-wrap gap-2">
+          {quickRanges.map((quick) => (
+            <Button
+              key={quick.label}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => applyNow({ ...filter, ...quick.range(serviceToday()) })}
+            >
+              {quick.label}
+            </Button>
+          ))}
+        </div>
+        {filtered ? (
+          <div role="group" aria-label="Applied filters" className="flex flex-wrap gap-2">
+            {[
+              filter.from ? { text: `From ${filter.from}`, next: { ...filter, from: '' } } : null,
+              filter.to ? { text: `To ${filter.to}`, next: { ...filter, to: '' } } : null,
+              filter.securityId
+                ? {
+                    text: `Security: ${securityLabel(page?.securities ?? [], filter.securityId)}`,
+                    next: { ...filter, securityId: '' },
+                  }
+                : null,
+            ].flatMap((chip) =>
+              chip ? (
+                <Fragment key={chip.text}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Remove filter: ${chip.text}`}
+                    onClick={() => applyNow(chip.next)}
+                  >
+                    {chip.text} <span aria-hidden>×</span>
+                  </Button>
+                </Fragment>
+              ) : (
+                []
+              ),
+            )}
+          </div>
+        ) : null}
         <Notice id="mock-history-notice" notice={notice.notice} />
         {updating ? (
           <p role="status" className="text-body-sm text-muted-foreground">
@@ -235,9 +312,22 @@ export function MockHistory({ accountId }: { accountId: number }) {
             </p>
           )
         ) : page.orders.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">
-            {filtered ? 'No trades match the filters.' : 'No trades yet.'}
-          </p>
+          <EmptyState
+            headingLevel="h3"
+            title={filtered ? 'No trades match the filters.' : 'No trades yet.'}
+            description={
+              filtered
+                ? 'Try a wider date range or another security.'
+                : 'Orders you place show up here.'
+            }
+            action={
+              filtered ? (
+                <Button type="button" variant="outline" onClick={reset}>
+                  Clear all filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <>
             <ul

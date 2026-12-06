@@ -4,20 +4,25 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 
 import { noteLimit } from '../../shared/contract';
+import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { EmptyState } from './components/ui/empty-state';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
+import { Skeleton } from './components/ui/skeleton';
 import { Textarea } from './components/ui/textarea';
-import { formatDateTime, formatWon, sharesOf } from './format';
+import { formatWon, sharesOf } from './format';
 import { type RequestError, requestJson } from './lib/api';
-import { useNotice } from './lib/use-notice';
+import { errorText, useNotice } from './lib/use-notice';
 import { mockKey, mockKeys } from './mock-query';
 import { refreshReads, useLoadError } from './query-reads';
 
+// #40 The journal is a timeline grouped by day. Both notes are edited in place and saved when the field loses
+// focus, with a Saving and Saved indicator; the result is a badge whose text carries the sign and the word.
 // #293 Trade journal: every order with the reason written when it was placed, a later review note, and the
 // result so far. The server works out the result (SQL numeric); this screen only shows it and saves notes.
 
@@ -51,99 +56,95 @@ function resultText(result: Entry['result'], side: Entry['side']) {
     : `If sold at the latest close ${signedWon(result.gainKrw)}`;
 }
 
-function NoteEditor({
-  accountId,
-  entry,
-  onDone,
+type NoteField = 'note' | 'reviewNote';
+
+/** A note edited where it is read: it saves when the field loses focus and the text changed. */
+function InlineNote({
+  id,
+  label,
+  saved,
+  onSave,
 }: {
-  accountId: number;
-  entry: Entry;
-  onDone: () => void;
+  id: string;
+  label: string;
+  saved: string | null;
+  onSave: (text: string) => Promise<unknown>;
 }) {
-  const client = useQueryClient();
-  const [note, setNote] = useState(entry.note ?? '');
-  const [review, setReview] = useState(entry.reviewNote ?? '');
-  const notice = useNotice();
-  const id = `journal-${entry.id}`;
-
-  // The saved notes go straight into the cached row, then every mock read loads again.
-  const saveNotes = useMutation<unknown, RequestError>({
-    mutationFn: () =>
-      requestJson(`/api/mock/accounts/${accountId}/orders/${entry.id}/notes`, {
-        method: 'PATCH',
-        body: { note, reviewNote: review },
-      }),
-    onSuccess: () => {
-      client.setQueryData<InfiniteData<Page, number | undefined>>(
-        mockKeys.journal(accountId),
-        (data) =>
-          data && {
-            ...data,
-            pages: data.pages.map((p) => ({
-              ...p,
-              entries: p.entries.map((e) =>
-                e.id === entry.id ? { ...e, note: note || null, reviewNote: review || null } : e,
-              ),
-            })),
-          },
-      );
-      onDone();
-      void refreshReads(client, mockKey);
-    },
-    onError: (cause) => notice.error(cause, 'Could not save the notes'),
-  });
-  const busy = saveNotes.isPending;
-
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    if (note.length > noteLimit || review.length > noteLimit) {
-      notice.error(`Keep each note to ${noteLimit.toLocaleString('en-US')} characters or fewer`);
+  const [text, setText] = useState(saved ?? '');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | { error: string }>('idle');
+  const save = async () => {
+    if (text === (saved ?? '') || state === 'saving') return;
+    if (text.length > noteLimit) {
+      setState({
+        error: `Keep each note to ${noteLimit.toLocaleString('en-US')} characters or fewer`,
+      });
       return;
     }
-    saveNotes.mutate();
+    setState('saving');
+    try {
+      await onSave(text);
+      setState('saved');
+    } catch (cause) {
+      setState({ error: errorText(cause, 'Could not save the note') });
+    }
   };
-
   return (
-    <form
-      aria-label={`Notes for order ${entry.id}`}
-      onSubmit={save}
-      className="flex flex-col gap-3 pt-2"
-    >
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-note`}>Why I placed this order</Label>
-        <Textarea
-          id={`${id}-note`}
-          value={note}
-          limit={noteLimit}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-review`}>Looking back</Label>
-        <Textarea
-          id={`${id}-review`}
-          value={review}
-          limit={noteLimit}
-          onChange={(event) => setReview(event.target.value)}
-        />
-      </div>
-      <Notice id={`${id}-notice`} notice={notice.notice} />
-      <div className="flex gap-2">
-        <Button type="submit" aria-busy={busy || undefined}>
-          {busy ? 'Saving…' : 'Save notes'}
-        </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
+        id={id}
+        value={text}
+        limit={noteLimit}
+        placeholder="No note"
+        onChange={(event) => {
+          setText(event.target.value);
+          if (state !== 'saving') setState('idle');
+        }}
+        onBlur={() => void save()}
+      />
+      <p role="status" className="min-h-5 text-caption text-muted-foreground">
+        {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}
+      </p>
+      {typeof state === 'object' ? (
+        <p role="alert" className="text-body-sm text-destructive">
+          {state.error}
+        </p>
+      ) : null}
+    </div>
   );
+}
+
+/** The service-time day of an order, YYYY-MM-DD. */
+const dayOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date(iso));
+const timeOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+
+function ResultBadge({ result, side }: { result: Entry['result']; side: Entry['side'] }) {
+  const variant =
+    !result || result.gainKrw === 0 ? 'outline' : result.gainKrw > 0 ? 'success' : 'destructive';
+  return <Badge variant={variant}>{resultText(result, side)}</Badge>;
+}
+
+/** The entries grouped by service day, newest day first, in the order they came. */
+function days(entries: Entry[]) {
+  const groups: { day: string; entries: Entry[] }[] = [];
+  for (const entry of entries) {
+    const day = dayOf(entry.createdAt);
+    const last = groups.at(-1);
+    if (last?.day === day) last.entries.push(entry);
+    else groups.push({ day, entries: [entry] });
+  }
+  return groups;
 }
 
 /** Reloads the loaded pages with every mock change (`mockKey`); "Load more" continues from the oldest entry shown. */
 export function MockJournal({ accountId }: { accountId: number }) {
-  const [editing, setEditing] = useState<number>();
+  const client = useQueryClient();
   const notice = useNotice();
   const { error: showError, clear } = notice;
   const path = `/api/mock/accounts/${accountId}/orders/journal`;
@@ -171,6 +172,39 @@ export function MockJournal({ accountId }: { accountId: number }) {
   };
   const loadingMore = read.isFetchingNextPage;
 
+  // The saved note goes straight into the cached row, then every mock read loads again.
+  const saveNote = useMutation<
+    unknown,
+    RequestError,
+    { entry: Entry; field: NoteField; text: string }
+  >({
+    mutationFn: ({ entry, field, text }) =>
+      requestJson(`/api/mock/accounts/${accountId}/orders/${entry.id}/notes`, {
+        method: 'PATCH',
+        body: {
+          note: entry.note ?? '',
+          reviewNote: entry.reviewNote ?? '',
+          [field]: text,
+        },
+      }),
+    onSuccess: (_done, { entry, field, text }) => {
+      client.setQueryData<InfiniteData<Page, number | undefined>>(
+        mockKeys.journal(accountId),
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((p) => ({
+              ...p,
+              entries: p.entries.map((e) =>
+                e.id === entry.id ? { ...e, [field]: text || null } : e,
+              ),
+            })),
+          },
+      );
+      void refreshReads(client, mockKey);
+    },
+  });
+
   const loadMore = () => {
     if (!page?.entries.length || loadingMore) return;
     clear();
@@ -191,66 +225,66 @@ export function MockJournal({ accountId }: { accountId: number }) {
         <Notice id="mock-journal-notice" notice={notice.notice} />
         {!page ? (
           notice.notice?.kind === 'error' ? null : (
-            <p role="status" className="text-body-sm text-muted-foreground">
-              Loading the journal
-            </p>
+            <div role="status" aria-label="Loading the journal" className="flex flex-col gap-2">
+              <Skeleton className="h-20" />
+              <Skeleton className="h-20" />
+            </div>
           )
         ) : page.entries.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">No trades yet.</p>
+          <EmptyState
+            headingLevel="h3"
+            title="No trades yet."
+            description="Each order you place shows up here with the reason you wrote and how it turned out."
+          />
         ) : (
           <>
-            <ul
-              aria-labelledby="mock-journal-title"
-              className="flex flex-col divide-y rounded-xl border"
-            >
-              {page.entries.map((entry) => (
-                <li key={entry.id} className="flex flex-col gap-1 px-4 py-3">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-semibold">{entry.side === 'buy' ? 'Buy' : 'Sell'}</span>
-                    <span className="font-medium">
-                      {securityName(entry.security)} {sharesOf(entry.quantity)}
-                    </span>
-                    <span className="text-body-sm text-muted-foreground">
-                      {formatDateTime(entry.createdAt)}
-                    </span>
-                  </div>
-                  <p className="text-body-sm tabular-nums">
-                    {formatWon(entry.amountKrw)} · {resultText(entry.result, entry.side)}
-                  </p>
-                  {editing === entry.id ? (
-                    <NoteEditor
-                      accountId={accountId}
-                      entry={entry}
-                      onDone={() => setEditing(undefined)}
-                    />
-                  ) : (
-                    <>
-                      <p className="text-body-sm whitespace-pre-wrap">
-                        <span className="text-muted-foreground">Why: </span>
-                        {entry.note ?? <span className="text-muted-foreground">No note</span>}
-                      </p>
-                      {entry.reviewNote ? (
-                        <p className="text-body-sm whitespace-pre-wrap">
-                          <span className="text-muted-foreground">Looking back: </span>
-                          {entry.reviewNote}
-                        </p>
-                      ) : null}
-                      <div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Edit notes for ${entry.side === 'buy' ? 'buy' : 'sell'} of ${securityName(entry.security)} on ${formatDateTime(entry.createdAt)}`}
-                          onClick={() => setEditing(entry.id)}
-                        >
-                          Edit notes
-                        </Button>
+            {days(page.entries).map(({ day, entries }) => (
+              <section key={day} aria-label={day} className="flex flex-col gap-3">
+                <h3 className="text-body-sm font-semibold">{day}</h3>
+                <ol
+                  aria-label={`Trades on ${day}`}
+                  className="ml-2 flex flex-col gap-4 border-l pl-5"
+                >
+                  {entries.map((entry) => (
+                    <li key={entry.id} className="relative flex flex-col gap-2">
+                      <span
+                        aria-hidden
+                        className="absolute top-2 -left-[1.6rem] size-2 rounded-full bg-border"
+                      />
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="font-semibold">
+                          {entry.side === 'buy' ? 'Buy' : 'Sell'}
+                        </span>
+                        <span className="font-medium">
+                          {securityName(entry.security)} {sharesOf(entry.quantity)}
+                        </span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {timeOf(entry.createdAt)}
+                        </span>
                       </div>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
+                      <p className="flex flex-wrap items-center gap-2 text-body-sm tabular-nums">
+                        {formatWon(entry.amountKrw)}
+                        <ResultBadge result={entry.result} side={entry.side} />
+                      </p>
+                      <InlineNote
+                        id={`journal-${entry.id}-note`}
+                        label="Why I placed this order"
+                        saved={entry.note}
+                        onSave={(text) => saveNote.mutateAsync({ entry, field: 'note', text })}
+                      />
+                      <InlineNote
+                        id={`journal-${entry.id}-review`}
+                        label="Looking back"
+                        saved={entry.reviewNote}
+                        onSave={(text) =>
+                          saveNote.mutateAsync({ entry, field: 'reviewNote', text })
+                        }
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
             {page.hasMore ? (
               <Button
                 type="button"
