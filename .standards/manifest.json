@@ -1,5 +1,5 @@
 {
-  "centralSha": "91dd2818513ee6053098fa050b767857d988720b",
+  "centralSha": "f125eaa27119d46612bdfc178208a7ee1525f89d",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -331,7 +331,7 @@
     },
     "backend/src/standard/jobs.ts": {
       "mode": "full",
-      "sha256": "bd68835fd602904e14471809c69f3ca69112d0d1b8c1cfa924ef6df723365420",
+      "sha256": "97e85d9f98f40bded4891bb01fcb018be02fc568bc58a46f02a613988806e63c",
       "source": "templates/jobs/backend/src/standard/jobs.ts"
     },
     "backend/src/standard/level-tables.sql": {
@@ -1045,22 +1045,22 @@
     },
     "frontend/src/components/layout/ai-shell.test.tsx": {
       "mode": "full",
-      "sha256": "748a648cf6dbde446667f0f2cd556e5d7a3f0d37e7987aba5852d9dfe2f23749",
+      "sha256": "76059edd52c301867528a590e9678737a1f860a81e05a1ec86d6633eb1c03a45",
       "source": "design-system/delivery/ui/frontend/src/components/layout/ai-shell.test.tsx"
     },
     "frontend/src/components/layout/ai-shell.tsx": {
       "mode": "full",
-      "sha256": "b8a50f6db72b79d253171f1e241b42f3f1e9efea06719945881405b77bc33a2b",
+      "sha256": "421292a576fb4e2a7c00a51aec5859685a1505da24ffa58033abbf42ed46a2d5",
       "source": "design-system/delivery/ui/frontend/src/components/layout/ai-shell.tsx"
     },
     "frontend/src/components/layout/app-shell.test.tsx": {
       "mode": "full",
-      "sha256": "169e2c4a6916d207cd88b780f86e525318101c527b975a6c625b5e0e76d5a355",
+      "sha256": "306de93e3f8cc02eb60b6c784bad96bf6fcf43b659dca1656035575791232609",
       "source": "design-system/delivery/ui/frontend/src/components/layout/app-shell.test.tsx"
     },
     "frontend/src/components/layout/app-shell.tsx": {
       "mode": "full",
-      "sha256": "033f739b2c5afb859fd6d4f20f4b7786460d37417a894e988e71b91f3d62dbd5",
+      "sha256": "f4001162f26d8106d3bb914e88c4ccac29e350c4362e2d1d572b969f7f0282f6",
       "source": "design-system/delivery/ui/frontend/src/components/layout/app-shell.tsx"
     },
     "frontend/src/components/layout/app-switcher.test.tsx": {
@@ -1082,6 +1082,11 @@
       "mode": "full",
       "sha256": "83c8c6b38751a615f0bf4ff4012e026c89cf582ab9eec7a8e9131f91b0807031",
       "source": "design-system/delivery/ui/frontend/src/components/layout/bottom-tab-bar.tsx"
+    },
+    "frontend/src/components/layout/capture-panel.tsx": {
+      "mode": "full",
+      "sha256": "2a3dfd8c19e966a914c0c6d56ba403b7826d608afdc7ed4a170fe97ed7882663",
+      "source": "design-system/delivery/ui/frontend/src/components/layout/capture-panel.tsx"
     },
     "frontend/src/components/layout/nav-item.ts": {
       "mode": "full",
@@ -2153,6 +2158,11 @@
       "sha256": "74b48e7b8703c39c6705c3c2d0f92a3f57b5a8a924ddfa38b018705848dc1598",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
     },
+    "frontend/src/lib/ai-capture.ts": {
+      "mode": "full",
+      "sha256": "6d6655f507a7ee77195c29a4c5c133bf08ba393c09902dcfea49a60ccc79caf5",
+      "source": "design-system/delivery/ui/frontend/src/lib/ai-capture.ts"
+    },
     "frontend/src/lib/ai-chat.test.ts": {
       "mode": "full",
       "sha256": "87feec086ff208c8e66a0f5db59694805e1416e05d64385e7560db05468842b3",
@@ -2360,7 +2370,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "b41714ed79fad3a7190208c59d31857d4090e1d5e6ae5bf0dc9981ac9ed20c02",
+      "sha256": "4fac6c83e26999949194850a9efdf8a16f25dcb1403a93e808860444d6088f9c",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
