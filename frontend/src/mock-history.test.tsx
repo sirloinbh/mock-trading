@@ -307,3 +307,56 @@ test('Load more that fails keeps the shown orders and says why', async () => {
   expect(within(list).getAllByRole('listitem')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Load more' })).not.toHaveAttribute('aria-disabled');
 });
+
+// #40 Quick date chips, the applied filters as removable chips, and the empty state.
+test('the quick chips filter by day, the last 7 days and this month (#40)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-12T03:00:00Z'));
+  try {
+    renderWithQuery(<MockHistory accountId={7} />);
+    await screen.findByRole('list');
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await vi.waitFor(() =>
+      expect(urls).toContain('/api/mock/accounts/7/orders?from=2026-11-12&to=2026-11-12'),
+    );
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-11-12');
+    fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+    await vi.waitFor(() =>
+      expect(urls).toContain('/api/mock/accounts/7/orders?from=2026-11-06&to=2026-11-12'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'This month' }));
+    await vi.waitFor(() =>
+      expect(urls).toContain('/api/mock/accounts/7/orders?from=2026-11-01&to=2026-11-12'),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('applied filters are chips that remove one filter each, and no match offers Clear all filters (#40)', async () => {
+  renderWithQuery(<MockHistory accountId={7} />);
+  await screen.findByRole('list');
+  expect(screen.queryByRole('group', { name: 'Applied filters' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-01' } });
+  fireEvent.change(screen.getByLabelText('Security'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  const chips = await screen.findByRole('group', { name: 'Applied filters' });
+  expect(
+    within(chips)
+      .getAllByRole('button')
+      .map((chip) => chip.textContent),
+  ).toEqual(['From 2026-11-01 ×', 'Security: Apple Inc ×']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove filter: From 2026-11-01' }));
+  await vi.waitFor(() => expect(urls).toContain('/api/mock/accounts/7/orders?securityId=2'));
+  expect(screen.getByLabelText('Start date')).toHaveValue('');
+
+  answer = () => ({ orders: [], hasMore: false, securities });
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-03' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(await screen.findByText('No trades match the filters.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
+  // The unfiltered list comes back from the cache.
+  expect(await screen.findAllByRole('listitem')).toHaveLength(3);
+  expect(screen.queryByRole('group', { name: 'Applied filters' })).toBeNull();
+});
