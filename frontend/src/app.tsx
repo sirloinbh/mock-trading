@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { HomeIcon, Settings2, TrendingUp } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { DashboardPage } from './dashboard';
 import { useHealth } from './health';
+import { HomeIcon, SettingsIcon } from './lib/icons';
 import { MockTradingPage } from './mock-trading';
 import { SettingsPage } from './settings';
 import { AccountActions, SignInGate } from './sign-in';
@@ -17,7 +18,7 @@ const pages = { overview: '/', mockTrading: '/mock-trading', settings: '/setting
 const nav: NavItem[] = [
   { to: pages.overview, label: 'Overview', icon: HomeIcon },
   { to: pages.mockTrading, label: 'Mock trading', icon: TrendingUp },
-  { to: pages.settings, label: 'Settings', icon: Settings2 },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
 const queryClient = new QueryClient();
