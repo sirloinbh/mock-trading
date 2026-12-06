@@ -85,7 +85,7 @@ test('a request is refused with one answer unless the secret and the user are ri
     assert.equal((await post(signed, { nothing: true })).status, 400);
   });
   assert.deepEqual(
-    lines.map((line) => line.reason),
+    lines.map((line) => line['reason']),
     ['secret', 'secret', 'user', 'body'],
   );
   // Neither the user ID nor the secret reaches the log.

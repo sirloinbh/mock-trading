@@ -4,7 +4,7 @@ export type Fetch = typeof fetch;
 
 export type KakaoConfig = {
   /** KAKAO_APP_URL: where the web app is, when it is not on the same origin as the redirect URI (local development). */
-  appUrl?: string;
+  appUrl?: string | undefined;
   restApiKey: string;
   clientSecret: string | undefined;
   redirectUri: string;
@@ -14,16 +14,16 @@ export type KakaoConfig = {
 
 /** Reads the settings; undefined when any required one is missing (the card then says it is not set up). */
 export function kakaoConfigFromEnv(env: NodeJS.ProcessEnv = process.env): KakaoConfig | undefined {
-  const restApiKey = env.KAKAO_REST_API_KEY;
-  const redirectUri = env.KAKAO_REDIRECT_URI;
-  const tokenKey = env.KAKAO_TOKEN_KEY;
+  const restApiKey = env['KAKAO_REST_API_KEY'];
+  const redirectUri = env['KAKAO_REDIRECT_URI'];
+  const tokenKey = env['KAKAO_TOKEN_KEY'];
   if (!restApiKey || !redirectUri || !tokenKey) return undefined;
   return {
     restApiKey,
-    clientSecret: env.KAKAO_CLIENT_SECRET || undefined,
+    clientSecret: env['KAKAO_CLIENT_SECRET'] || undefined,
     redirectUri,
     tokenKey,
-    appUrl: env.KAKAO_APP_URL || undefined,
+    appUrl: env['KAKAO_APP_URL'] || undefined,
   };
 }
 

@@ -88,10 +88,10 @@ test('shows the total, profit and return of the account and each holding as the 
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
   // An inactive security keeps its last close and is marked.
-  expect(within(first).getByRole('rowheader')).toHaveTextContent(
+  expect(within(first!).getByRole('rowheader')).toHaveTextContent(
     'Samsung Electronics005930Trading halted',
   );
-  expect(cells(first)).toEqual([
+  expect(cells(first!)).toEqual([
     '10 shares',
     'Nov 9 close ₩80,000',
     '₩800,000',
@@ -101,8 +101,8 @@ test('shows the total, profit and return of the account and each holding as the 
     'Order',
   ]);
 
-  expect(within(second).getByRole('rowheader')).not.toHaveTextContent('Trading halted');
-  expect(cells(second)).toEqual([
+  expect(within(second!).getByRole('rowheader')).not.toHaveTextContent('Trading halted');
+  expect(cells(second!)).toEqual([
     '2 shares',
     'Delayed · Nov 2 close $231.5 · rate ₩1,400 (Nov 9)',
     '₩630,000',
@@ -222,7 +222,7 @@ test('a holding opens the order form, so a suspended security found by no search
   );
   renderWithQuery(<MockHoldings accountId={7} />);
   const [button] = await screen.findAllByRole('button', { name: 'Samsung Electronics order' });
-  fireEvent.click(button);
+  fireEvent.click(button!);
   expect(await screen.findByRole('dialog', { name: 'Samsung Electronics order' })).toBeVisible();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));

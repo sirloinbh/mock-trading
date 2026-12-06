@@ -44,7 +44,7 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
         log: quiet().log,
       });
       assert.equal(
-        messenger.sent[0].text,
+        messenger.sent[0]!['text'],
         'Daily summary\nTotal value: ₩10,000,000\nReturn: 0.00% (₩0)\nCash: ₩10,000,000',
       );
 
@@ -58,7 +58,7 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
         log: quiet().log,
       });
       assert.match(
-        String(messenger.sent[1].text),
+        String(messenger.sent[1]!['text']),
         /Deposit \+0\.10% · Buffett \+0\.40% · Renaissance \+1\.00%/,
       );
     },
@@ -78,7 +78,7 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
       await sendDailySummary(pool, notifier, '2026-11-24', { connected: async () => false, log });
       await sendDailySummary(pool, notifier, '2026-11-24', { connected: async () => true, log });
       assert.deepEqual(
-        lines.map((line) => line.reason),
+        lines.map((line) => line['reason']),
         ['not-connected', 'no-account'],
       );
       assert.equal(messenger.sent.length, 0);
@@ -102,7 +102,7 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
     assert.equal(queue.name, KAKAO_DAILY_SUMMARY_QUEUE);
     assert.equal(queue.schedule, '10 19 * * 1-5');
     await assert.doesNotReject(queue.handler({}, {} as never));
-    assert.equal(lines.filter((line) => line.event === 'kakao_notify_failed').length, 1);
+    assert.equal(lines.filter((line) => line['event'] === 'kakao_notify_failed').length, 1);
     assert.equal(messenger.sent.length, 0);
   });
 
@@ -154,7 +154,7 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
       assert.deepEqual(asked.sort(), ['000660', '005930', '035720']);
       // 8,000,000 cash + Samsung 10 x 71,500 live + SK hynix 5 x 150,000 close + 200,000 cost
       assert.equal(
-        messenger.sent[0].text,
+        messenger.sent[0]!['text'],
         'Daily summary\nTotal value: ₩9,665,000\nReturn: -3.35% (-₩335,000)\nCash: ₩8,000,000\nPrices: 1 live, 1 last close, 1 at cost',
       );
 
@@ -163,8 +163,8 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
         connected: async () => true,
         log: quiet().log,
       });
-      assert.match(String(messenger.sent[1].text), /Total value: ₩9,650,000/);
-      assert.match(String(messenger.sent[1].text), /Prices: 2 last close, 1 at cost/);
+      assert.match(String(messenger.sent[1]!['text']), /Total value: ₩9,650,000/);
+      assert.match(String(messenger.sent[1]!['text']), /Prices: 2 last close, 1 at cost/);
     },
   );
 
@@ -184,7 +184,7 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
     }
     assert.equal(messenger.sent.length, 0);
     assert.deepEqual(
-      lines.map((line) => [line.reason, line.day]),
+      lines.map((line) => [line['reason'], line['day']]),
       [
         ['not-business-day', '2026-12-25'],
         ['not-business-day', '2026-11-28'],

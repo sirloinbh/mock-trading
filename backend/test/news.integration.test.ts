@@ -79,7 +79,9 @@ test('news headlines against the real database', { skip: !url }, async (t) => {
     const result = await fetchNews(pool, flaky, now, (line) => lines.push(line));
     assert.deepEqual(result.failedQueries, ['금리']);
     assert.equal(result.inserted, (newsQueries.length - 1) * 2);
-    assert.ok(lines.some((line) => line.event === 'news_fetch_failed' && line.query === '금리'));
+    assert.ok(
+      lines.some((line) => line['event'] === 'news_fetch_failed' && line['query'] === '금리'),
+    );
     // The job throws so pg-boss retries it.
     const queue = newsQueue(pool, flaky, quiet, () => now);
     await assert.rejects(
@@ -95,16 +97,16 @@ test('news headlines against the real database', { skip: !url }, async (t) => {
       async (call) => {
         const empty = await call('/api/news?date=2026-11-24');
         assert.equal(empty.status, 200);
-        assert.deepEqual(empty.data.items, []);
+        assert.deepEqual(empty.data['items'], []);
         const run = await call('/api/news/fetch', { method: 'POST' });
         assert.equal(run.status, 200);
-        assert.equal(run.data.inserted, newsQueries.length * 2);
+        assert.equal(run.data['inserted'], newsQueries.length * 2);
         const listed = await call('/api/news?date=2026-11-24');
-        const items = listed.data.items as Item[];
+        const items = listed.data['items'] as Item[];
         assert.equal(items.length, newsQueries.length * 2);
         assert.ok(items.every((item) => item.fetchedDate === '2026-11-24'));
         const other = await call('/api/news?date=2026-11-23');
-        assert.deepEqual(other.data.items, []);
+        assert.deepEqual(other.data['items'], []);
         const bad = await call('/api/news?date=yesterday');
         assert.equal(bad.status, 400);
       },

@@ -37,7 +37,7 @@ test('time-weighted account return against the real database', { skip: !url }, a
       `INSERT INTO mock_accounts (initial_cash_krw, cash_krw, created_at)
        VALUES (10000000, 10000000, '2026-11-02T01:00:00Z') RETURNING id`,
     );
-    const id = rows[0].id;
+    const id = rows[0]!.id;
     for (const [date, total] of snapshots) {
       await pool.query(
         `INSERT INTO mock_snapshots (account_id, snapshot_date, cash_krw, value_krw, total_krw, profit_krw, return_pct)
@@ -60,8 +60,8 @@ test('time-weighted account return against the real database', { skip: !url }, a
     await withApi(pool, async (call) => {
       const response = await call(`/api/mock/accounts/${id}/return${query}`);
       status = response.status;
-      result = response.data.account as Return | undefined;
-      benchmarks = (response.data.benchmarks ?? []) as Benchmark[];
+      result = response.data['account'] as Return | undefined;
+      benchmarks = (response.data['benchmarks'] ?? []) as Benchmark[];
     });
     return { status, result, benchmarks };
   };
@@ -187,12 +187,12 @@ test('time-weighted account return against the real database', { skip: !url }, a
       );
       const id = await seed([['2026-11-02', 10_500_000]]); // the period starts on 2026-11-01
       const early = await get(id);
-      assert.equal(early.benchmarks[0].returnPct !== null, true); // 2026-06-01 is before the start: known
+      assert.equal(early.benchmarks[0]!.returnPct !== null, true); // 2026-06-01 is before the start: known
       await pool.query('TRUNCATE base_rates');
       const none = await get(id);
-      assert.equal(none.benchmarks[0].returnPct, null);
-      assert.equal(none.benchmarks[0].annualPct, null);
-      assert.notEqual(none.benchmarks[1].returnPct, null);
+      assert.equal(none.benchmarks[0]!.returnPct, null);
+      assert.equal(none.benchmarks[0]!.annualPct, null);
+      assert.notEqual(none.benchmarks[1]!.returnPct, null);
     },
   );
 

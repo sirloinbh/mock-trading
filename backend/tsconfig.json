@@ -1,4 +1,4 @@
 {
-  "extends": "@sirloinbh/tsconfig/node-api.json",
+  "extends": ["@sirloinbh/tsconfig/node-api.json","@sirloinbh/tsconfig/strictest.json"],
   "include": ["src"]
 }

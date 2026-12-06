@@ -55,7 +55,7 @@ test('the account summary lists capital, cash, total value and return', () => {
   );
   assert.equal(message.object_type, 'text');
   assert.equal(
-    message.text,
+    message['text'],
     'Mock account summary\nCapital: ₩10,000,000\nCash: ₩1,200,000\nTotal value: ₩10,940,000\nReturn: +9.40% (₩940,000)',
   );
 });
@@ -80,9 +80,15 @@ test('positions show the strategy, or that it is not chosen yet, and handle none
     ],
     'https://app',
   );
-  assert.match(String(message.text), /Samsung Electronics \(005930\) 10 sh, day trade, \+1\.50%/);
-  assert.match(String(message.text), /SK hynix \(000660\) 2\.5 sh, strategy not chosen, -0\.40%/);
-  assert.match(String(positionsMessage([], 'https://app').text), /No open positions/);
+  assert.match(
+    String(message['text']),
+    /Samsung Electronics \(005930\) 10 sh, day trade, \+1\.50%/,
+  );
+  assert.match(
+    String(message['text']),
+    /SK hynix \(000660\) 2\.5 sh, strategy not chosen, -0\.40%/,
+  );
+  assert.match(String(positionsMessage([], 'https://app')['text']), /No open positions/);
 });
 
 test('a long news message is cut to Kakao’s 200 characters', () => {
@@ -96,8 +102,8 @@ test('a long news message is cut to Kakao’s 200 characters', () => {
     },
     'https://app',
   );
-  assert.equal(String(message.text).length, 200);
-  assert.ok(String(message.text).endsWith('…'));
+  assert.equal(String(message['text']).length, 200);
+  assert.ok(String(message['text']).endsWith('…'));
 });
 
 test('truncation never splits an emoji in half', () => {
@@ -105,7 +111,7 @@ test('truncation never splits an emoji in half', () => {
     { headline: '📈'.repeat(250), effect: 'e', stockName: 'A', symbol: '1', reason: 'r' },
     'https://app',
   );
-  const text = String(message.text);
+  const text = String(message['text']);
   assert.equal(Array.from(text).length, 200);
   assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(text), 'no lone surrogate');
 });

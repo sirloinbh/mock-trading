@@ -14,7 +14,7 @@ export const callbackQuery = z.object({
   error: z.string().max(256).optional(),
 });
 
-export function kakaoRouter(service: KakaoService, options: { appUrl?: string } = {}) {
+export function kakaoRouter(service: KakaoService, options: { appUrl?: string | undefined } = {}) {
   const router = Router();
   const appUrl = options.appUrl ?? '/';
   const settings = (result: 'connected' | 'failed') =>

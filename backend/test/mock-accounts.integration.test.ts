@@ -33,7 +33,7 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
 
       const created = await call('/api/mock/accounts', { method: 'POST', body: {} });
       assert.equal(created.status, 201);
-      const account = created.data.account as Account;
+      const account = created.data['account'] as Account;
       assert.deepEqual(
         {
           initialCashKrw: account.initialCashKrw,
@@ -61,15 +61,16 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
         method: 'POST',
         body: { initialCashKrw: 10_000_000_000 },
       });
-      assert.equal((created.data.account as Account).cashKrw, 10_000_000_000);
+      assert.equal((created.data['account'] as Account).cashKrw, 10_000_000_000);
     });
   });
 
   await t.test('reset keeps the old account as closed and opens a new one', async () => {
     await reset();
     await withApi(pool, async (call) => {
-      const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data
-        .account as Account;
+      const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data[
+        'account'
+      ] as Account;
       // Pretend some virtual money was spent, so the kept record differs from a fresh account.
       await pool.query('UPDATE mock_accounts SET cash_krw = 4000000 WHERE id = $1', [first.id]);
 
@@ -78,7 +79,7 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
         body: { initialCashKrw: 30_000_000 },
       });
       assert.equal(reset.status, 200);
-      const second = reset.data.account as Account;
+      const second = reset.data['account'] as Account;
       assert.notEqual(second.id, first.id);
       assert.deepEqual(
         {
@@ -94,10 +95,12 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
       assert.equal(state.closedAccounts.length, 1);
       const kept = state.closedAccounts[0];
       assert.deepEqual(
-        { id: kept.id, initialCashKrw: kept.initialCashKrw, cashKrw: kept.cashKrw },
+        { id: kept!.id, initialCashKrw: kept!.initialCashKrw, cashKrw: kept!.cashKrw },
         { id: first.id, initialCashKrw: 10_000_000, cashKrw: 4_000_000 },
       );
-      assert.ok(kept.closedAt !== null && Date.parse(kept.closedAt) >= Date.parse(kept.createdAt));
+      assert.ok(
+        kept!.closedAt !== null && Date.parse(kept!.closedAt) >= Date.parse(kept!.createdAt),
+      );
 
       // Resetting the already closed account again (a second click, a stale tab) changes nothing.
       const again = await call(`/api/mock/accounts/${first.id}/reset`, {
@@ -121,8 +124,9 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
   await t.test('reset keeps the account fee rate (#196)', async () => {
     await reset();
     await withApi(pool, async (call) => {
-      const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data
-        .account as Account;
+      const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data[
+        'account'
+      ] as Account;
       await pool.query('UPDATE mock_accounts SET fee_rate = 0.00015 WHERE id = $1', [first.id]);
 
       const reset = await call(`/api/mock/accounts/${first.id}/reset`, {
@@ -130,7 +134,7 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
         body: {},
       });
       assert.equal(reset.status, 200);
-      const second = reset.data.account as Account;
+      const second = reset.data['account'] as Account;
       const rates = await pool.query<{ id: string; fee_rate: string }>(
         'SELECT id, fee_rate FROM mock_accounts ORDER BY id',
       );
@@ -147,8 +151,9 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
   await t.test('two resets of the same account at once open only one new account', async () => {
     await reset();
     await withApi(pool, async (call) => {
-      const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data
-        .account as Account;
+      const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data[
+        'account'
+      ] as Account;
       const results = await Promise.all(
         [1, 2].map(() =>
           call(`/api/mock/accounts/${first.id}/reset`, { method: 'POST', body: {} }),
@@ -168,7 +173,7 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
       await pool.query<{ id: string }>(
         'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES (10000000, 10000000) RETURNING id',
       )
-    ).rows[0].id;
+    ).rows[0]!.id;
     // Make the INSERT of the new account fail after the UPDATE has closed the old one. A trigger error is
     // not a constraint code, so the managed error handler answers 500 (a CHECK violation would be a 400).
     await pool.query(

@@ -39,7 +39,7 @@ export async function migrationFiles() {
  * after the file's tests, also when they fail.
  */
 export async function testDatabase(): Promise<string | undefined> {
-  const source = process.env.TEST_DATABASE_URL;
+  const source = process.env['TEST_DATABASE_URL'];
   if (!source) return undefined;
   const base = decodeURIComponent(new URL(source).pathname.slice(1));
   const name = `${copyPrefix(base)}${process.pid}_${randomBytes(4).toString('hex')}`;

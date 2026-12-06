@@ -69,13 +69,13 @@ test('mock trading market orders against the real database', { skip: !url }, asy
          ($2, '2026-11-06', 180000, 'KRW', 'T'),
          ($3, '2026-11-06', 100001, 'KRW', 'T'),
          ($4, '2026-11-06', 231.5, 'USD', 'T')`,
-      [ids['005930'], ids['000660'], ids['100001'], ids.AAPL],
+      [ids['005930'], ids['000660'], ids['100001'], ids['AAPL']],
     );
     const account = await pool.query<{ id: string }>(
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES ($1, $1) RETURNING id',
       [cash],
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(account.rows[0]!.id);
   };
   const addRate = () =>
     pool.query(
@@ -87,7 +87,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
         await pool.query<{ cash_krw: number }>('SELECT cash_krw FROM mock_accounts WHERE id = $1', [
           accountId,
         ])
-      ).rows[0].cash_krw,
+      ).rows[0]!.cash_krw,
     );
   const holding = async (symbol: string) =>
     (
@@ -97,7 +97,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
       )
     ).rows[0];
   const orderCount = async () =>
-    Number((await pool.query<{ n: string }>('SELECT count(*) AS n FROM mock_orders')).rows[0].n);
+    Number((await pool.query<{ n: string }>('SELECT count(*) AS n FROM mock_orders')).rows[0]!.n);
   // An order as the screen sends it: with the close (and rate) the confirmation showed, read here from the DB.
   const body = async (
     symbol: string,
@@ -564,7 +564,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency,
              price_date, amount_krw, fee_krw, cash_after_krw)
            VALUES ($1, $2, $3, 'buy', 1, 70600, 'KRW', '2026-11-06', 70600, 0, 0)`,
-          [closed.rows[0].id, ids['005930'], order.requestKey],
+          [closed.rows[0]!.id, ids['005930'], order.requestKey],
         );
         await withApi(
           pool,
@@ -627,7 +627,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
          VALUES ($1, $2, $3, 'buy', $4, 100, $5, '2026-11-06', $6, $7, 100, 0, 0)`,
         [
           accountId,
-          currency === 'USD' ? ids.AAPL : ids['005930'],
+          currency === 'USD' ? ids['AAPL'] : ids['005930'],
           randomUUID(),
           quantity,
           currency,
@@ -759,7 +759,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
             10_000_000 - 800_000 - 648_200 - 4_955,
           ]);
           const loss = (await holdings()).summary;
-          assert.deepEqual([loss.profitKrw, loss.returnPct], [-4_955, '-0.05']);
+          assert.deepEqual([loss['profitKrw'], loss['returnPct']], [-4_955, '-0.05']);
 
           // Without a USD rate the US holding has no value, and the totals are unknown rather than wrong.
           await pool.query("DELETE FROM fx_rates WHERE currency = 'USD'");
@@ -771,11 +771,11 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           );
           assert.deepEqual(
             [
-              unknown.summary.valueKrw,
-              unknown.summary.totalKrw,
-              unknown.summary.profitKrw,
-              unknown.summary.returnPct,
-              unknown.summary.costKrw,
+              unknown.summary['valueKrw'],
+              unknown.summary['totalKrw'],
+              unknown.summary['profitKrw'],
+              unknown.summary['returnPct'],
+              unknown.summary['costKrw'],
             ],
             [null, null, null, null, 706_000 + 641_024],
           );
@@ -789,7 +789,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           // Selling everything takes the holding off the list.
           await pool.query(
             "INSERT INTO security_prices (security_id, trade_date, close, currency, source) VALUES ($1, '2026-11-09', 240, 'USD', 'T')",
-            [ids.AAPL],
+            [ids['AAPL']],
           );
           const sold = await call(path(), {
             method: 'POST',
@@ -872,7 +872,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           assert.deepEqual(await found('?to=2026-11-01'), []);
           assert.deepEqual(await found('?from=2026-11-08&to=2026-11-08'), [orderIds[2]]);
           assert.deepEqual(await found(`?securityId=${ids['005930']}`), [orderIds[2], orderIds[0]]);
-          assert.deepEqual(await found(`?securityId=${ids.AAPL}&to=2026-11-04`), []);
+          assert.deepEqual(await found(`?securityId=${ids['AAPL']}&to=2026-11-04`), []);
           // Nothing comes before the oldest order.
           assert.deepEqual(
             (await call(`/api/mock/accounts/${accountId}/orders?before=${orderIds[0]}`)).data,
@@ -892,7 +892,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           assert.deepEqual([first.orders.length, first.hasMore], [50, true]);
           const next = await history(`?before=${first.orders.at(-1)!.id}`);
           assert.deepEqual([next.orders.length, next.hasMore], [4, false]);
-          assert.ok(next.orders[0].id < first.orders.at(-1)!.id);
+          assert.ok(next.orders[0]!.id < first.orders.at(-1)!.id);
 
           for (const [query, error] of [
             ['?from=2026-13-01', 'That date does not exist'],
@@ -902,7 +902,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           ]) {
             const refused = await call(`${path()}${query}`);
             assert.deepEqual(
-              [refused.status, { error: refused.data.error }],
+              [refused.status, { error: refused.data['error'] }],
               [400, { error }],
               query,
             );
@@ -985,7 +985,7 @@ test('mock trading market orders against the real database', { skip: !url }, asy
           };
           assert.deepEqual((await snapshots()).snapshots, [afterOrders, day2]);
           const others = await pool.query('SELECT 1 FROM mock_snapshots WHERE account_id = $1', [
-            closed.rows[0].id,
+            closed.rows[0]!.id,
           ]);
           assert.equal(others.rowCount, 0);
 

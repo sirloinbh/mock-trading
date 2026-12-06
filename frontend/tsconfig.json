@@ -1,4 +1,4 @@
 {
-  "extends": "@sirloinbh/tsconfig/react-app.json",
+  "extends": ["@sirloinbh/tsconfig/react-app.json","@sirloinbh/tsconfig/strictest.json"],
   "include": ["src", "vite.config.ts", "../shared"]
 }

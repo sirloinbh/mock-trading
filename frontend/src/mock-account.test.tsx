@@ -45,7 +45,7 @@ function fakeApi() {
       requests.push({ method, url, body });
       // An account's own pages (holdings, history, returns) and its reset. The tests change `open` to stand for
       // the server moving on, so any account id is accepted here; the method and the path are not.
-      const [, page] = /^\/api\/mock\/accounts\/\d+\/(\w+)$/.exec(url.split('?')[0]) ?? [];
+      const [, page] = /^\/api\/mock\/accounts\/\d+\/(\w+)$/.exec(url.split('?')[0]!) ?? [];
       // #293 The trade journal reads the same orders.
       if (method === 'GET' && /^\/api\/mock\/accounts\/\d+\/orders\/journal$/.test(url)) {
         return json({ entries: [], hasMore: false });
@@ -181,7 +181,7 @@ test('a custom starting amount is sent as a won integer', async () => {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await screen.findByRole('heading', { level: 2, name: 'Mock trading account' });
-  expect(posts()[0].body).toEqual({ initialCashKrw: 50_000_000 });
+  expect(posts()[0]!.body).toEqual({ initialCashKrw: 50_000_000 });
 });
 
 test.each([
@@ -327,7 +327,7 @@ test('a holding order form left open does not carry over to the account after a 
   // #39 The holding's order form is in a modal, which hides the page behind it from the accessibility tree; the
   // reset is pressed anyway, as a reset from another tab would arrive while the form is open.
   const [orderButton] = await screen.findAllByRole('button', { name: 'Samsung Electronics order' });
-  fireEvent.click(orderButton);
+  fireEvent.click(orderButton!);
   expect(
     await screen.findByRole('form', { name: 'Samsung Electronics mock order' }),
   ).toBeInTheDocument();

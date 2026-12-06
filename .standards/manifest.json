@@ -1,5 +1,5 @@
 {
-  "centralSha": "f125eaa27119d46612bdfc178208a7ee1525f89d",
+  "centralSha": "40874afdc9c49a25c374486bddc96869e1a900d4",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -406,7 +406,7 @@
     },
     "backend/tsconfig.json": {
       "mode": "full",
-      "sha256": "2804b496db891a1a8e72bbbe12fcc44e9e7e302ad80c77057fa2308583291e2d",
+      "sha256": "b66063af1cdb1b006124bdf26ecef5122be5b3fa37b8dee3aba5a236c9594b2d",
       "source": "templates/app/backend/tsconfig.json.tmpl"
     },
     "CLAUDE.md": {
@@ -1045,7 +1045,7 @@
     },
     "frontend/src/components/layout/ai-shell.test.tsx": {
       "mode": "full",
-      "sha256": "76059edd52c301867528a590e9678737a1f860a81e05a1ec86d6633eb1c03a45",
+      "sha256": "b080c65fbab90a9965cbdc8a989a7152c6a8c78b0a4dce39aca34281738dede2",
       "source": "design-system/delivery/ui/frontend/src/components/layout/ai-shell.test.tsx"
     },
     "frontend/src/components/layout/ai-shell.tsx": {
@@ -2355,7 +2355,7 @@
     },
     "frontend/tsconfig.json": {
       "mode": "full",
-      "sha256": "e41dcca13115bee1ce0e7702c00a376d463969a59f638d067f1f6429bb26efe4",
+      "sha256": "b352f19d374e762b730573e4f54aaf44cbc2b98c254e695389a8e37d26a4a5bb",
       "source": "templates/app/frontend/tsconfig.json.tmpl"
     },
     "frontend/vite.config.ts": {

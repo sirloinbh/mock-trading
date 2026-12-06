@@ -28,8 +28,8 @@ export type SkillConfig = { secret: string; allowedUserIds: string[] };
 
 /** KAKAO_SKILL_SECRET (16+ characters) and KAKAO_ALLOWED_USER_IDS (comma-separated). Either missing: no config, so every request is refused. */
 export function skillConfigFromEnv(env: NodeJS.ProcessEnv = process.env): SkillConfig | undefined {
-  const secret = env.KAKAO_SKILL_SECRET?.trim();
-  const allowedUserIds = (env.KAKAO_ALLOWED_USER_IDS ?? '')
+  const secret = env['KAKAO_SKILL_SECRET']?.trim();
+  const allowedUserIds = (env['KAKAO_ALLOWED_USER_IDS'] ?? '')
     .split(',')
     .map((id) => id.trim())
     .filter(Boolean);
@@ -56,7 +56,7 @@ export type SkillOptions = {
   config: SkillConfig | undefined;
   sources?: CommandSources;
   /** For selling after a 매도 answer; the app passes its own. */
-  kis?: KisSource;
+  kis?: KisSource | undefined;
   now?: () => Date;
   log?: SkillLog;
   timeoutMs?: number;

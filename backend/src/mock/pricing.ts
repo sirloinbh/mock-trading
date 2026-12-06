@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
-import { MAX_WON } from '../money.js';
+import { MAX_WON, wholePart } from '../money.js';
+import { requireRow } from '../rows.js';
 import { HttpError } from '../standard/http.js';
 
 // #28 The price and fee math both order paths share: the close-price order of #52 (quote, problemOf, cashChange),
@@ -90,7 +91,7 @@ export function problemOf(account: Account, row: QuoteRow, side: Side, quantity:
   }
   if (side === 'sell') {
     // Whole shares on both sides, so comparing as integers is exact.
-    const held = row.held === null ? 0n : BigInt(row.held.split('.')[0]);
+    const held = row.held === null ? 0n : BigInt(wholePart(row.held));
     if (BigInt(quantity) > held) return 'Not enough shares held';
     if (cash + amount - fee > maxWon) return 'The account cash limit would be exceeded';
   }
@@ -105,8 +106,9 @@ function canonicalDecimal(text: string) {
   if (!match) return null;
   // Plain loops, not regular expressions: a long run of zeros in a user-sent value costs only a linear scan.
   let start = 0;
-  while (start < match[1].length - 1 && match[1][start] === '0') start += 1;
-  const whole = match[1].slice(start);
+  const digits = match[1] ?? '';
+  while (start < digits.length - 1 && digits[start] === '0') start += 1;
+  const whole = digits.slice(start);
   const rest = match[2] ?? '';
   let end = rest.length;
   while (end > 0 && rest[end - 1] === '0') end -= 1;
@@ -162,7 +164,7 @@ export async function allInQuantity(db: Db, cash: string, ask: string, feeRate: 
      WHERE q * $2::numeric + round(q * $2::numeric * $3::numeric) <= $1::numeric`,
     [cash, ask, feeRate],
   );
-  return rows[0].quantity;
+  return requireRow(rows).quantity;
 }
 
 export type Amounts = { amount: string; fee: string; tax: string };
@@ -174,5 +176,5 @@ export async function amountsOf(db: Db, quantity: string, price: string, feeRate
      FROM (SELECT round($1::numeric * $2::numeric) AS a) t`,
     [quantity, price, feeRate, SALE_TAX_RATE],
   );
-  return rows[0];
+  return requireRow(rows);
 }

@@ -29,8 +29,9 @@ export async function withApi(
     await run(async (path, init = {}) => {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
         method: init.method ?? 'GET',
-        headers: init.body === undefined ? undefined : { 'content-type': 'application/json' },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        ...(init.body === undefined
+          ? {}
+          : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) }),
       });
       // 204 No Content has no body.
       const text = await response.text();

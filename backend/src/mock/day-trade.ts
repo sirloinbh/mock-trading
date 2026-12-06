@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 
 import type { KisSource } from '../prices/kis.js';
+import { requireRow } from '../rows.js';
 import { HttpError } from '../standard/http.js';
 import type { JobQueue } from '../standard/jobs.js';
 import { sellPosition } from './positions.js';
@@ -128,9 +129,10 @@ export async function runDayTradeCheck(
         `SELECT $1::numeric >= $2::numeric * $3::numeric AS up, $1::numeric <= $2::numeric * $4::numeric AS down`,
         [price, position.buy_price, TAKE_PROFIT_RATE, STOP_LOSS_RATE],
       );
-      const reason: ExitReason | null = verdict[0].up
+      const verdictRow = requireRow(verdict);
+      const reason: ExitReason | null = verdictRow.up
         ? 'take_profit'
-        : verdict[0].down
+        : verdictRow.down
           ? 'stop_loss'
           : null;
       if (reason === null) continue;

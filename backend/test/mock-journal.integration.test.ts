@@ -31,7 +31,7 @@ test('mock trade journal against the real database', { skip: !url }, async (t) =
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', '삼성전자', 'stock', 'KRW', true) RETURNING id`,
     );
-    securityId = Number(security.rows[0].id);
+    securityId = Number(security.rows[0]!.id);
     await pool.query(
       `INSERT INTO security_prices (security_id, trade_date, close, currency, source)
        VALUES ($1, '2026-11-06', 70000, 'KRW', 'T')`,
@@ -40,7 +40,7 @@ test('mock trade journal against the real database', { skip: !url }, async (t) =
     const account = await pool.query<{ id: string }>(
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES (10000000, 10000000) RETURNING id',
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(account.rows[0]!.id);
   };
   const orders = () => `/api/mock/accounts/${accountId}/orders`;
   const order = (side: 'buy' | 'sell', quantity: string, note?: string) => ({
@@ -119,7 +119,7 @@ test('mock trade journal against the real database', { skip: !url }, async (t) =
         const other = await pool.query<{ id: string }>(
           'INSERT INTO mock_accounts (initial_cash_krw, cash_krw, closed_at) VALUES (1000000, 1000000, now()) RETURNING id',
         );
-        const through = await patch(`/api/mock/accounts/${other.rows[0].id}/orders/${id}/notes`, {
+        const through = await patch(`/api/mock/accounts/${other.rows[0]!.id}/orders/${id}/notes`, {
           note: 'a',
         });
         assert.equal(through.status, 404);
@@ -146,8 +146,8 @@ test('mock trade journal against the real database', { skip: !url }, async (t) =
         const { entries, hasMore } = journal.data as { entries: Entry[]; hasMore: boolean };
         assert.equal(hasMore, false);
         assert.equal(entries.length, 1);
-        assert.equal(entries[0].note, 'Dip buy');
-        assert.deepEqual(entries[0].result, { kind: 'current', gainKrw: 20_000 });
+        assert.equal(entries[0]!.note, 'Dip buy');
+        assert.deepEqual(entries[0]!.result, { kind: 'current', gainKrw: 20_000 });
       },
       { today },
     );
@@ -192,8 +192,8 @@ test('mock trade journal against the real database', { skip: !url }, async (t) =
         await call(orders(), { method: 'POST', body: order('buy', '10') });
         await call(orders(), { method: 'POST', body: order('sell', '4') });
         const { entries } = (await call(`${orders()}/journal`)).data as { entries: Entry[] };
-        assert.equal(entries[0].side, 'sell');
-        assert.equal(entries[0].result, null);
+        assert.equal(entries[0]!.side, 'sell');
+        assert.equal(entries[0]!.result, null);
       },
       { today },
     );

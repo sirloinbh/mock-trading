@@ -71,7 +71,7 @@ for (const { label, body, error } of invalid) {
     await withApi(noDb, async (call) => {
       const response = await call('/api/mock/accounts/1/orders', { method: 'POST', body });
       assert.equal(response.status, 400);
-      assert.deepEqual({ error: response.data.error }, { error });
+      assert.deepEqual({ error: response.data['error'] }, { error });
     });
   });
 }
@@ -89,15 +89,15 @@ test('a preview with a bad quantity or side is a 400 before the DB', async () =>
       '/api/mock/accounts/1/orders/preview?securityId=1&side=buy&quantity=-1',
     );
     assert.deepEqual(
-      { error: quantity.data.error },
+      { error: quantity.data['error'] },
       { error: 'Enter the quantity as a whole number of shares' },
     );
     const side = await call('/api/mock/accounts/1/orders/preview?securityId=1&side=x&quantity=1');
-    assert.deepEqual({ error: side.data.error }, { error: 'Choose buy or sell' });
+    assert.deepEqual({ error: side.data['error'] }, { error: 'Choose buy or sell' });
     const security = await call(
       '/api/mock/accounts/1/orders/preview?securityId=0&side=buy&quantity=1',
     );
-    assert.deepEqual({ error: security.data.error }, { error: 'The security ID is not valid' });
+    assert.deepEqual({ error: security.data['error'] }, { error: 'The security ID is not valid' });
   });
 });
 

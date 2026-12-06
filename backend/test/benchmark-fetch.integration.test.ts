@@ -99,7 +99,7 @@ test('base rate fetch against the real database', { skip: !url }, async (t) => {
       assert.deepEqual(await runBaseRateFetch(pool, failing, now, (event) => events.push(event)), {
         complete: false,
       });
-      assert.equal(events[0].event, 'benchmark_fetch_failed');
+      assert.equal(events[0]!['event'], 'benchmark_fetch_failed');
       const state = await pool.query(
         "SELECT checked_through, last_error FROM price_fetch_state WHERE source = 'ECOS'",
       );
@@ -115,7 +115,7 @@ test('base rate fetch against the real database', { skip: !url }, async (t) => {
     assert.deepEqual(await runBaseRateFetch(pool, undefined, now, (event) => events.push(event)), {
       complete: true,
     });
-    assert.equal(events[0].event, 'benchmark_source_missing');
+    assert.equal(events[0]!['event'], 'benchmark_source_missing');
   });
 
   await t.test('the queue is a singleton with the hourly schedule after the price fetch', () => {

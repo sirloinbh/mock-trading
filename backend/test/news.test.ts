@@ -37,12 +37,12 @@ const recorded = {
 test('parses a recorded Naver response and drops unusable items', () => {
   const items = parseNaverNews(recorded);
   assert.equal(items.length, 1);
-  assert.equal(items[0].title, '증시 급등, 코스피 "3,000" 돌파');
-  assert.equal(items[0].summary, '코스피가 증시 상승을 이끌며 & 외국인 매수세 <유입>');
-  assert.equal(items[0].link, 'https://n.news.naver.com/mnews/article/001/0000000001');
-  assert.equal(items[0].originalLink, 'https://www.example-news.co.kr/a/1');
-  assert.equal(items[0].publisher, 'example-news.co.kr');
-  assert.equal(items[0].publishedAt.toISOString(), '2026-11-23T21:50:00.000Z');
+  assert.equal(items[0]!.title, '증시 급등, 코스피 "3,000" 돌파');
+  assert.equal(items[0]!.summary, '코스피가 증시 상승을 이끌며 & 외국인 매수세 <유입>');
+  assert.equal(items[0]!.link, 'https://n.news.naver.com/mnews/article/001/0000000001');
+  assert.equal(items[0]!.originalLink, 'https://www.example-news.co.kr/a/1');
+  assert.equal(items[0]!.publisher, 'example-news.co.kr');
+  assert.equal(items[0]!.publishedAt.toISOString(), '2026-11-23T21:50:00.000Z');
 });
 
 test('a response that is not the expected shape is an error, not an empty day', () => {
@@ -100,7 +100,7 @@ test('the fake source is deterministic per query', async () => {
   const at = new Date('2026-11-24T00:00:00Z');
   const source = fakeNewsSource(() => at);
   assert.deepEqual(await source.search('환율'), await source.search('환율'));
-  assert.notEqual((await source.search('환율'))[0].link, (await source.search('금리'))[0].link);
+  assert.notEqual((await source.search('환율'))[0]!.link, (await source.search('금리'))[0]!.link);
 });
 
 test('the job runs at 07:30 Seoul time on weekdays', () => {
@@ -114,5 +114,5 @@ test('the job does nothing, and says so, without a source', async () => {
   const lines: Record<string, unknown>[] = [];
   const queue = newsQueue({} as never, undefined, (line) => lines.push(line));
   await queue.handler({}, { id: '1', queue: NEWS_QUEUE, attempt: 1, requestId: null });
-  assert.equal(lines[0].event, 'news_fetch_skipped');
+  assert.equal(lines[0]!['event'], 'news_fetch_skipped');
 });

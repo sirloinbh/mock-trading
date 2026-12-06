@@ -38,12 +38,13 @@ export function SecurityClosesChart({
   currency: Currency;
 }) {
   const data = points.map((point) => ({ ...point, value: Number(point.close) }));
+  const first = points[0];
   const last = points.at(-1);
-  if (!last) return <EmptyChart />;
+  if (!first || !last) return <EmptyChart />;
   return (
     <div
       role="img"
-      aria-label={`Daily close area chart. From ${formatMonthDay(points[0].date)} to ${formatMonthDay(last.date)}, the latest close is ${formatPrice(last.close, currency)}. All values are in the table below.`}
+      aria-label={`Daily close area chart. From ${formatMonthDay(first.date)} to ${formatMonthDay(last.date)}, the latest close is ${formatPrice(last.close, currency)}. All values are in the table below.`}
       className="h-64 w-full"
     >
       <ResponsiveContainer width="100%" height="100%">

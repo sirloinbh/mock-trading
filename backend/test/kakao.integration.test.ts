@@ -81,9 +81,9 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
     await service.finishLogin('the-code', state);
 
     const exchange = kakao.calls[0];
-    assert.equal(exchange.body.get('grant_type'), 'authorization_code');
-    assert.equal(exchange.body.get('code'), 'the-code');
-    assert.equal(exchange.body.get('client_secret'), 'client-secret');
+    assert.equal(exchange!.body.get('grant_type'), 'authorization_code');
+    assert.equal(exchange!.body.get('code'), 'the-code');
+    assert.equal(exchange!.body.get('client_secret'), 'client-secret');
     assert.equal((await service.status()).state, 'connected');
 
     const { rows } = await pool.query('SELECT * FROM kakao_connection');
@@ -115,7 +115,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
 
     await service.send(text('hello'));
     const memo = kakao.calls.at(-1);
-    assert.equal(memo?.headers.authorization, 'Bearer access-1');
+    assert.equal(memo?.headers['authorization'], 'Bearer access-1');
     assert.deepEqual(JSON.parse(memo?.body.get('template_object') ?? '{}'), text('hello'));
     assert.equal(kakao.refreshes().length, 0, 'no refresh yet');
 
@@ -124,7 +124,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
     kakao.tokenAnswers.push(token('access-2'));
     await service.send(text('again'));
     assert.equal(kakao.refreshes().at(-1)?.body.get('refresh_token'), 'refresh-1');
-    assert.equal(kakao.calls.at(-1)?.headers.authorization, 'Bearer access-2');
+    assert.equal(kakao.calls.at(-1)?.headers['authorization'], 'Bearer access-2');
     const { rows } = await pool.query('SELECT * FROM kakao_connection');
     assert.equal(decrypt(rows[0].refresh_token_enc, config.tokenKey), 'refresh-1');
 
@@ -177,7 +177,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
     kakao.memoAnswers.push({ status: 401, body: { code: -401 } });
     kakao.tokenAnswers.push(token('access-2'));
     await service.send(text('x'));
-    assert.equal(kakao.calls.at(-1)?.headers.authorization, 'Bearer access-2');
+    assert.equal(kakao.calls.at(-1)?.headers['authorization'], 'Bearer access-2');
 
     // Refused again after the refresh: revoked.
     kakao.memoAnswers.push(
@@ -217,7 +217,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
 
         const started = await call('/api/kakao/connect', { method: 'POST' });
         assert.equal(started.status, 200);
-        const state = new URL(String(started.data.url)).searchParams.get('state') ?? '';
+        const state = new URL(String(started.data['url'])).searchParams.get('state') ?? '';
         assert.ok(state);
 
         // Kakao sends the browser back; the app answers with a redirect to Settings.
@@ -246,7 +246,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
           await new Promise<void>((resolve) => server.close(() => resolve()));
         }
 
-        assert.equal((await call('/api/kakao/status')).data.state, 'connected');
+        assert.equal((await call('/api/kakao/status')).data['state'], 'connected');
         await expireIn('6 hours');
         const sent = await call('/api/kakao/test', { method: 'POST' });
         assert.deepEqual([sent.status, sent.data], [200, { sent: true }]);
@@ -255,7 +255,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
         assert.equal((await call('/api/kakao/test', { method: 'POST' })).status, 502);
 
         assert.equal((await call('/api/kakao/connection', { method: 'DELETE' })).status, 204);
-        assert.equal((await call('/api/kakao/status')).data.state, 'disconnected');
+        assert.equal((await call('/api/kakao/status')).data['state'], 'disconnected');
       },
       options,
     );
@@ -272,10 +272,10 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
       await withApi(
         pool,
         async (call) => {
-          assert.equal((await call('/api/kakao/status')).data.state, 'revoked');
+          assert.equal((await call('/api/kakao/status')).data['state'], 'revoked');
           const sent = await call('/api/kakao/test', { method: 'POST' });
           assert.equal(sent.status, 409);
-          assert.match(String(sent.data.error), /Reconnect/);
+          assert.match(String(sent.data['error']), /Reconnect/);
         },
         { kakao: { service } },
       );
@@ -290,7 +290,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
       await withApi(
         pool,
         async (call) => {
-          assert.equal((await call('/api/kakao/status')).data.state, 'not-configured');
+          assert.equal((await call('/api/kakao/status')).data['state'], 'not-configured');
           assert.equal((await call('/api/kakao/connect', { method: 'POST' })).status, 503);
         },
         { kakao: { service } },
@@ -305,7 +305,7 @@ test('KakaoTalk send-to-me against the real database', { skip: !url }, async (t)
     await assert.rejects(fake.send(text('two')), /boom/);
     await fake.send(text('three'));
     assert.deepEqual(
-      fake.sent.map((message) => message.text),
+      fake.sent.map((message) => message['text']),
       ['one', 'three'],
     );
   });

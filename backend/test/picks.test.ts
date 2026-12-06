@@ -83,8 +83,8 @@ test('the real client sends the key as a header and a JSON schema, and never lea
   assert.equal(answer.text, '{}');
   assert.equal(seen?.url, 'https://api.anthropic.com/v1/messages');
   assert.equal(seen?.headers['x-api-key'], 'sk-secret-key');
-  assert.equal(seen?.body.model, 'claude-opus-5-5');
-  assert.deepEqual(seen?.body.output_config, {
+  assert.equal(seen?.body['model'], 'claude-opus-5-5');
+  assert.deepEqual(seen?.body['output_config'], {
     effort: 'high',
     format: { type: 'json_schema', schema: { type: 'object' } },
   });

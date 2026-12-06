@@ -36,28 +36,28 @@ types.setTypeParser(1082, (value) => value);
 // here. Each new route also needs an entry in openapi.ts (`npm run openapi -w backend`).
 type AppOptions = {
   // The shared sign-in session check. None by default: tests and local development run open.
-  auth?: express.RequestHandler;
+  auth?: express.RequestHandler | undefined;
   // Read-only background job status (ADR-0018). Mounted after `auth`, so it needs the shared sign-in.
   jobsStatus?: express.RequestHandler;
   today?: () => string;
   now?: () => Date;
   // Price sources for immediate fetches (#51). None by default: tests and a server without keys fetch nothing.
-  prices?: PriceSources;
+  prices?: PriceSources | undefined;
   priceLog?: PriceLog;
   // #305 Live prices and the order book (KIS). None by default: /api/mock/quotes then answers 503.
-  kis?: KisSource;
+  kis?: KisSource | undefined;
   // #306 Economy news source. None by default: the manual fetch then answers 503.
-  news?: NewsSource;
+  news?: NewsSource | undefined;
   newsLog?: NewsLog;
   // #308 The daily pick's Claude client and buy. None by default: the manual run then answers 503.
-  pick?: PickDeps;
+  pick?: PickDeps | undefined;
   // #311 The KakaoTalk connection and the URL of the web app (for the login return and message links). None: no /api/kakao.
-  kakao?: { service: KakaoService; appUrl?: string };
+  kakao?: { service: KakaoService; appUrl?: string | undefined } | undefined;
   // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
   // request is refused.
-  kakaoSkill?: SkillOptions;
+  kakaoSkill?: SkillOptions | undefined;
   /** shared-ai's Ed25519 public key; the AI tools at /internal/tools are served only when it is set. */
-  toolsPublicKey?: string;
+  toolsPublicKey?: string | undefined;
 };
 
 export function createApp(pool: Pool, options: AppOptions = {}) {

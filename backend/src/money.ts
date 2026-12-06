@@ -38,3 +38,8 @@ export const dateInput = z
     const parsed = new Date(`${value}T00:00:00Z`);
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   }, 'That date does not exist');
+
+/** The part of a decimal string before the point: "12.50" → "12". Without a point it is the whole text. */
+export function wholePart(text: string): string {
+  return text.split('.')[0] ?? text;
+}

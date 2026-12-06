@@ -117,7 +117,7 @@ const reply = (text: string): CommandReply => ({ text, available: true });
 const unavailable = (text: string): CommandReply => ({ text, available: false });
 
 /** The text of a #311 template. Its Kakao link button does not apply inside a chatbot reply. */
-const textOf = (template: Template) => String(template.text ?? '');
+const textOf = (template: Template) => String(template['text'] ?? '');
 
 async function openAccountId(pool: Pool) {
   const { rows } = await pool.query<{ id: number }>(

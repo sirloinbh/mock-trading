@@ -18,12 +18,12 @@ test('the app serves one read tool with a snake_case name and a bounded input', 
     ['list_holdings'],
   );
   const [tool] = tools;
-  assert.equal(tool.access, 'read');
-  assert.equal(tool.action, 'read');
-  assert.ok(tool.input['~standard'].jsonSchema?.input({ target: 'draft-2020-12' }));
-  assert.equal((await tool.input['~standard'].validate({})).issues, undefined);
-  assert.ok((await tool.input['~standard'].validate({ limit: 0 })).issues);
-  assert.ok((await tool.input['~standard'].validate({ limit: 501 })).issues);
+  assert.equal(tool!.access, 'read');
+  assert.equal(tool!.action, 'read');
+  assert.ok(tool!.input['~standard'].jsonSchema?.input({ target: 'draft-2020-12' }));
+  assert.equal((await tool!.input['~standard'].validate({})).issues, undefined);
+  assert.ok((await tool!.input['~standard'].validate({ limit: 0 })).issues);
+  assert.ok((await tool!.input['~standard'].validate({ limit: 501 })).issues);
 });
 
 const keys = generateKeyPairSync('ed25519');
@@ -70,7 +70,7 @@ test(
     await pool.query(
       `INSERT INTO mock_holdings (account_id, security_id, quantity, cost_krw) VALUES
        ($1, $2, 3, 210000), ($1, $3, 1, 300000)`,
-      [account.rows[0].id, id('005930'), id('AAPL')],
+      [account.rows[0]!.id, id('005930'), id('AAPL')],
     );
     const { server, port } = await listen(createApp(pool, { toolsPublicKey: publicPem }));
     t.after(() => void server.close());
@@ -81,19 +81,19 @@ test(
           authorization: `Bearer ${token(tool, scope)}`,
           'content-type': 'application/json',
         },
-        body: body ? JSON.stringify(body) : undefined,
+        ...(body ? { body: JSON.stringify(body) } : {}),
       });
       return { status: response.status, data: (await response.json()) as Record<string, unknown> };
     };
     const listed = await call('/internal/tools', '@list');
     assert.equal(listed.status, 200);
     assert.deepEqual(
-      (listed.data.tools as { name: string }[]).map((tool) => tool.name),
+      (listed.data['tools'] as { name: string }[]).map((tool) => tool.name),
       ['list_holdings'],
     );
     const held = await call('/internal/tools/list_holdings', 'list_holdings', { limit: 200 });
     assert.equal(held.status, 200);
-    assert.deepEqual(held.data.result, [
+    assert.deepEqual(held.data['result'], [
       { symbol: '005930', name: '삼성전자', market: 'KOSPI', currency: 'KRW' },
       { symbol: 'AAPL', name: 'Apple Inc', market: 'NASDAQ', currency: 'USD' },
     ]);
@@ -106,7 +106,7 @@ test(
     );
     await pool.query('UPDATE mock_accounts SET closed_at = now()');
     const none = await call('/internal/tools/list_holdings', 'list_holdings', {});
-    assert.deepEqual(none.data.result, []);
+    assert.deepEqual(none.data['result'], []);
   },
 );
 

@@ -46,7 +46,7 @@ export function stripTags(text: string) {
     plain = plain.replace(/<[^>]*>/g, '');
   }
   return plain
-    .replace(/&(?:quot|apos|#39|lt|gt|nbsp|amp);/g, (entity) => entities[entity])
+    .replace(/&(?:quot|apos|#39|lt|gt|nbsp|amp);/g, (entity) => entities[entity] ?? entity)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -80,14 +80,14 @@ export function parseNaverNews(body: unknown): NewsItem[] {
   if (!Array.isArray(items)) throw new NewsSourceError('Naver news response format is not valid');
   const parsed: NewsItem[] = [];
   for (const raw of items as Record<string, unknown>[]) {
-    const link = httpUrl(raw.link) ?? httpUrl(raw.originallink);
-    const title = typeof raw.title === 'string' ? stripTags(raw.title) : '';
-    const publishedAt = new Date(typeof raw.pubDate === 'string' ? raw.pubDate : '');
+    const link = httpUrl(raw['link']) ?? httpUrl(raw['originallink']);
+    const title = typeof raw['title'] === 'string' ? stripTags(raw['title']) : '';
+    const publishedAt = new Date(typeof raw['pubDate'] === 'string' ? raw['pubDate'] : '');
     if (!link || !title || Number.isNaN(publishedAt.getTime())) continue;
-    const originalLink = httpUrl(raw.originallink);
+    const originalLink = httpUrl(raw['originallink']);
     parsed.push({
       title,
-      summary: typeof raw.description === 'string' ? stripTags(raw.description) : '',
+      summary: typeof raw['description'] === 'string' ? stripTags(raw['description']) : '',
       link,
       originalLink,
       publisher: publisherOf(originalLink),
@@ -156,12 +156,12 @@ const key = (value: string | undefined) => (value?.trim() ? value.trim() : undef
  * else none (the fetch then does nothing).
  */
 export function newsSourceFromEnv(env: NodeJS.ProcessEnv = process.env): NewsSource | undefined {
-  if (env.NEWS_SOURCE?.trim() === 'fake') {
-    if (env.NODE_ENV === 'production')
+  if (env['NEWS_SOURCE']?.trim() === 'fake') {
+    if (env['NODE_ENV'] === 'production')
       throw new Error('NEWS_SOURCE=fake cannot be used in production');
     return fakeNewsSource();
   }
-  const id = key(env.NAVER_CLIENT_ID);
-  const secret = key(env.NAVER_CLIENT_SECRET);
+  const id = key(env['NAVER_CLIENT_ID']);
+  const secret = key(env['NAVER_CLIENT_SECRET']);
   return id && secret ? naverNewsSource(id, secret) : undefined;
 }
