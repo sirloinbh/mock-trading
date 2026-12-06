@@ -212,7 +212,7 @@ test('the first file of a ZIP archive is read, deflated or stored', () => {
 
 test('a source without a key is left out; PRICE_SOURCE=fake uses the fake for all', () => {
   const none = sourcesFromEnv({ KRX_API_KEY: '', TIINGO_API_KEY: '   ' });
-  assert.deepEqual(none, { krx: undefined, tiingo: undefined, fx: undefined });
+  assert.deepEqual(none, {});
   const some = sourcesFromEnv({ KOREAEXIM_API_KEY: 'k' });
   assert.equal(some.fx?.name, 'KOREAEXIM');
   assert.equal(some.krx, undefined);
