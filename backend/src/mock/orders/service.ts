@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import type { z } from 'zod/v4';
 
 import { inTransaction } from '../../db.js';
-import { wholePart,won } from '../../money.js';
+import { wholePart, won } from '../../money.js';
 import { requireRow } from '../../rows.js';
 import { HttpError, serviceTimeZone } from '../../standard/http.js';
 import type { Side } from '../pricing.js';
