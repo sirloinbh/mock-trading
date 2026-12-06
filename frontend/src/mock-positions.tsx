@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
+import { Skeleton } from './components/ui/skeleton';
 import { formatDateTime, formatDecimal, formatWon, sharesOf } from './format';
 import { requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
@@ -12,6 +14,7 @@ import { useNotice } from './lib/use-notice';
 import { mockKey, mockKeys } from './mock-query';
 import { refreshReads, useLoadError } from './query-reads';
 
+// #39 Open positions are grouped by strategy (undecided first, since those wait for a choice), then the sold ones.
 // #307 Positions bought all-in at the best ask. A new position is "undecided" until the strategy is chosen: day
 // trade (sold by a rule, #309) or long hold (asked again each morning, #310). Amounts come from the server.
 
@@ -119,7 +122,12 @@ export function MockPositions() {
   if (accountId === undefined) return null;
   const positions = read.data?.positions ?? [];
   const open = positions.filter((position) => position.closedAt === null);
-  const sold = positions.filter((position) => position.closedAt !== null);
+  const groups = [
+    { title: 'Undecided', rows: open.filter((position) => position.strategy === 'undecided') },
+    { title: 'Day trade', rows: open.filter((position) => position.strategy === 'day_trade') },
+    { title: 'Long hold', rows: open.filter((position) => position.strategy === 'long_hold') },
+    { title: 'Sold', rows: positions.filter((position) => position.closedAt !== null) },
+  ].filter((group) => group.rows.length > 0);
 
   const choose = async (position: Position, strategy: 'day_trade' | 'long_hold') => {
     if (busy) return;
@@ -151,28 +159,25 @@ export function MockPositions() {
       <CardContent className="flex flex-col gap-3">
         <Notice id="mock-positions-notice" notice={notice.notice} />
         {read.isPending ? (
-          <p className="text-body-sm text-muted-foreground">Loading positions</p>
+          <div role="status" aria-label="Loading positions" className="flex flex-col gap-2">
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
+          </div>
         ) : positions.length === 0 ? (
-          <p className="text-body-sm text-muted-foreground">
-            No positions yet. Use All-in buy on a security to open one.
-          </p>
+          <EmptyState
+            headingLevel="h3"
+            title="No positions yet"
+            description="Search for a security below and use All-in buy to open one."
+          />
         ) : (
           <>
-            <ul aria-label="Open positions" className="flex flex-col gap-2">
-              {open.map((position) => (
-                <PositionRow
-                  key={position.id}
-                  position={position}
-                  busy={busy}
-                  choose={(p, s) => void choose(p, s)}
-                />
-              ))}
-            </ul>
-            {sold.length > 0 ? (
-              <>
-                <h4 className="text-body-sm font-semibold">Sold</h4>
-                <ul aria-label="Sold positions" className="flex flex-col gap-2">
-                  {sold.map((position) => (
+            {groups.map(({ title, rows }) => (
+              <section key={title} aria-label={title} className="flex flex-col gap-2">
+                <h3 className="text-body-sm font-semibold">
+                  {title} <span className="font-normal text-muted-foreground">({rows.length})</span>
+                </h3>
+                <ul aria-label={`${title} positions`} className="flex flex-col gap-2">
+                  {rows.map((position) => (
                     <PositionRow
                       key={position.id}
                       position={position}
@@ -181,8 +186,8 @@ export function MockPositions() {
                     />
                   ))}
                 </ul>
-              </>
-            ) : null}
+              </section>
+            ))}
           </>
         )}
       </CardContent>

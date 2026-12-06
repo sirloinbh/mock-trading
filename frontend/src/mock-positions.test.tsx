@@ -96,5 +96,23 @@ test('lists a sold position with its fee and tax and no strategy buttons', async
 test('says there are no positions yet', async () => {
   positions = [];
   renderWithQuery(<MockPositions />);
-  expect(await screen.findByText(/No positions yet/)).toBeInTheDocument();
+  expect(await screen.findByText('No positions yet')).toBeInTheDocument();
+});
+
+test('groups the positions by strategy and shows the loading skeleton first (#39)', async () => {
+  positions = [
+    position({ id: 1, security: { id: 1, symbol: 'A', name: 'Alpha' }, strategy: 'long_hold' }),
+    position({ id: 2, security: { id: 2, symbol: 'B', name: 'Beta' }, strategy: 'undecided' }),
+    position({ id: 3, security: { id: 3, symbol: 'C', name: 'Gamma' }, strategy: 'day_trade' }),
+  ];
+  renderWithQuery(<MockPositions />);
+  expect(await screen.findByRole('status', { name: 'Loading positions' })).toBeInTheDocument();
+  await screen.findByRole('region', { name: 'Undecided' });
+  const titles = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+  expect(titles).toEqual(['Undecided (1)', 'Day trade (1)', 'Long hold (1)']);
+  expect(
+    within(screen.getByRole('region', { name: 'Undecided' })).getByRole('listitem', {
+      name: 'Beta',
+    }),
+  ).toBeInTheDocument();
 });

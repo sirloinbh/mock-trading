@@ -73,7 +73,7 @@ const term = (scope: HTMLElement, label: string) =>
 
 test('shows the total, profit and return of the account and each holding as the server sent them', async () => {
   renderWithQuery(<MockHoldings accountId={7} />);
-  const list = await screen.findByRole('list', { name: 'Holdings and returns' });
+  const table = await screen.findByRole('table', { name: 'Holdings' });
   expect(urls).toEqual(['/api/mock/accounts/7/holdings']);
 
   const section = screen.getByRole('region', { name: 'Holdings and returns' }).querySelector('dl')!;
@@ -82,17 +82,66 @@ test('shows the total, profit and return of the account and each holding as the 
   expect(term(section, 'Account gain/loss')).toHaveTextContent('+₩82,976');
   expect(term(section, 'Return')).toHaveTextContent('+0.83%');
 
-  const [first, second] = within(list).getAllByRole('listitem');
+  const [, first, second] = within(table).getAllByRole('row');
+  const cells = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
   // An inactive security keeps its last close and is marked.
-  expect(first).toHaveTextContent('Samsung Electronics005930Trading halted');
-  expect(first).toHaveTextContent('10 shares · Nov 9 close ₩80,000');
-  expect(term(first, 'Valuation')).toHaveTextContent('₩800,000');
-  expect(term(first, 'Cost basis')).toHaveTextContent('₩706,000');
-  expect(term(first, 'Gain/loss')).toHaveTextContent('+₩94,000 (+13.31%)');
+  expect(within(first).getByRole('rowheader')).toHaveTextContent(
+    'Samsung Electronics005930Trading halted',
+  );
+  expect(cells(first)).toEqual([
+    '10 shares',
+    'Nov 9 close ₩80,000',
+    '₩800,000',
+    '₩706,000',
+    '+₩94,000',
+    '+13.31%',
+    'Order',
+  ]);
 
-  expect(second).not.toHaveTextContent('Trading halted');
-  expect(second).toHaveTextContent('2 shares · Delayed · Nov 2 close $231.5 · rate ₩1,400 (Nov 9)');
-  expect(term(second, 'Gain/loss')).toHaveTextContent('-₩11,024 (-1.72%)');
+  expect(within(second).getByRole('rowheader')).not.toHaveTextContent('Trading halted');
+  expect(cells(second)).toEqual([
+    '2 shares',
+    'Delayed · Nov 2 close $231.5 · rate ₩1,400 (Nov 9)',
+    '₩630,000',
+    '₩641,024',
+    '-₩11,024',
+    '-1.72%',
+    'Order',
+  ]);
+});
+
+test('the table sorts by return, and the sort is announced on the header (#39)', async () => {
+  renderWithQuery(<MockHoldings accountId={7} />);
+  const table = await screen.findByRole('table', { name: 'Holdings' });
+  const names = () =>
+    within(table)
+      .getAllByRole('rowheader')
+      .map((header) => header.textContent?.slice(0, 5));
+  expect(names()).toEqual(['Samsu', 'Apple']);
+  fireEvent.click(within(table).getByRole('button', { name: 'Return' }));
+  expect(within(table).getByRole('columnheader', { name: 'Return' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  expect(names()).toEqual(['Apple', 'Samsu']);
+  fireEvent.click(within(table).getByRole('button', { name: 'Return' }));
+  expect(names()).toEqual(['Samsu', 'Apple']);
+});
+
+test('on a phone each holding is also a card with the same values (#39)', async () => {
+  renderWithQuery(<MockHoldings accountId={7} />);
+  const cards = await screen.findByRole('list', { name: 'Holdings' });
+  const [first] = within(cards).getAllByRole('listitem');
+  expect(first).toHaveTextContent('Samsung Electronics');
+  expect(first).toHaveTextContent('+13.31%');
+});
+
+test('while loading it shows skeletons', () => {
+  renderWithQuery(<MockHoldings accountId={7} />);
+  expect(screen.getByRole('status', { name: 'Loading holdings' })).toBeInTheDocument();
 });
 
 test('without holdings it says so; the return of an untouched account is 0%', async () => {
@@ -112,7 +161,8 @@ test('without holdings it says so; the return of an untouched account is 0%', as
     },
   };
   renderWithQuery(<MockHoldings accountId={7} />);
-  expect(await screen.findByText(/No holdings/)).toBeInTheDocument();
+  expect(await screen.findByText('No holdings')).toBeInTheDocument();
+  expect(screen.getByText('Find a security below and place a mock order.')).toBeInTheDocument();
   const section = screen.getByRole('region', { name: 'Holdings and returns' }).querySelector('dl')!;
   expect(term(section, 'Return')).toHaveTextContent('0%');
   expect(term(section, 'Account gain/loss')).toHaveTextContent('₩0');
@@ -123,7 +173,7 @@ const mockChanged = () => act(() => testQueryClient().invalidateQueries({ queryK
 
 test('an order on the page or another account reloads; a failure shows the reason', async () => {
   const { rerender } = renderWithQuery(<MockHoldings accountId={7} />);
-  await screen.findByRole('list');
+  await screen.findByRole('table', { name: 'Holdings' });
   await mockChanged();
   rerender(<MockHoldings accountId={8} />);
   await vi.waitFor(() =>
@@ -138,7 +188,7 @@ test('an order on the page or another account reloads; a failure shows the reaso
   rerender(<MockHoldings accountId={9} />);
   expect(await findLive('alert')).toHaveTextContent('A server error occurred');
   // Values of the earlier account are not shown for the new one.
-  expect(screen.queryByRole('list')).toBeNull();
+  expect(screen.queryByRole('table')).toBeNull();
 });
 
 test('a holding opens the order form, so a suspended security found by no search can be sold', async () => {
@@ -171,10 +221,9 @@ test('a holding opens the order form, so a suspended security found by no search
     }),
   );
   renderWithQuery(<MockHoldings accountId={7} />);
-  const button = await screen.findByRole('button', { name: 'Samsung Electronics order' });
-  expect(button).toHaveAttribute('aria-expanded', 'false');
+  const [button] = await screen.findAllByRole('button', { name: 'Samsung Electronics order' });
   fireEvent.click(button);
-  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(await screen.findByRole('dialog', { name: 'Samsung Electronics order' })).toBeVisible();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
   fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value: '10' } });
@@ -198,7 +247,10 @@ test('a holding opens the order form, so a suspended security found by no search
     'status',
   );
   expect(screen.queryByLabelText('Quantity (shares)')).toBeNull();
-  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(screen.queryByRole('dialog', { name: 'Samsung Electronics order' })).toBeNull();
+  expect(within(screen.getByRole('table', { name: 'Holdings' })).getAllByRole('row')).toHaveLength(
+    2,
+  );
   // The form had the focus, and it is gone: the focus moves to the section heading, not to the page body.
   expect(screen.getByRole('heading', { name: 'Holdings and returns' })).toHaveFocus();
 });

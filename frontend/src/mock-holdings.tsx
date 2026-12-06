@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { ResponsiveModal } from './components/responsive-modal/responsive-modal';
+import { type Column, DataTable } from './components/table/data-table';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
+import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
+import { Skeleton } from './components/ui/skeleton';
 import { formatDecimal, formatWon, sharesOf, signedPercent } from './format';
 import { useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -11,6 +15,8 @@ import { mockKeys } from './mock-query';
 import { useLoadError } from './query-reads';
 import { formatMonthDay, formatPrice, quoteBasis } from './quote-format';
 
+// #39 The holdings are a sortable table (cards on a phone); the order form opens from the row's Order button in
+// a modal that is a sheet on a phone.
 // #53 What the mock account holds and how it has done. Every amount and rate comes from the server
 // (valued at the latest stored close and rate); this screen only formats them.
 
@@ -49,10 +55,87 @@ type Data = {
 const signedWon = (amount: number) =>
   amount > 0 ? `+${formatWon(amount)}` : amount < 0 ? `-${formatWon(-amount)}` : formatWon(0);
 
-const profitText = (profit: number | null, pct: string | null) =>
-  profit === null ? '-' : `${signedWon(profit)}${pct === null ? '' : ` (${signedPercent(pct)})`}`;
+const profitText = (profit: number | null) => (profit === null ? '-' : signedWon(profit));
 
 const heldTitle = (held: Holding) => held.security.name ?? held.security.symbol;
+
+const closeText = (held: Holding) =>
+  `${
+    held.price !== null && held.priceDate !== null
+      ? `${quoteBasis({ tradeDate: held.priceDate, stale: held.priceStale })} ${formatPrice(held.price, held.security.currency)}`
+      : 'No close'
+  }${
+    held.fxRate !== null && held.fxDate !== null
+      ? ` · rate ₩${formatDecimal(held.fxRate)} (${formatMonthDay(held.fxDate)})`
+      : ''
+  }`;
+
+const columns = (order: (target: { id: number; title: string }) => void): Column<Holding>[] => [
+  {
+    id: 'security',
+    header: 'Security',
+    value: (held) => heldTitle(held),
+    cell: (held) => (
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{heldTitle(held)}</span>
+        <span className="text-body-sm text-muted-foreground">{held.security.symbol}</span>
+        {held.security.active ? null : <Badge variant="warning">Trading halted</Badge>}
+      </span>
+    ),
+  },
+  {
+    id: 'quantity',
+    header: 'Shares',
+    numeric: true,
+    value: (held) => Number(held.quantity),
+    cell: (held) => sharesOf(held.quantity),
+  },
+  { id: 'close', header: 'Latest close', cell: closeText },
+  {
+    id: 'value',
+    header: 'Valuation',
+    numeric: true,
+    value: (held) => held.valueKrw,
+    cell: (held) => (held.valueKrw === null ? '-' : formatWon(held.valueKrw)),
+  },
+  {
+    id: 'cost',
+    header: 'Cost basis',
+    numeric: true,
+    value: (held) => held.costKrw,
+    cell: (held) => formatWon(held.costKrw),
+  },
+  {
+    id: 'profit',
+    header: 'Gain/loss',
+    numeric: true,
+    value: (held) => held.profitKrw,
+    cell: (held) => profitText(held.profitKrw),
+  },
+  {
+    id: 'return',
+    header: 'Return',
+    numeric: true,
+    value: (held) => (held.returnPct === null ? null : Number(held.returnPct)),
+    cell: (held) => (held.returnPct === null ? '-' : signedPercent(held.returnPct)),
+  },
+  {
+    id: 'order',
+    header: 'Order',
+    required: true,
+    cell: (held) => (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={`${heldTitle(held)} order`}
+        onClick={() => order({ id: held.security.id, title: heldTitle(held) })}
+      >
+        Order
+      </Button>
+    ),
+  },
+];
 
 /**
  * Values reload with every mock change (`mockKey`, #213), so an order anywhere on the page shows here. Each holding
@@ -67,6 +150,7 @@ export function MockHoldings({ accountId }: { accountId: number }) {
   const loaded = read.data;
   // The holding whose order form is open.
   const [ordering, setOrdering] = useState<{ id: number; title: string }>();
+  const ordered = loaded?.holdings.find((held) => held.security.id === ordering?.id);
   const notice = useNotice();
   const { error: showError, status: showStatus, clear } = notice;
   useLoadError(read.error, showError, 'Could not load the holdings');
@@ -108,7 +192,10 @@ export function MockHoldings({ accountId }: { accountId: number }) {
       <Notice id="mock-holdings-notice" notice={notice.notice} />
       {!loaded ? (
         notice.notice?.kind === 'error' ? null : (
-          <p className="text-body-sm text-muted-foreground">Loading holdings</p>
+          <div role="status" aria-label="Loading holdings" className="flex flex-col gap-2">
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
         )
       ) : (
         <>
@@ -122,7 +209,7 @@ export function MockHoldings({ accountId }: { accountId: number }) {
                 'Valuation',
                 loaded.summary.valueKrw === null ? '-' : formatWon(loaded.summary.valueKrw),
               ],
-              ['Account gain/loss', profitText(loaded.summary.profitKrw, null)],
+              ['Account gain/loss', profitText(loaded.summary.profitKrw)],
               [
                 'Return',
                 loaded.summary.returnPct === null ? '-' : signedPercent(loaded.summary.returnPct),
@@ -140,76 +227,39 @@ export function MockHoldings({ accountId }: { accountId: number }) {
             </p>
           ) : null}
           {loaded.holdings.length === 0 ? (
-            <p className="text-body-sm text-muted-foreground">
-              No holdings. Find a security below and place a mock order.
-            </p>
+            <EmptyState
+              headingLevel="h4"
+              title="No holdings"
+              description="Find a security below and place a mock order."
+            />
           ) : (
-            <ul
-              aria-labelledby="mock-holdings-title"
-              className="flex flex-col divide-y rounded-xl border"
-            >
-              {loaded.holdings.map((held) => (
-                <li key={held.security.id} className="flex flex-col gap-1 px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{heldTitle(held)}</span>
-                    <span className="text-body-sm text-muted-foreground">
-                      {held.security.symbol}
-                    </span>
-                    {held.security.active ? null : <Badge variant="warning">Trading halted</Badge>}
-                  </div>
-                  <p className="text-body-sm text-muted-foreground tabular-nums">
-                    {sharesOf(held.quantity)}
-                    {held.price !== null && held.priceDate !== null
-                      ? ` · ${quoteBasis({ tradeDate: held.priceDate, stale: held.priceStale })} ${formatPrice(held.price, held.security.currency)}`
-                      : ' · No close'}
-                    {held.fxRate !== null && held.fxDate !== null
-                      ? ` · rate ₩${formatDecimal(held.fxRate)} (${formatMonthDay(held.fxDate)})`
-                      : ''}
-                  </p>
-                  <dl className="grid grid-cols-3 gap-2 text-body-sm">
-                    {[
-                      ['Valuation', held.valueKrw === null ? '-' : formatWon(held.valueKrw)],
-                      ['Cost basis', formatWon(held.costKrw)],
-                      ['Gain/loss', profitText(held.profitKrw, held.returnPct)],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex flex-col">
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="font-medium break-words tabular-nums">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-expanded={ordering?.id === held.security.id}
-                      aria-label={`${heldTitle(held)} order`}
-                      onClick={() =>
-                        setOrdering(
-                          ordering?.id === held.security.id
-                            ? undefined
-                            : { id: held.security.id, title: heldTitle(held) },
-                        )
-                      }
-                    >
-                      {ordering?.id === held.security.id ? 'Close order' : 'Order'}
-                    </Button>
-                  </div>
-                  {ordering?.id === held.security.id ? (
-                    <div className="mt-2 rounded-xl border px-4 py-3">
-                      <MockOrder
-                        securityId={held.security.id}
-                        title={heldTitle(held)}
-                        currency={held.security.currency}
-                        heldQuantity={held.quantity}
-                      />
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              caption="Holdings"
+              columns={columns(setOrdering)}
+              rows={loaded.holdings}
+              rowKey={(held) => String(held.security.id)}
+              filterable={false}
+              columnToggle={false}
+              pageSize={0}
+              phone="cards"
+            />
           )}
+          <ResponsiveModal
+            title={ordering ? `${ordering.title} order` : 'Order'}
+            open={ordering !== undefined}
+            onOpenChange={(open) => {
+              if (!open) setOrdering(undefined);
+            }}
+          >
+            {ordering && ordered ? (
+              <MockOrder
+                securityId={ordering.id}
+                title={ordering.title}
+                currency={ordered.security.currency}
+                heldQuantity={ordered.quantity}
+              />
+            ) : null}
+          </ResponsiveModal>
         </>
       )}
     </section>
