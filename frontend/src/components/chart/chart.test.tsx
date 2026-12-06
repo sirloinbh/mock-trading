@@ -153,7 +153,10 @@ test('a stacked bar piles the series and sizes the axis to the totals', () => {
   const feb = container.querySelectorAll<HTMLElement>(
     '[data-slot="stacked-bar-chart"] .flex-col-reverse',
   )[1];
-  expect([...feb.children].map((c) => (c as HTMLElement).style.height)).toEqual(['40%', '20%']);
+  expect([...(feb?.children ?? [])].map((c) => (c as HTMLElement).style.height)).toEqual([
+    '40%',
+    '20%',
+  ]);
 });
 
 test('an area chart fills under the line', () => {
@@ -166,7 +169,7 @@ test('the pointer shows a tooltip with every series and the total of a stack', (
   const { container } = render(<StackedBarChart title="Money" series={two} />);
   expect(container.querySelector('[data-slot="chart-tooltip"]')).toBeNull();
   const hits = container.querySelectorAll('[data-slot="chart-hit"]');
-  fireEvent.pointerEnter(hits[1]);
+  fireEvent.pointerEnter(hits[1] ?? container);
   const tip = container.querySelector('[data-slot="chart-tooltip"]') as HTMLElement;
   expect(tip).toHaveTextContent('Feb');
   expect(tip).toHaveTextContent('Income: 40');

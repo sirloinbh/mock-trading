@@ -100,7 +100,7 @@ test('arrows move, Enter opens the result and closes the search, and the count i
   const options = screen.getAllByRole('option');
   expect(options).toHaveLength(2);
   expect(screen.getByRole('status', { name: '' })).toHaveTextContent('2 results');
-  expect(searchBox()).toHaveAttribute('aria-activedescendant', options[0].id);
+  expect(searchBox()).toHaveAttribute('aria-activedescendant', options[0]?.id);
   fireEvent.keyDown(searchBox(), { key: 'ArrowDown' });
   expect(options[1]).toHaveAttribute('aria-selected', 'true');
   fireEvent.keyDown(searchBox(), { key: 'Enter' });
@@ -126,8 +126,8 @@ test('content results come from searchContent after a pause, with the query and 
     await vi.advanceTimersByTimeAsync(300);
   });
   expect(searchContent).toHaveBeenCalledTimes(1);
-  expect(searchContent.mock.calls[0][0]).toBe('bench');
-  expect(searchContent.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
+  expect(searchContent.mock.calls[0]?.[0]).toBe('bench');
+  expect(searchContent.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal);
   expect(screen.getByRole('group', { name: 'Content' })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: /Bench press log/ })).toBeInTheDocument();
   expect(screen.getByRole('status', { name: '' })).toHaveTextContent('1 result');
@@ -154,8 +154,8 @@ test('a new query aborts the previous content request', async () => {
     await vi.advanceTimersByTimeAsync(300);
   });
   expect(signals).toHaveLength(2);
-  expect(signals[0].aborted).toBe(true);
-  expect(signals[1].aborted).toBe(false);
+  expect(signals[0]?.aborted).toBe(true);
+  expect(signals[1]?.aborted).toBe(false);
 });
 
 test('a failed content search shows a retry that asks again', async () => {

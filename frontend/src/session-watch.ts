@@ -23,7 +23,7 @@ export function createUnauthorizedHandler({
   storage: MarkStorage | undefined;
   redirect: () => void;
   onLoop: () => void;
-  now?: () => number;
+  now?: (() => number) | undefined;
 }): () => void {
   // Parallel requests often fail together: only the first 401 counts.
   let handled = false;

@@ -32,9 +32,9 @@ export function NumberInput({
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  step?: number;
-  min?: number;
-  max?: number;
+  step?: number | undefined;
+  min?: number | undefined;
+  max?: number | undefined;
 }) {
   const parsed = value.trim() ? Number(value) : Number.NaN;
   const atMin = min !== undefined && parsed <= min;

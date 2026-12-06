@@ -26,7 +26,7 @@ import { ThemeToggle } from './theme-toggle';
 
 export type { NavItem };
 
-function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavItem & { onNavigate?: () => void }) {
+function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavItem & { onNavigate?: (() => void) | undefined }) {
   const active = useNavActive({ to, end, activePaths });
   return (
     <Link
@@ -44,7 +44,7 @@ function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavIt
   );
 }
 
-function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
   return (
     <ul className="flex flex-col gap-1 p-2">
       {items.map((item) => (
@@ -69,16 +69,16 @@ function AppShell({
   appName: string;
   nav: NavItem[];
   /** Pages that are not in the menu, found by the top bar search (title, path, keywords). */
-  pages?: SearchPage[];
+  pages?: SearchPage[] | undefined;
   /** The app's own content search for the top bar search; it must stop when `signal` aborts. */
-  searchContent?: SearchContent;
+  searchContent?: SearchContent | undefined;
   /**
    * `sidebar` (default): the sidebar from md, a menu sheet below it. `adaptive`: a bottom tab bar under md (768px), a
    * navigation rail from md up to xl (1280px) and the sidebar from xl; the menu sheet is the bar's "More" tab.
    */
-  navigation?: 'sidebar' | 'adaptive';
-  actions?: React.ReactNode;
-  footer?: React.ReactNode;
+  navigation?: 'sidebar' | 'adaptive' | undefined;
+  actions?: React.ReactNode | undefined;
+  footer?: React.ReactNode | undefined;
   children: React.ReactNode;
 }) {
   const adaptive = navigation === 'adaptive';

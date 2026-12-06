@@ -11,7 +11,7 @@ import { fieldClasses } from './input-styles';
 
 type TextareaProps = Omit<React.ComponentProps<'textarea'>, 'maxLength'> & {
   /** Soft character limit; shows a counter. */
-  limit?: number;
+  limit?: number | undefined;
 };
 
 function Textarea({ className, limit, value, defaultValue, onChange, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...props }: TextareaProps) {

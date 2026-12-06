@@ -27,6 +27,7 @@ import {
   weekdayOf,
 } from './date-fields';
 import { Input } from './input';
+import { popupClass } from './overlay-styles';
 
 // An English date and time field (#1138). The browser's own date and time inputs write their parts
 // and calendar in the browser's language (the year / month / day labels follow it), and `lang` does not change that. These
@@ -40,8 +41,6 @@ type FieldProps = Omit<
   'value' | 'onChange' | 'type' | 'min' | 'max' | 'aria-label' | 'children' | 'children'
 >;
 
-const popoverClass =
-  'z-[var(--z-popover)] rounded-md border bg-popover p-3 text-popover-foreground shadow-md outline-none';
 const cell =
   'flex size-10 cursor-pointer items-center justify-center rounded-md text-body-sm outline-none pointer-coarse:size-12 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 group-aria-selected:bg-primary group-aria-selected:text-primary-foreground aria-[current=date]:font-semibold aria-[current=date]:underline';
 
@@ -54,8 +53,8 @@ function Month({
   onPick,
 }: {
   value: string;
-  min?: string;
-  max?: string;
+  min?: string | undefined;
+  max?: string | undefined;
   today: string;
   weekStartsOn: 0 | 1;
   onPick: (day: string) => void;
@@ -71,7 +70,7 @@ function Month({
     grid.current?.querySelector<HTMLElement>('button[tabindex="0"]')?.focus();
   });
   const weeks = monthWeeks(focused, weekStartsOn);
-  const heads = Array.from({ length: 7 }, (_, i) => weekdayNames[(weekStartsOn + i) % 7]);
+  const heads = Array.from({ length: 7 }, (_, i) => weekdayNames[(weekStartsOn + i) % 7] ?? '');
   const focusDay = (day: string) => {
     focusNext.current = true;
     setFocused(clampDate(day, min, max));
@@ -87,9 +86,10 @@ function Month({
       Home: addDays(focused, -((weekdayOf(focused) - weekStartsOn + 7) % 7)),
       End: addDays(focused, 6 - ((weekdayOf(focused) - weekStartsOn + 7) % 7)),
     };
-    if (step[event.key]) {
+    const target = step[event.key];
+    if (target) {
       event.preventDefault();
-      focusDay(step[event.key]);
+      focusDay(target);
     }
   };
   const outside = (day: string) => (min !== undefined && day < min) || (max !== undefined && day > max);
@@ -169,7 +169,7 @@ function PickerField({
   children,
   ...props
 }: FieldProps & {
-  label?: string;
+  label?: string | undefined;
   value: string;
   onValueChange: (value: string) => void;
   placeholder: string;
@@ -213,7 +213,7 @@ function PickerField({
           align="start"
           sideOffset={4}
           aria-label={icon === 'calendar' ? 'Calendar' : 'Time list'}
-          className={popoverClass}
+          className={popupClass}
         >
           {children(() => setOpen(false))}
         </PopoverPrimitive.Content>
@@ -235,13 +235,13 @@ export function DateField({
   required,
   ...props
 }: FieldProps & {
-  label?: string;
+  label?: string | undefined;
   value: string;
   onValueChange: (value: string) => void;
-  min?: string;
-  max?: string;
-  today?: string;
-  weekStartsOn?: 0 | 1;
+  min?: string | undefined;
+  max?: string | undefined;
+  today?: string | undefined;
+  weekStartsOn?: 0 | 1 | undefined;
 }) {
   const name = label ?? 'date';
   return (

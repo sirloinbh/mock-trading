@@ -15,3 +15,15 @@ const twMerge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+// Drops the keys whose value is undefined. Passing `open={undefined}` and leaving `open` out behave the same in React
+// and Radix, but under exactOptionalPropertyTypes a third-party optional prop such as `open?: boolean` does not accept an
+// explicit undefined, so spread the result instead: `<Dialog {...omitUndefined({ open, onOpenChange })} />`.
+export function omitUndefined<T extends object>(
+  props: T,
+): { [K in keyof T]?: Exclude<T[K], undefined> } {
+  // Object.fromEntries widens to a plain record; the mapped return type is what the filter above guarantees.
+  return Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined)) as {
+    [K in keyof T]?: Exclude<T[K], undefined>;
+  };
+}

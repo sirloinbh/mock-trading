@@ -23,13 +23,13 @@ function PageHeader({
   className,
 }: {
   title: string;
-  description?: ReactNode;
-  eyebrow?: string;
-  actions?: ReactNode;
-  backTo?: { to: string; label: string };
-  headingRef?: RefObject<HTMLHeadingElement | null>;
-  id?: string;
-  className?: string;
+  description?: ReactNode | undefined;
+  eyebrow?: string | undefined;
+  actions?: ReactNode | undefined;
+  backTo?: { to: string; label: string } | undefined;
+  headingRef?: RefObject<HTMLHeadingElement | null> | undefined;
+  id?: string | undefined;
+  className?: string | undefined;
 }) {
   return (
     <div data-slot="page-header" className={cn('flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between', className)}>

@@ -3,6 +3,8 @@ import type * as React from 'react';
 import { useSyncExternalStore } from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
+import { omitUndefined } from '../../lib/utils';
+
 // The theme follows <html class="light|dark">, or the system setting when there is no class (docs/design-system.md).
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
@@ -19,7 +21,7 @@ function Toaster(props: ToasterProps) {
   const theme = useSyncExternalStore(subscribe, currentTheme, () => 'system' as const);
   return (
     <Sonner
-      theme={theme}
+      {...omitUndefined({ theme })}
       className="toaster group"
       position="top-center"
       containerAriaLabel="Notifications"

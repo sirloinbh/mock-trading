@@ -30,6 +30,9 @@ orca.yaml
 lighthouserc.json
 frontend/src/test/contract-api.ts
 frontend/src/test/contract-api.test.ts
+# Kit files of design-system v1.4.1 whose Tailwind class order differs under the app stylesheet; remove once a release fixes them
+frontend/src/components/chart/goal-chart.tsx
+frontend/src/components/touch-actions/swipe-to-delete.tsx
 .vscode/extensions.json
 .vscode/settings.json
 .claude/settings.json

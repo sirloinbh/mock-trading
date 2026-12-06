@@ -15,9 +15,9 @@ export type SubGoal = {
   id: string | number;
   title: string;
   done: boolean;
-  target?: string;
-  actual?: string | null;
-  status?: LevelStatus | null;
+  target?: string | undefined;
+  actual?: string | null | undefined;
+  status?: LevelStatus | null | undefined;
 };
 
 /** A 12-week plan or a review week of a level, for example "Plan 1 · Jan 1 to Mar 24". */
@@ -28,7 +28,7 @@ function SubGoalItem({
   onToggle,
 }: {
   goal: SubGoal;
-  onToggle?: (id: SubGoal['id'], done: boolean) => void;
+  onToggle?: ((id: SubGoal['id'], done: boolean) => void) | undefined;
 }) {
   const id = useId();
   return (
@@ -70,8 +70,8 @@ export function SubGoalList({
   className,
 }: {
   groups: SubGoalGroup[];
-  onToggle?: (id: SubGoal['id'], done: boolean) => void;
-  className?: string;
+  onToggle?: ((id: SubGoal['id'], done: boolean) => void) | undefined;
+  className?: string | undefined;
 }) {
   return (
     <div data-slot="sub-goal-list" className={cn('flex flex-col gap-4', className)}>

@@ -92,7 +92,7 @@ export const isMonth = (value: string) => /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test
 
 /** The month `delta` months after `month` ("2026-12", 1 gives "2027-01"). It stops at 0001-01 and 9999-12. */
 export function shiftMonth(month: string, delta: number) {
-  const [year, number] = month.split('-').map(Number);
+  const [year = NaN, number = NaN] = month.split('-').map(Number);
   const index = Math.min(Math.max(year * 12 + (number - 1) + delta, 12), 9999 * 12 + 11);
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
@@ -104,6 +104,6 @@ const monthFormats = {
 
 /** "October 2026" (`long`, the default) or "Oct" (`short`, for a chart axis). */
 export const monthLabel = (month: string, style: 'long' | 'short' = 'long') => {
-  const [year, number] = month.split('-').map(Number);
+  const [year = NaN, number = NaN] = month.split('-').map(Number);
   return monthFormats[style].format(new Date(Date.UTC(year, number - 1, 1)));
 };

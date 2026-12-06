@@ -7,13 +7,13 @@ import { useLocation, useMatch, useResolvedPath } from 'react-router';
 export type NavItem = {
   to: string;
   label: string;
-  icon?: LucideIcon;
-  end?: boolean;
+  icon?: LucideIcon | undefined;
+  end?: boolean | undefined;
   /**
    * More paths the item stands for. The item is also the current page on each of these paths and everything below
    * them, so one item can cover an area whose pages keep their own addresses. `/a` matches `/a` and `/a/b`, not `/ab`.
    */
-  activePaths?: string[];
+  activePaths?: string[] | undefined;
 };
 
 const isUnder = (pathname: string, path: string) =>

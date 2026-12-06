@@ -28,7 +28,7 @@ test('sortRows sorts text without regard to case and numbers by size, with empty
   ]);
   expect(sortRows(rows, (r) => r.n, 'asc').map((r) => r.n)).toEqual([2, 3, 10, null]);
   expect(sortRows(rows, (r) => r.n, 'desc').map((r) => r.n)).toEqual([10, 3, 2, null]);
-  expect(rows[0].name).toBe('pear');
+  expect(rows[0]?.name).toBe('pear');
 });
 
 test('sortRows keeps equal values in their original order', () => {

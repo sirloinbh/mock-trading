@@ -2,6 +2,8 @@
 // Client for the AI shell (#612, ADR-0017): talks to shared-ai at https://ai.<root domain> with the shared
 // session cookie. The answer is a server-sent event stream; every event is one JSON object.
 
+import { omitUndefined } from './utils';
+
 /** The AI service origin for this address: workout-memo.daysofme.com → https://ai.daysofme.com. Null on local, IP, apex and foreign hosts, where the shell is hidden. */
 export function aiOrigin(
   { protocol, hostname }: { protocol: string; hostname: string },
@@ -27,7 +29,7 @@ export type ToolCallInfo = {
   input: unknown;
   /** False for a tool that changes data: the owner must confirm it first. */
   readOnly: boolean;
-  needsConfirmation?: boolean;
+  needsConfirmation?: boolean | undefined;
 };
 
 export type ChatEvent =
@@ -35,7 +37,7 @@ export type ChatEvent =
   | { type: 'start'; conversationId: string }
   | { type: 'text'; delta: string }
   | ({ type: 'tool_call' } & ToolCallInfo)
-  | { type: 'tool_result'; id: string; ok: boolean; summary?: string }
+  | { type: 'tool_result'; id: string; ok: boolean; summary?: string | undefined }
   | { type: 'limit'; message: string }
   | { type: 'error'; message: string }
   | { type: 'done'; conversationId: string };
@@ -84,10 +86,10 @@ async function errorFrom(response: Response): Promise<ChatError> {
 /** Streams one chat turn. Calls `onEvent` for each event; rejects with a ChatError when the request fails. */
 export async function streamChat(options: {
   origin: string;
-  conversationId?: string;
+  conversationId?: string | undefined;
   message: string;
   context: ChatContext;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   onEvent: (event: ChatEvent) => void;
 }): Promise<void> {
   let response: Response;
@@ -101,7 +103,7 @@ export async function streamChat(options: {
         messages: [{ role: 'user', content: options.message }],
         context: options.context,
       }),
-      signal: options.signal,
+      ...omitUndefined({ signal: options.signal }),
     });
   } catch {
     if (options.signal?.aborted) throw new ChatError('The request was cancelled');
@@ -148,7 +150,7 @@ export async function confirmToolCall(options: {
   conversationId: string;
   callId: string;
   approve: boolean;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }): Promise<void> {
   let response: Response;
   try {
@@ -161,7 +163,7 @@ export async function confirmToolCall(options: {
         callId: options.callId,
         approve: options.approve,
       }),
-      signal: options.signal,
+      ...omitUndefined({ signal: options.signal }),
     });
   } catch {
     throw new ChatError('Cannot reach the AI service');

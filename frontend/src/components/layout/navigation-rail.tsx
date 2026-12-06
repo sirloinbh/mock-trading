@@ -41,7 +41,7 @@ function NavigationRail({
 }: {
   label: string;
   items: readonly NavItem[];
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <nav aria-label={label} data-slot="navigation-rail" className={cn('w-20 bg-sidebar text-sidebar-foreground', className)}>

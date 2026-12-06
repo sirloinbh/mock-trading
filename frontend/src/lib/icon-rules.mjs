@@ -79,6 +79,11 @@ export const ICON_MEANINGS = [
   { name: 'HomeIcon', icon: 'Home', alternates: ['House'] },
   { name: 'MenuIcon', icon: 'Menu', alternates: ['AlignJustify', 'PanelLeft', 'PanelLeftOpen'] },
   { name: 'MoreIcon', icon: 'Ellipsis', alternates: ['EllipsisVertical', 'MoreHorizontal'] },
+  {
+    name: 'BackToTopIcon',
+    icon: 'ArrowUpToLine',
+    alternates: ['CircleArrowUp', 'MoveUp'],
+  },
   { name: 'AppSwitcherIcon', icon: 'LayoutGrid', alternates: ['Grid', 'Grid3x3'] },
   {
     name: 'DownloadIcon',
@@ -106,6 +111,18 @@ export const ICON_MEANINGS = [
   { name: 'AssistantIcon', icon: 'Bot', alternates: ['Sparkles', 'MessageCircle', 'BrainCircuit'] },
   { name: 'SendIcon', icon: 'Send', alternates: ['SendHorizontal'] },
   { name: 'EmptyIcon', icon: 'Inbox', alternates: ['PackageOpen', 'FolderOpen'] },
+  {
+    name: 'ErrorIcon',
+    icon: 'TriangleAlert',
+    alternates: ['AlertTriangle', 'CircleAlert', 'AlertCircle', 'OctagonAlert', 'AlertOctagon'],
+  },
+  { name: 'OfflineIcon', icon: 'WifiOff', alternates: ['CloudOff', 'Unplug', 'SignalZero'] },
+  {
+    name: 'NotFoundIcon',
+    icon: 'FileQuestionMark',
+    alternates: ['FileQuestion', 'FileSearch', 'SearchX', 'HelpCircle', 'CircleQuestionMark'],
+  },
+  { name: 'LockedIcon', icon: 'Lock', alternates: ['LockKeyhole', 'ShieldAlert', 'Ban'] },
   { name: 'TimeIcon', icon: 'Clock', alternates: ['Clock3', 'Timer', 'AlarmClock'] },
   { name: 'LightModeIcon', icon: 'Sun', alternates: ['SunMedium'] },
   { name: 'DarkModeIcon', icon: 'Moon', alternates: ['MoonStar'] },

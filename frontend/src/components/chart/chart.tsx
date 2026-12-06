@@ -15,6 +15,7 @@ import {
   runs,
   totals,
 } from './chart-data';
+import { lookOf } from './chart-looks';
 
 // Small charts drawn without a charting library (#1176, #155): line, area, bar and stacked bar, with one or more series,
 // a fixed or non-zero axis, gaps, a range band, status colours and a tooltip. Labels are HTML text, so the 12px floor
@@ -22,41 +23,6 @@ import {
 // figure with a caption and the same values as a table: the table is read by screen readers (or shown, with
 // `showTable`), and ChartBoundary shows it when the chart cannot be drawn. The drawn part is hidden from screen readers,
 // so values are not read twice; the tooltip follows the pointer (mouse, touch and pen).
-
-type Look = { bar: string; line: string; fill: string; dash?: string; shape: string };
-
-// Series differ by colour, line dash and marker shape, so they stay apart without colour vision.
-const looks: Look[] = [
-  { bar: 'bg-primary', line: 'stroke-primary', fill: 'fill-primary/20', shape: 'rounded-full' },
-  {
-    bar: 'bg-success',
-    line: 'stroke-success',
-    fill: 'fill-success/20',
-    dash: '6 4',
-    shape: 'rounded-none',
-  },
-  {
-    bar: 'bg-warning',
-    line: 'stroke-warning',
-    fill: 'fill-warning/20',
-    dash: '2 3',
-    shape: 'rotate-45 rounded-none',
-  },
-  {
-    bar: 'bg-destructive',
-    line: 'stroke-destructive',
-    fill: 'fill-destructive/20',
-    dash: '10 3 2 3',
-    shape: 'rounded-sm',
-  },
-  {
-    bar: 'bg-muted-foreground',
-    line: 'stroke-muted-foreground',
-    fill: 'fill-muted-foreground/20',
-    shape: 'rounded-full',
-  },
-];
-const lookOf = (index: number) => looks[index % looks.length];
 
 const statusBar: Record<ChartStatus, string | undefined> = {
   normal: undefined,
@@ -66,27 +32,27 @@ const statusBar: Record<ChartStatus, string | undefined> = {
 
 type ChartData = {
   /** One series: the points. */
-  data?: ChartPoint[];
+  data?: ChartPoint[] | undefined;
   /** Several series that share the labels of the first one. Use either `data` or `series`. */
-  series?: ChartSeries[];
+  series?: ChartSeries[] | undefined;
   /** Name of the value column in the table for `data`, for example "Minutes". */
-  valueLabel?: string;
+  valueLabel?: string | undefined;
 };
 
 type ChartProps = ChartData & {
   /** What the chart shows; the figure caption and the table caption. */
   title: string;
   /** Fix the bottom of the value axis. Default: 0, or the lowest value when it is negative. */
-  min?: number;
+  min?: number | undefined;
   /** Fix the top of the value axis. Default: a round number above the largest value. */
-  max?: number;
+  max?: number | undefined;
   /** How a value reads on the axis, in the tooltip and in the table, for example `(v) => v + '%'`. */
-  format?: (value: number) => string;
+  format?: ((value: number) => string) | undefined;
   /** A shaded range across the plot, for example a reference range. */
-  band?: { from: number; to: number; label?: string };
+  band?: { from: number; to: number; label?: string | undefined } | undefined;
   /** Show the table under the chart in a disclosure instead of keeping it for screen readers only. */
-  showTable?: boolean;
-  className?: string;
+  showTable?: boolean | undefined;
+  className?: string | undefined;
 };
 
 function cellText(point: ChartPoint | undefined, format: (value: number) => string) {
@@ -103,8 +69,8 @@ function ChartTable({
   className,
 }: ChartData & {
   caption: string;
-  format?: (value: number) => string;
-  className?: string;
+  format?: ((value: number) => string) | undefined;
+  className?: string | undefined;
 }) {
   const resolved = resolveSeries({ data, series, valueLabel });
   return (
@@ -176,7 +142,7 @@ function Plot({
   series: ChartSeries[];
   axis: Axis;
   format: (value: number) => string;
-  band?: ChartProps['band'];
+  band?: ChartProps['band'] | undefined;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const count = categories.length;
@@ -198,14 +164,14 @@ function Plot({
           {series.map((s, k) =>
             runs(s.data.map((p) => p.value)).map((run) => {
               const line = run
-                .map((i, n) => `${n === 0 ? 'M' : 'L'}${x(i)},${y(s.data[i].value ?? 0)}`)
+                .map((i, n) => `${n === 0 ? 'M' : 'L'}${x(i)},${y(s.data[i]?.value ?? 0)}`)
                 .join(' ');
               const base = y(axis.lo);
               return (
                 <g key={`${k}-${run[0]}`}>
                   {kind === 'area' && run.length > 1 ? (
                     <path
-                      d={`${line} L${x(run[run.length - 1])},${base} L${x(run[0])},${base} Z`}
+                      d={`${line} L${x(run[run.length - 1] ?? 0)},${base} L${x(run[0] ?? 0)},${base} Z`}
                       className={lookOf(k).fill}
                     />
                   ) : null}
@@ -257,7 +223,7 @@ function Plot({
                       key={k}
                       className={cn(
                         'w-full first:rounded-b-none last:rounded-t-sm',
-                        (s.data[i]?.status && statusBar[s.data[i].status]) ?? lookOf(k).bar,
+                        (s.data[i]?.status && statusBar[s.data[i]?.status]) ?? lookOf(k).bar,
                       )}
                       style={{ height: `${(value / (axis.hi - axis.lo)) * 100}%` }}
                     />
@@ -466,16 +432,20 @@ function AreaChart(props: ChartProps) {
  * the same values, and a retry button. Pass `data` or `series` to show that table; without them only the message appears.
  */
 class ChartBoundary extends Component<
-  ChartData & { children: ReactNode; title?: string; format?: (value: number) => string },
+  ChartData & {
+    children: ReactNode;
+    title?: string | undefined;
+    format?: ((value: number) => string) | undefined;
+  },
   { failed: boolean }
 > {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  render() {
+  override render() {
     if (!this.state.failed) return this.props.children;
     const { title = 'Chart', data, series, valueLabel, format } = this.props;
     const hasTable = Boolean(data ?? series);

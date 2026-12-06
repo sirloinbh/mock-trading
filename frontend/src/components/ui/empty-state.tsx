@@ -13,11 +13,11 @@ function EmptyState({
   className,
   ...props
 }: Omit<React.ComponentProps<'section'>, 'title'> & {
-  icon?: React.ReactNode;
+  icon?: React.ReactNode | undefined;
   title: string;
-  description?: React.ReactNode;
-  action?: React.ReactNode;
-  headingLevel?: 'h2' | 'h3' | 'h4';
+  description?: React.ReactNode | undefined;
+  action?: React.ReactNode | undefined;
+  headingLevel?: 'h2' | 'h3' | 'h4' | undefined;
 }) {
   return (
     <section

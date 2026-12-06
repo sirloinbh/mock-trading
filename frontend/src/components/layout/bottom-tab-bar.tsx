@@ -40,8 +40,8 @@ function BottomTabBar({
 }: {
   label: string;
   items: readonly NavItem[];
-  more?: { label?: string; onClick: () => void; icon?: NavItem['icon'] };
-  className?: string;
+  more?: ({ label?: string; onClick: () => void; icon?: NavItem['icon'] }) | undefined;
+  className?: string | undefined;
 }) {
   const overflow = items.length > MAX_TABS;
   const visible = overflow ? items.slice(0, MAX_TABS - 1) : items;

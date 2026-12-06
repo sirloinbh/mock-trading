@@ -6,6 +6,7 @@ import { AlertBanner } from '../ui/alert-banner';
 import { Button } from '../ui/button';
 import { SkeletonCard, SkeletonList } from '../ui/skeleton';
 import { Spinner } from '../ui/spinner';
+import { useDelayed } from './use-delayed';
 
 // The loading and failure states of a page or a block (#9), so every app loads and fails the same way
 // (docs/guidelines.md, "Loading" and "Empty and error"): a Skeleton of the real shape while the first load runs, and a
@@ -25,10 +26,10 @@ function LoadingRegion({
 }: {
   /** What is loading, for example "Loading entries". */
   label: string;
-  shape?: LoadingShape;
+  shape?: LoadingShape | undefined;
   /** Number of rows (shape "rows") or cards (shape "cards"). */
-  rows?: number;
-  className?: string;
+  rows?: number | undefined;
+  className?: string | undefined;
 }) {
   return (
     <div
@@ -66,9 +67,9 @@ function RetryButton({
   className,
 }: {
   onRetry: () => void;
-  pending?: boolean;
-  children?: ReactNode;
-  className?: string;
+  pending?: boolean | undefined;
+  children?: ReactNode | undefined;
+  className?: string | undefined;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -111,10 +112,10 @@ function LoadFailed({
 }: {
   message: ReactNode;
   /** Leave out when retrying cannot help; the message is then shown alone. */
-  onRetry?: () => void;
-  pending?: boolean;
-  retryLabel?: ReactNode;
-  className?: string;
+  onRetry?: (() => void) | undefined;
+  pending?: boolean | undefined;
+  retryLabel?: ReactNode | undefined;
+  className?: string | undefined;
 }) {
   return (
     <AlertBanner
@@ -133,4 +134,34 @@ function LoadFailed({
   );
 }
 
-export { LoadFailed, LoadingRegion, RetryButton };
+const SLOT: Record<'sm' | 'md' | 'lg', string> = { sm: 'size-4', md: 'size-6', lg: 'size-8' };
+
+/**
+ * A spinner for a short wait that shows only when the wait lasts (default 300 ms) and then stays at least 500 ms, so a quick answer shows nothing
+ * and a slow one does not blink. The space is reserved, so the page does not jump when it appears. Use a skeleton for a first page load.
+ */
+function DelayedSpinner({
+  active,
+  label = 'Loading',
+  size = 'md',
+  delayMs,
+  minMs,
+  className,
+}: {
+  active: boolean;
+  /** Announced to screen readers when the spinner appears. */
+  label?: string | undefined;
+  size?: 'sm' | 'md' | 'lg' | undefined;
+  delayMs?: number | undefined;
+  minMs?: number | undefined;
+  className?: string | undefined;
+}) {
+  const visible = useDelayed(active, { delayMs, minMs });
+  return (
+    <span data-slot="delayed-spinner" className={cn('inline-flex shrink-0', SLOT[size], className)}>
+      {visible && <Spinner size={size} label={label} />}
+    </span>
+  );
+}
+
+export { DelayedSpinner, LoadFailed, LoadingRegion, RetryButton };

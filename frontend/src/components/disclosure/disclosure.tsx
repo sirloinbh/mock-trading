@@ -17,8 +17,8 @@ function Disclosure({
   ...props
 }: Omit<React.ComponentProps<'details'>, 'summary'> & {
   summary: React.ReactNode;
-  summaryClassName?: string;
-  onOpenChange?: (open: boolean) => void;
+  summaryClassName?: string | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   return (
     <details

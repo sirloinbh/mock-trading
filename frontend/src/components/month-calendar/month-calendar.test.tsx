@@ -170,3 +170,44 @@ test('days outside from and to are not drawn as data', () => {
   expect(screen.getAllByRole('img')).toHaveLength(3);
   expect(screen.queryByRole('img', { name: /November 10/ })).toBeNull();
 });
+
+test('with onSelect the days are buttons with one tab stop, arrow keys move, Enter picks', () => {
+  const onSelect = vi.fn();
+  render(
+    <Heatmap
+      label="Workouts per day"
+      unit="workouts"
+      values={{ '2026-11-10': 2 }}
+      bands={[1, 3]}
+      from="2026-11-08"
+      to="2026-11-21"
+      selected="2026-11-10"
+      onSelect={onSelect}
+    />,
+  );
+  expect(screen.getAllByRole('button')).toHaveLength(14);
+  expect(screen.getAllByRole('button').filter((b) => b.tabIndex === 0)).toHaveLength(1);
+  const picked = screen.getByRole('button', { name: 'November 10, 2026: 2 workouts' });
+  expect(picked).toHaveAttribute('aria-pressed', 'true');
+  expect(picked).toHaveAttribute('tabindex', '0');
+  picked.focus();
+  fireEvent.keyDown(picked, { key: 'ArrowDown' });
+  const below = screen.getByRole('button', { name: 'November 17, 2026: 0 workouts' });
+  expect(below).toHaveFocus();
+  fireEvent.keyDown(below, { key: 'End' });
+  expect(screen.getByRole('button', { name: 'November 21, 2026: 0 workouts' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
+  expect(screen.getByRole('button', { name: 'November 21, 2026: 0 workouts' })).toHaveFocus();
+  fireEvent.click(below);
+  expect(onSelect).toHaveBeenCalledWith('2026-11-17');
+  // The focused day is read out in a line, not only in a tooltip.
+  expect(document.querySelector('[data-slot="heatmap-readout"]')?.textContent).toBe(
+    'November 21, 2026: 0 workouts',
+  );
+});
+
+test('without onSelect the scroll region stays the keyboard stop and no readout is drawn', () => {
+  render(<Heatmap label="Activity" values={{}} bands={[1]} from="2026-11-11" to="2026-11-13" />);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(document.querySelector('[data-slot="heatmap-readout"]')).toBeNull();
+});

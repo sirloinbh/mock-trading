@@ -32,10 +32,10 @@ export function RevisionHistory({
   className,
 }: {
   revisions: PlanRevision[];
-  onReplan?: () => void;
-  replanLabel?: string;
-  busy?: boolean;
-  className?: string;
+  onReplan?: (() => void) | undefined;
+  replanLabel?: string | undefined;
+  busy?: boolean | undefined;
+  className?: string | undefined;
 }) {
   return (
     <section

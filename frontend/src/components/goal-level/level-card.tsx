@@ -36,15 +36,15 @@ export function LevelCard({
   end: string;
   /** Formatted with its unit, for example "145 kg". */
   target: string;
-  actual?: string | null;
-  rate?: number | null;
-  status?: LevelStatus | null;
-  late?: boolean;
-  links?: LinkedGoal[];
+  actual?: string | null | undefined;
+  rate?: number | null | undefined;
+  status?: LevelStatus | null | undefined;
+  late?: boolean | undefined;
+  links?: LinkedGoal[] | undefined;
   /** YYYY-MM-DD; defaults to today in Asia/Seoul. */
-  today?: string;
-  headingLevel?: 'h2' | 'h3';
-  className?: string;
+  today?: string | undefined;
+  headingLevel?: 'h2' | 'h3' | undefined;
+  className?: string | undefined;
 }) {
   const known = typeof rate === 'number' && Number.isFinite(rate);
   const percent = known ? Math.round(rate * 100) : null;

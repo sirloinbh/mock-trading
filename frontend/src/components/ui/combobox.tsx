@@ -23,8 +23,8 @@ type Props = Omit<React.ComponentProps<'input'>, 'value' | 'list' | 'role'> & {
    *  label lookups that match substrings would find the list too. */
   listLabel: string;
   /** Shown under the field when the typed text matches no option. Without it, nothing is shown. */
-  emptyMessage?: React.ReactNode;
-  maxOptions?: number;
+  emptyMessage?: React.ReactNode | undefined;
+  maxOptions?: number | undefined;
 };
 
 const isGroups = (options: Props['options']): options is readonly ComboboxGroup[] => typeof options[0] === 'object';

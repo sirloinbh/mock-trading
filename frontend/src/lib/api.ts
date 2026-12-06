@@ -45,12 +45,12 @@ function fieldErrors(data: unknown): FieldError[] {
 }
 
 export type RequestOptions = {
-  method?: string;
-  headers?: Record<string, string>;
+  method?: string | undefined;
+  headers?: Record<string, string> | undefined;
   /** Aborting rejects with a RequestError of kind `abort`. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   /** Milliseconds before the request is cancelled (kind `timeout`). Default 30 s; 0 disables it. */
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
 };
 
 export type JsonRequestOptions = RequestOptions & {
@@ -72,7 +72,15 @@ export function onUnauthorized(handler: () => void): () => void {
   };
 }
 
-async function send<T>(path: string, init: RequestInit, options: RequestOptions): Promise<T> {
+async function send<T>(
+  path: string,
+  init: {
+    method: string;
+    headers?: Record<string, string> | undefined;
+    body?: BodyInit | undefined;
+  },
+  options: RequestOptions,
+): Promise<T> {
   const controller = new AbortController();
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   let timedOut = false;
@@ -90,7 +98,11 @@ async function send<T>(path: string, init: RequestInit, options: RequestOptions)
   try {
     let response: Response;
     try {
-      response = await fetch(path, { ...init, signal: controller.signal });
+      // Keys without a value are left out: under exactOptionalPropertyTypes RequestInit does not accept an explicit undefined.
+      const request: RequestInit = { method: init.method, signal: controller.signal };
+      if (init.headers !== undefined) request.headers = init.headers;
+      if (init.body !== undefined) request.body = init.body;
+      response = await fetch(path, request);
     } catch {
       if (timedOut) throw new RequestError('The request timed out', undefined, 'timeout');
       if (controller.signal.aborted) {

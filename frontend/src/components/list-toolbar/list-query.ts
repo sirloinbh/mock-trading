@@ -6,9 +6,9 @@
 
 /** The defaults. `search` defaults to ''; each filter maps its query key to its default ('' means all); `sort` has the default sort value. */
 export type ListQueryShape = {
-  search?: string;
-  filters?: Record<string, string>;
-  sort?: { key?: string; default: string };
+  search?: string | undefined;
+  filters?: Record<string, string> | undefined;
+  sort?: { key?: string; default: string } | undefined;
 };
 
 export type ListQuery = { search: string; filters: Record<string, string>; sort: string };

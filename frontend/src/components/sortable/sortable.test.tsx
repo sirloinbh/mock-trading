@@ -1,0 +1,270 @@
+// Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/sortable/
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import * as React from 'react';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import type { Column } from './move';
+import { KanbanBoard, SortableList } from './sortable';
+
+type Task = { id: string; name: string };
+const task = (id: string): Task => ({ id, name: `Task ${id}` });
+
+function List({
+  initial = ['a', 'b', 'c'],
+  onChange,
+}: {
+  initial?: string[];
+  onChange?: (ids: string[]) => void;
+}) {
+  const [items, setItems] = React.useState(initial.map(task));
+  return (
+    <SortableList
+      label="Tasks"
+      items={items}
+      getId={(t) => t.id}
+      getLabel={(t) => t.name}
+      renderItem={(t) => t.name}
+      onChange={(next) => {
+        setItems(next);
+        onChange?.(next.map((t) => t.id));
+      }}
+    />
+  );
+}
+
+function Board({ onChange }: { onChange?: (cols: Column<Task>[]) => void }) {
+  const [columns, setColumns] = React.useState<Column<Task>[]>([
+    { id: 'todo', title: 'To do', items: ['a', 'b'].map(task) },
+    { id: 'doing', title: 'Doing', items: ['c'].map(task) },
+    { id: 'done', title: 'Done', items: [] },
+  ]);
+  return (
+    <KanbanBoard
+      columns={columns}
+      getId={(t) => t.id}
+      getLabel={(t) => t.name}
+      renderCard={(t) => t.name}
+      onChange={(next) => {
+        setColumns(next);
+        onChange?.(next);
+      }}
+    />
+  );
+}
+
+const names = () =>
+  screen
+    .getAllByRole('listitem')
+    .filter((li) => li.dataset['itemId'])
+    .map((li) => li.dataset['itemId']);
+const grip = (name: string) => screen.getByRole('button', { name: `Reorder ${name}` });
+const key = (el: HTMLElement, k: string) => fireEvent.keyDown(el, { key: k });
+const status = () => screen.getByRole('status').textContent;
+
+afterEach(() => vi.restoreAllMocks());
+
+test('the list has a name, a grip per item and one help text for all grips', () => {
+  render(<List />);
+  expect(screen.getByRole('list', { name: 'Tasks' })).toBeInTheDocument();
+  expect(screen.getAllByRole('button')).toHaveLength(3);
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+  const help = document.getElementById(grip('Task a').getAttribute('aria-describedby') as string);
+  expect(help).toHaveTextContent('Press Space to pick up');
+  expect(grip('Task b').getAttribute('aria-describedby')).toBe(
+    grip('Task a').getAttribute('aria-describedby'),
+  );
+});
+
+test('the grip is 44px tall and 48px on touch, and shows the grab cursor', () => {
+  render(<List />);
+  expect(grip('Task a')).toHaveClass(
+    'size-11',
+    'pointer-coarse:size-12',
+    'cursor-grab',
+    'touch-none',
+  );
+});
+
+test('Space picks an item up, the arrow keys move it, Space drops it, and each step is announced', () => {
+  const onChange = vi.fn();
+  render(<List onChange={onChange} />);
+  const g = grip('Task a');
+  key(g, ' ');
+  expect(g).toHaveAttribute('aria-pressed', 'true');
+  expect(status()).toBe('Picked up Task a, position 1 of 3.');
+  key(g, 'ArrowDown');
+  expect(names()).toEqual(['b', 'a', 'c']);
+  expect(status()).toBe('Moved Task a, position 2 of 3.');
+  key(g, 'ArrowDown');
+  key(g, 'ArrowDown');
+  expect(names()).toEqual(['b', 'c', 'a']);
+  key(g, 'ArrowUp');
+  expect(names()).toEqual(['b', 'a', 'c']);
+  key(g, ' ');
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+  expect(status()).toBe('Dropped Task a, position 2 of 3.');
+  expect(onChange).toHaveBeenLastCalledWith(['b', 'a', 'c']);
+});
+
+test('arrow keys do nothing before pick-up, and Left and Right do nothing in a plain list', () => {
+  render(<List />);
+  key(grip('Task a'), 'ArrowDown');
+  expect(names()).toEqual(['a', 'b', 'c']);
+  key(grip('Task a'), 'Enter');
+  key(grip('Task a'), 'ArrowRight');
+  expect(names()).toEqual(['a', 'b', 'c']);
+});
+
+test('Escape puts the item back where it was', () => {
+  render(<List />);
+  const g = grip('Task a');
+  key(g, 'Enter');
+  key(g, 'ArrowDown');
+  key(g, 'ArrowDown');
+  expect(names()).toEqual(['b', 'c', 'a']);
+  key(g, 'Escape');
+  expect(names()).toEqual(['a', 'b', 'c']);
+  expect(status()).toBe('Cancelled, back to Task a, position 1 of 3.');
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('an item at the end cannot be moved past it', () => {
+  render(<List />);
+  const g = grip('Task c');
+  key(g, ' ');
+  key(g, 'ArrowDown');
+  expect(names()).toEqual(['a', 'b', 'c']);
+});
+
+test('tabbing away from a picked-up grip drops it', () => {
+  render(<List />);
+  const g = grip('Task a');
+  key(g, ' ');
+  fireEvent.blur(g, { relatedTarget: grip('Task b') });
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+});
+
+function rows(top: Record<string, number>, left = 0) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const id = this.dataset['itemId'];
+    if (id !== undefined)
+      return { top: top[id] ?? 0, height: 40, left, right: left + 100 } as DOMRect;
+    const column = this.dataset['column'];
+    if (column !== undefined)
+      return {
+        top: 0,
+        height: 500,
+        left: column === 'doing' ? 200 : column === 'done' ? 400 : 0,
+        right: column === 'doing' ? 300 : column === 'done' ? 500 : 100,
+      } as DOMRect;
+    return { top: 0, height: 0, left: 0, right: 0 } as DOMRect;
+  });
+}
+
+test('dragging a grip down reorders live and commits once on release', () => {
+  const onChange = vi.fn();
+  rows({ a: 0, b: 50, c: 100 });
+  render(<List onChange={onChange} />);
+  fireEvent.pointerDown(grip('Task a'), { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'true');
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 135 }));
+  });
+  expect(names()).toEqual(['b', 'c', 'a']);
+  expect(onChange).not.toHaveBeenCalled();
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith(['b', 'c', 'a']);
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a drag that ends where it started, or is cancelled, changes nothing', () => {
+  const onChange = vi.fn();
+  rows({ a: 0, b: 50, c: 100 });
+  render(<List onChange={onChange} />);
+  fireEvent.pointerDown(grip('Task a'), { button: 0, pointerId: 1 });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+  fireEvent.pointerDown(grip('Task a'), { button: 0, pointerId: 1 });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 135 }));
+    window.dispatchEvent(new Event('pointercancel'));
+  });
+  expect(onChange).not.toHaveBeenCalled();
+  expect(names()).toEqual(['a', 'b', 'c']);
+});
+
+test('only the primary button starts a drag', () => {
+  render(<List />);
+  fireEvent.pointerDown(grip('Task a'), { button: 2 });
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the board names each column with its count and shows an empty column', () => {
+  render(<Board />);
+  expect(screen.getByRole('heading', { level: 3, name: /To do/ })).toHaveTextContent('To do (2)');
+  expect(screen.getByRole('heading', { name: /Done/ })).toHaveTextContent('Done (0)');
+  expect(screen.getByText('Nothing here')).toBeInTheDocument();
+  expect(screen.getAllByRole('region')).toHaveLength(3);
+});
+
+test('on the board Left and Right move a card to the next column and keep the grip focused', () => {
+  const onChange = vi.fn();
+  render(<Board onChange={onChange} />);
+  const g = grip('Task a');
+  g.focus();
+  key(g, ' ');
+  key(g, 'ArrowRight');
+  const last = onChange.mock.calls.at(-1)?.[0] as Column<Task>[];
+  expect(last.map((c) => c.items.map((t) => t.id))).toEqual([['b'], ['a', 'c'], []]);
+  expect(status()).toBe('Moved Task a, position 1 of 2 in Doing.');
+  expect(grip('Task a')).toHaveFocus();
+  key(grip('Task a'), 'ArrowRight');
+  key(grip('Task a'), 'ArrowRight');
+  expect((onChange.mock.calls.at(-1)?.[0] as Column<Task>[]).map((c) => c.items.length)).toEqual([
+    1, 1, 1,
+  ]);
+  key(grip('Task a'), 'ArrowRight');
+  expect(onChange).toHaveBeenCalledTimes(2);
+  key(grip('Task a'), 'Escape');
+  expect(
+    (onChange.mock.calls.at(-1)?.[0] as Column<Task>[]).map((c) => c.items.map((t) => t.id)),
+  ).toEqual([['a', 'b'], ['c'], []]);
+});
+
+test('dragging a card over another column moves it there on release', () => {
+  const onChange = vi.fn();
+  rows({ a: 0, b: 50, c: 0 });
+  render(<Board onChange={onChange} />);
+  fireEvent.pointerDown(grip('Task a'), { button: 0, pointerId: 1 });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 250, clientY: 60 }));
+  });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+  const result = onChange.mock.calls.at(-1)?.[0] as Column<Task>[];
+  expect(result.map((c) => c.items.map((t) => t.id))).toEqual([['b'], ['c', 'a'], []]);
+  expect(status()).toBe('Dropped Task a, position 2 of 2 in Doing.');
+});
+
+test('dragging into an empty column drops the card there', () => {
+  const onChange = vi.fn();
+  rows({ a: 0, b: 50, c: 0 });
+  render(<Board onChange={onChange} />);
+  fireEvent.pointerDown(grip('Task c'), { button: 0, pointerId: 1 });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 450, clientY: 10 }));
+  });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+  expect(
+    (onChange.mock.calls.at(-1)?.[0] as Column<Task>[]).map((c) => c.items.map((t) => t.id)),
+  ).toEqual([['a', 'b'], [], ['c']]);
+});

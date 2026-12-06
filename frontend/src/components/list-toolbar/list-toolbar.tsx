@@ -19,7 +19,7 @@ type ListToolbarSelect = {
 
 type ListToolbarFilter = ListToolbarSelect & {
   /** The value that means "no filter" (default ''). It does not count as an active filter. */
-  allValue?: string;
+  allValue?: string | undefined;
 };
 
 // The bar above a list: search, filters, sort, a Reset button and the result count. It is controlled: the page owns
@@ -43,17 +43,17 @@ function ListToolbar({
     label: string;
     value: string;
     onChange: (value: string) => void;
-    placeholder?: string;
+    placeholder?: string | undefined;
   };
-  filters?: ListToolbarFilter[];
-  sort?: ListToolbarSelect;
+  filters?: ListToolbarFilter[] | undefined;
+  sort?: ListToolbarSelect | undefined;
   /** The number of rows after filtering. Leave it out while loading: no count is announced. */
-  resultCount?: number;
-  resultText?: (count: number) => string;
-  onReset?: () => void;
-  resetLabel?: string;
+  resultCount?: number | undefined;
+  resultText?: ((count: number) => string) | undefined;
+  onReset?: (() => void) | undefined;
+  resetLabel?: string | undefined;
   /** Overrides the default test for "something differs from the default". */
-  active?: boolean;
+  active?: boolean | undefined;
 }) {
   const id = useId();
   const searchId = `${id}-search`;

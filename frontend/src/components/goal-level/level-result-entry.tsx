@@ -33,19 +33,21 @@ export function LevelResultEntry({
   metric: string;
   level: number;
   unit: string;
-  step?: number;
-  min?: number;
-  previewStatus?: (value: number) => LevelStatus | null;
+  step?: number | undefined;
+  min?: number | undefined;
+  previewStatus?: ((value: number) => LevelStatus | null) | undefined;
   onSubmit: (result: { value: number; date: string }) => void;
-  busy?: boolean;
+  busy?: boolean | undefined;
   /** YYYY-MM-DD; the default measured day. */
-  today?: string;
-  className?: string;
+  today?: string | undefined;
+  className?: string | undefined;
 }) {
   const id = useId();
   const [value, setValue] = useState('');
   const [date, setDate] = useState(today);
-  const [errors, setErrors] = useState<{ value?: string; date?: string }>({});
+  const [errors, setErrors] = useState<{ value?: string | undefined; date?: string | undefined }>(
+    {},
+  );
   const number = value.trim() === '' ? Number.NaN : Number(value);
   const valid = Number.isFinite(number);
   const preview = valid && previewStatus ? previewStatus(number) : null;

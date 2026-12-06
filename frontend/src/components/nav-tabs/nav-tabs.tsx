@@ -1,7 +1,7 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/nav-tabs/
 import { NavLink } from 'react-router';
 
-import { cn } from '../../lib/utils';
+import { cn, omitUndefined } from '../../lib/utils';
 
 type NavTabItem = { to: string; label: string; end?: boolean };
 
@@ -16,7 +16,7 @@ function NavTabs({
 }: {
   label: string;
   items: NavTabItem[];
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <nav
@@ -29,7 +29,7 @@ function NavTabs({
           <li key={item.to}>
             <NavLink
               to={item.to}
-              end={item.end}
+              {...omitUndefined({ end: item.end })}
               className={({ isActive }) =>
                 cn(
                   '-mb-px inline-flex min-h-11 cursor-pointer items-center border-b-2 px-4 text-body-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12',
