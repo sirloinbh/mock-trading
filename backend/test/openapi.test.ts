@@ -96,20 +96,20 @@ test('guarded routes document the sign-in, 401 and 429; the public route does no
   >;
   assert.deepEqual(document.security, [{ session: [] }]);
   assert.equal(document.components.securitySchemes.session.in, 'cookie');
-  assert.deepEqual(paths['/api/health']!.get!.security, []);
-  assert.ok(!('401' in paths['/api/health']!.get!.responses));
-  assert.ok('401' in paths['/api/me']!.get!.responses);
-  assert.ok('429' in paths['/api/me']!.get!.responses);
+  assert.deepEqual(paths['/api/health']!['get']!.security, []);
+  assert.ok(!('401' in paths['/api/health']!['get']!.responses));
+  assert.ok('401' in paths['/api/me']!['get']!.responses);
+  assert.ok('429' in paths['/api/me']!['get']!.responses);
 });
 
 test('formats stay in the document whether they are the type or a check', () => {
   // z.int() also carries the safe integer bounds.
   assert.partialDeepStrictEqual(schemaOf(z.int().min(1)), { type: 'integer', minimum: 1 });
-  assert.equal(schemaOf(z.uuid()).format, 'uuid');
-  assert.equal(schemaOf(z.email()).format, 'email');
-  assert.equal(schemaOf(z.iso.date()).format, 'date');
-  assert.equal(schemaOf(z.iso.datetime()).format, 'date-time');
-  assert.equal(schemaOf(z.string().min(1).max(20)).maxLength, 20);
+  assert.equal(schemaOf(z.uuid())['format'], 'uuid');
+  assert.equal(schemaOf(z.email())['format'], 'email');
+  assert.equal(schemaOf(z.iso.date())['format'], 'date');
+  assert.equal(schemaOf(z.iso.datetime())['format'], 'date-time');
+  assert.equal(schemaOf(z.string().min(1).max(20))['maxLength'], 20);
 });
 
 test('a request body and a query become components and parameters', () => {
@@ -140,9 +140,9 @@ test('a request body and a query become components and parameters', () => {
       }
     >
   >;
-  assert.ok('413' in paths['/api/items']!.post!.responses);
-  assert.ok(!('413' in paths['/api/items']!.get!.responses));
-  const parameters = paths['/api/items']!.get!.parameters!;
+  assert.ok('413' in paths['/api/items']!['post']!.responses);
+  assert.ok(!('413' in paths['/api/items']!['get']!.responses));
+  const parameters = paths['/api/items']!['get']!.parameters!;
   assert.deepEqual(
     parameters.map((p) => [p.name, p.required]),
     [
@@ -152,9 +152,9 @@ test('a request body and a query become components and parameters', () => {
   );
   assert.deepEqual(parameters[0]!.schema, { type: 'string' });
   assert.partialDeepStrictEqual(parameters[1]!.schema, { type: 'integer', minimum: 1 });
-  assert.equal(paths['/api/items/{id}']!.get!.parameters![0]!.required, true);
+  assert.equal(paths['/api/items/{id}']!['get']!.parameters![0]!.required, true);
   assert.deepEqual(
-    (doc.components.schemas as Record<string, { required: string[] }>).CreateItem!.required,
+    (doc.components.schemas as Record<string, { required: string[] }>)['CreateItem']!.required,
     ['name'],
   );
 });
@@ -182,6 +182,6 @@ test('every guarded route documents 401, 429 and 503; the health check none of t
 
 test('the mock routes list what their handlers answer', () => {
   const paths = document.paths as Responses;
-  assert.ok('409' in paths['/api/mock/accounts/{accountId}/orders/preview']!.get!.responses);
-  assert.ok('502' in paths['/api/mock/accounts/{accountId}/positions']!.post!.responses);
+  assert.ok('409' in paths['/api/mock/accounts/{accountId}/orders/preview']!['get']!.responses);
+  assert.ok('502' in paths['/api/mock/accounts/{accountId}/positions']!['post']!.responses);
 });

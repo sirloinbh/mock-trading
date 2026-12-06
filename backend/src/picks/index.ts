@@ -15,11 +15,11 @@ const key = (value: string | undefined) => (value?.trim() ? value.trim() : undef
  * real client when ANTHROPIC_API_KEY is set (model: PICK_MODEL, default claude-opus-5-5), else none.
  */
 export function claudeFromEnv(env: NodeJS.ProcessEnv = process.env): ClaudeClient | undefined {
-  if (env.PICK_SOURCE?.trim() === 'fake') {
-    if (env.NODE_ENV === 'production')
+  if (env['PICK_SOURCE']?.trim() === 'fake') {
+    if (env['NODE_ENV'] === 'production')
       throw new Error('PICK_SOURCE=fake cannot be used in production');
     return fakeClaude();
   }
-  const apiKey = key(env.ANTHROPIC_API_KEY);
-  return apiKey ? anthropicClient(apiKey, key(env.PICK_MODEL) ?? defaultModel) : undefined;
+  const apiKey = key(env['ANTHROPIC_API_KEY']);
+  return apiKey ? anthropicClient(apiKey, key(env['PICK_MODEL']) ?? defaultModel) : undefined;
 }

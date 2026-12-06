@@ -26,9 +26,9 @@ test('GET /api/mock/quotes/:securityId against the real database', { skip: !url 
     async (call) => {
       const ok = await call(`/api/mock/quotes/${idOf('005930')}`);
       assert.equal(ok.status, 200);
-      assert.equal(ok.data.symbol, '005930');
-      assert.equal(ok.data.price, '70000');
-      assert.equal((ok.data.asks as unknown[]).length, 10);
+      assert.equal(ok.data['symbol'], '005930');
+      assert.equal(ok.data['price'], '70000');
+      assert.equal((ok.data['asks'] as unknown[]).length, 10);
       assert.equal((await call(`/api/mock/quotes/${idOf('000660')}`)).status, 409);
       assert.equal((await call(`/api/mock/quotes/${idOf('AAPL')}`)).status, 409);
       assert.equal((await call('/api/mock/quotes/99999999')).status, 404);

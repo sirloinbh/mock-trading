@@ -97,8 +97,8 @@ test('caches the token, renews it before it expires, and shares one request', as
   await source.quote('005930');
   assert.equal(kis.tokens(), 2);
   const last = kis.calls.at(-1)!;
-  assert.equal(last.headers.authorization, 'Bearer t2');
-  assert.equal(last.headers.tr_id, 'FHKST01010200');
+  assert.equal(last.headers['authorization'], 'Bearer t2');
+  assert.equal(last.headers['tr_id'], 'FHKST01010200');
 });
 
 test('an expired token is replaced once', async () => {
@@ -149,7 +149,7 @@ test('maps a bad key, a rate limit and a server failure without leaking the secr
 test('the fake has a spread of one tick and a closed symbol', async () => {
   const quote = await fakeKis().quote('005930');
   assert.equal(quote.asks.length, 10);
-  assert.ok(Number(quote.asks[0].price) > Number(quote.bids[0].price));
+  assert.ok(Number(quote.asks[0]!.price) > Number(quote.bids[0]!.price));
   await assert.rejects(
     fakeKis().quote('999999'),
     (error: unknown) => error instanceof KisError && error.code === 'market_closed',
@@ -169,7 +169,7 @@ test('the quote route answers 503 without a source and maps KIS errors', async (
     async (call) => {
       const ok = await call('/api/mock/quotes/1');
       assert.equal(ok.status, 200);
-      assert.equal(ok.data.securityId, 1);
+      assert.equal(ok.data['securityId'], 1);
       assert.equal((await call('/api/mock/quotes/x')).status, 400);
     },
     { kis: fakeKis() },
@@ -210,8 +210,8 @@ test('lastPrice makes one call to the current-price endpoint and needs no order 
   assert.deepEqual(last, { symbol: '005930', price: '71000', readAt: '2026-11-24T10:10:00.000Z' });
   const priceCalls = kis.calls.filter((call) => !call.url.endsWith('/oauth2/tokenP'));
   assert.equal(priceCalls.length, 1);
-  assert.ok(priceCalls[0].url.includes('/inquire-price?'));
-  assert.equal(priceCalls[0].headers.tr_id, 'FHKST01010100');
+  assert.ok(priceCalls[0]!.url.includes('/inquire-price?'));
+  assert.equal(priceCalls[0]!.headers['tr_id'], 'FHKST01010100');
   // The same answer is not a quote: there is no order book, so quote() reports the market as closed or broken.
   await assert.rejects(source.quote('005930'), (error: unknown) => error instanceof KisError);
 });

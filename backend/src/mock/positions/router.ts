@@ -13,7 +13,7 @@ export function mockAccountPositionsRouter(
   kis: KisSource | undefined,
 ) {
   const router = Router({ mergeParams: true });
-  const accountOf = (res: { locals: Record<string, unknown> }) => res.locals.accountId as number;
+  const accountOf = (res: { locals: Record<string, unknown> }) => res.locals['accountId'] as number;
 
   router.get('/', async (_req, res) => {
     res.json(await listPositions(pool, accountOf(res)));

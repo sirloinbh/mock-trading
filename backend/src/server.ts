@@ -37,11 +37,11 @@ import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
 import { jobBossOptions, jobsModeFromEnv, startJobs } from './standard/jobs.js';
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 // createPool adds the error listeners: a lost connection, idle or inside a transaction, is logged, not a crash.
 const pool = createPool(new Pool({ connectionString: databaseUrl }));
-const port = Number(process.env.PORT ?? 3113);
+const port = Number(process.env['PORT'] ?? 3113);
 const prices = sourcesFromEnv();
 const kis = liveSourceFromEnv();
 const news = newsSourceFromEnv();
@@ -64,7 +64,7 @@ const pick: PickDeps | undefined = claude
     }
   : undefined;
 // PRICE_JOBS=off still works (the old switch); JOBS_MODE=off|send is the shared one.
-const mode = process.env.PRICE_JOBS === 'off' ? 'off' : jobsModeFromEnv();
+const mode = process.env['PRICE_JOBS'] === 'off' ? 'off' : jobsModeFromEnv();
 const jobs = backgroundJobs(mode);
 // The shared sign-in: open without AUTH_INTERNAL_URL only in explicit local mode (#667), which also keeps the
 // listener on 127.0.0.1 (listenHost) so another machine on the network cannot reach the open API.
@@ -81,7 +81,7 @@ const server = createApp(pool, {
   pick,
   kakao,
   kakaoSkill: { config: skillConfigFromEnv() },
-  toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
+  toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
 }).listen(port, host, () => console.log(`API http://${host}:${port}`));
 // Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
 // retried with a new PgBoss a few times (runtime.ts START_RETRY_DELAYS_MS).

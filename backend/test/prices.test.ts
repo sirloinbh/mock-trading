@@ -261,8 +261,8 @@ test('source errors never carry the key or the URL', async (t) => {
     return true;
   });
   // Tiingo takes the key in a header, so it is not in the URL at all.
-  assert.ok(!seen[1].url.includes(secret));
-  assert.equal(seen[1].headers.Authorization, `Token ${secret}`);
+  assert.ok(!seen[1]!.url.includes(secret));
+  assert.equal(seen[1]!.headers['Authorization'], `Token ${secret}`);
 });
 
 const reached = async () => {
@@ -280,7 +280,7 @@ for (const [query, error] of [
     await withApi(noDb, async (call) => {
       const response = await call(`/api/prices/securities${query}`);
       assert.equal(response.status, 400);
-      assert.deepEqual({ error: response.data.error }, { error });
+      assert.deepEqual({ error: response.data['error'] }, { error });
     });
   });
 }

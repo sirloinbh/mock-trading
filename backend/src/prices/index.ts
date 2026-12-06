@@ -27,9 +27,9 @@ export function sourcesFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   log: PriceLog = logPriceEvent,
 ): PriceSources {
-  const choice = env.PRICE_SOURCE?.trim() ?? '';
+  const choice = env['PRICE_SOURCE']?.trim() ?? '';
   if (choice === 'fake') {
-    if (env.NODE_ENV === 'production') {
+    if (env['NODE_ENV'] === 'production') {
       throw new Error('PRICE_SOURCE=fake cannot be used in production');
     }
     return fakeSources();
@@ -40,9 +40,9 @@ export function sourcesFromEnv(
       message: 'Unknown PRICE_SOURCE value; using the real sources',
     });
   }
-  const krx = key(env.KRX_API_KEY);
-  const tiingo = key(env.TIINGO_API_KEY);
-  const fx = key(env.KOREAEXIM_API_KEY);
+  const krx = key(env['KRX_API_KEY']);
+  const tiingo = key(env['TIINGO_API_KEY']);
+  const fx = key(env['KOREAEXIM_API_KEY']);
   return {
     krx: krx ? krxSource(krx) : undefined,
     tiingo: tiingo ? tiingoSource(tiingo) : undefined,
@@ -52,6 +52,6 @@ export function sourcesFromEnv(
 
 /** #305 The live price source: the fake with PRICE_SOURCE=fake (not in production), else KIS when its keys are set. */
 export function liveSourceFromEnv(env: NodeJS.ProcessEnv = process.env): KisSource | undefined {
-  if (env.PRICE_SOURCE?.trim() === 'fake' && env.NODE_ENV !== 'production') return fakeKis();
+  if (env['PRICE_SOURCE']?.trim() === 'fake' && env['NODE_ENV'] !== 'production') return fakeKis();
   return kisFromEnv(env);
 }

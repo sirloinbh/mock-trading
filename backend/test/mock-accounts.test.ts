@@ -45,7 +45,7 @@ for (const { label, body, error } of invalid) {
       await withApi(noDb, async (call) => {
         const response = await call(path, { method: 'POST', body });
         assert.equal(response.status, 400);
-        assert.deepEqual({ error: response.data.error }, { error });
+        assert.deepEqual({ error: response.data['error'] }, { error });
       });
     });
   }

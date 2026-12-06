@@ -64,12 +64,12 @@ test('shows the orders on a timeline by day, each with its notes and a result ba
   expect(items).toHaveLength(3);
   expect(items[0]).toHaveTextContent('Realized -₩1,234');
   expect(items[1]).toHaveTextContent('If sold at the latest close +₩20,000');
-  expect(within(items[1]).getByLabelText('Why I placed this order')).toHaveValue(
+  expect(within(items[1]!).getByLabelText('Why I placed this order')).toHaveValue(
     'Earnings look strong',
   );
-  expect(within(items[1]).getByLabelText('Looking back')).toHaveValue('Too early to judge');
+  expect(within(items[1]!).getByLabelText('Looking back')).toHaveValue('Too early to judge');
   expect(items[2]).toHaveTextContent('No result yet (no saved close)');
-  expect(within(items[2]).getByLabelText('Why I placed this order')).toHaveValue('');
+  expect(within(items[2]!).getByLabelText('Why I placed this order')).toHaveValue('');
 });
 
 test('orders of different days sit under their own day heading (#40)', async () => {
@@ -87,7 +87,7 @@ test('orders of different days sit under their own day heading (#40)', async () 
 test('a note edited in place saves once when the field loses focus and shows Saved (#40)', async () => {
   renderWithQuery(<MockJournal accountId={7} />);
   const day = await screen.findByRole('region', { name: '2026-11-09' });
-  const item = within(within(day).getAllByRole('listitem')[2]);
+  const item = within(within(day).getAllByRole('listitem')[2]!);
   const field = item.getByLabelText('Looking back');
   fireEvent.change(field, { target: { value: 'Worked out' } });
   fireEvent.blur(field);
@@ -108,15 +108,15 @@ test('a note edited in place saves once when the field loses focus and shows Sav
 test('a field left unchanged sends nothing on blur', async () => {
   renderWithQuery(<MockJournal accountId={7} />);
   const field = (await screen.findAllByLabelText('Why I placed this order'))[1];
-  fireEvent.blur(field);
+  fireEvent.blur(field!);
   expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
 });
 
 test('does not send a note over the limit', async () => {
   renderWithQuery(<MockJournal accountId={7} />);
   const field = (await screen.findAllByLabelText('Why I placed this order'))[2];
-  fireEvent.change(field, { target: { value: 'x'.repeat(1001) } });
-  fireEvent.blur(field);
+  fireEvent.change(field!, { target: { value: 'x'.repeat(1001) } });
+  fireEvent.blur(field!);
   expect(await screen.findByText(/Keep each note to 1,000 characters or fewer/)).toBeTruthy();
   expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
 });
@@ -133,8 +133,8 @@ test('a refused save shows the reason on that field (#40)', async () => {
   );
   renderWithQuery(<MockJournal accountId={7} />);
   const field = (await screen.findAllByLabelText('Looking back'))[2];
-  fireEvent.change(field, { target: { value: 'Worked out' } });
-  fireEvent.blur(field);
+  fireEvent.change(field!, { target: { value: 'Worked out' } });
+  fireEvent.blur(field!);
   expect(await screen.findByText('Order not found')).toHaveAttribute('role', 'alert');
 });
 

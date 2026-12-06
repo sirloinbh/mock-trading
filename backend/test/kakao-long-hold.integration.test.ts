@@ -29,11 +29,11 @@ test('the long hold question message against the real database', { skip: !url },
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', 'Samsung Electronics', 'stock', 'KRW', true) RETURNING id`,
     );
-    securityId = Number(security.rows[0].id);
+    securityId = Number(security.rows[0]!.id);
     const account = await pool.query<{ id: string }>(
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw, fee_rate) VALUES (10000000, 10000000, 0.00015) RETURNING id',
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(account.rows[0]!.id);
   };
   /** A long hold of 20 shares bought on 2026-11-24 at 70,100 (₩1,402,000). */
   const longHold = async () => {
@@ -47,9 +47,9 @@ test('the long hold question message against the real database', { skip: !url },
       `INSERT INTO mock_positions (account_id, security_id, buy_order_id, quantity, strategy, strategy_chosen_at,
          strategy_source, opened_at)
        VALUES ($1, $2, $3, 20, 'long_hold', now(), 'web', '2026-11-24T10:00:00+09:00') RETURNING id`,
-      [accountId, securityId, order.rows[0].id],
+      [accountId, securityId, order.rows[0]!.id],
     );
-    return Number(made.rows[0].id);
+    return Number(made.rows[0]!.id);
   };
   const wire = (
     messenger: ReturnType<typeof fakeMessenger>,
@@ -82,7 +82,7 @@ test('the long hold question message against the real database', { skip: !url },
     await wire(messenger, '2026-11-25 08:30', live).handler({}, {} as never);
     assert.equal(messenger.sent.length, 1);
     assert.equal(
-      messenger.sent[0].text,
+      messenger.sent[0]!['text'],
       'Keep or sell Samsung Electronics (005930)?\n20 sh, last ₩77,110, +10.00%\nReply 유지 or 매도. No answer by 15:00 means keep.',
     );
     await wire(messenger, '2026-11-25 08:31', live).handler({}, {} as never);
@@ -107,14 +107,14 @@ test('the long hold question message against the real database', { skip: !url },
         lines,
       ).handler({}, {} as never);
       // 20 × 68,000 = 1,360,000 against 1,402,000 is -3.00%.
-      assert.match(String(messenger.sent[0].text), /20 sh, last ₩68,000, -3\.00%/);
-      assert.equal(lines[0].event, 'kakao_long_hold_quote_failed');
+      assert.match(String(messenger.sent[0]!['text']), /20 sh, last ₩68,000, -3\.00%/);
+      assert.equal(lines[0]!['event'], 'kakao_long_hold_quote_failed');
 
       await reset();
       await longHold();
       const bare = fakeMessenger();
       await wire(bare, '2026-11-25 08:30').handler({}, {} as never);
-      assert.match(String(bare.sent[0].text), /20 sh, last ₩70,100, 0\.00%/);
+      assert.match(String(bare.sent[0]!['text']), /20 sh, last ₩70,100, 0\.00%/);
     },
   );
 
@@ -144,23 +144,23 @@ test('the long hold question message against the real database', { skip: !url },
          fx_rate, fx_date, amount_krw, fee_krw, cash_after_krw, fill_source)
        VALUES ($1, $2, $3, 'buy', 1, 100, 'USD', '2026-11-24', 1400, '2026-11-24', 140000, 21, 7000000, 'book')
        RETURNING id`,
-      [accountId, usd.rows[0].id, randomUUID()],
+      [accountId, usd.rows[0]!.id, randomUUID()],
     );
     const made = await pool.query<{ id: string }>(
       `INSERT INTO mock_positions (account_id, security_id, buy_order_id, quantity, strategy, strategy_chosen_at,
          strategy_source, opened_at)
        VALUES ($1, $2, $3, 1, 'long_hold', now(), 'web', '2026-11-24T10:00:00+09:00') RETURNING id`,
-      [accountId, usd.rows[0].id, order.rows[0].id],
+      [accountId, usd.rows[0]!.id, order.rows[0]!.id],
     );
     const messenger = fakeMessenger();
     const lines: Record<string, unknown>[] = [];
     // The dollar position is skipped (its price is not won); the Korean one is still asked.
     await wire(messenger, '2026-11-25 08:30', undefined, lines).handler({}, {} as never);
     assert.equal(messenger.sent.length, 1);
-    assert.match(String(messenger.sent[0].text), /Samsung Electronics/);
+    assert.match(String(messenger.sent[0]!['text']), /Samsung Electronics/);
     assert.deepEqual(
-      lines.map((line) => [line.event, line.positionId]),
-      [['kakao_long_hold_notify_skipped', Number(made.rows[0].id)]],
+      lines.map((line) => [line['event'], line['positionId']]),
+      [['kakao_long_hold_notify_skipped', Number(made.rows[0]!.id)]],
     );
   });
 });

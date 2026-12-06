@@ -71,7 +71,7 @@ function whole(value: unknown) {
 
 /** The current price in an inquire-price answer (`output.stck_prpr`), or null when it is not a won price. */
 function priceOf(body: unknown) {
-  return whole(((body as Body | null)?.output as Body | undefined)?.stck_prpr);
+  return whole(((body as Body | null)?.['output'] as Body | undefined)?.['stck_prpr']);
 }
 
 function readLevels(output: Body, priceKey: string, quantityKey: string): Level[] {
@@ -98,7 +98,7 @@ export function parseQuote(
   readAt: Date,
 ): LiveQuote {
   const price = priceOf(priceBody);
-  const output = (bookBody as Body | null)?.output1 as Body | undefined;
+  const output = (bookBody as Body | null)?.['output1'] as Body | undefined;
   if (price === null || !output || typeof output !== 'object') {
     throw new KisError('unavailable', 'The KIS answer is not in the expected format');
   }
@@ -112,14 +112,14 @@ export function parseQuote(
 
 /** The days of a KIS holiday-check answer (`output` rows with bass_dt and opnd_yn); rows it cannot read are skipped. */
 export function parseCalendar(body: unknown): CalendarDay[] {
-  const rows = (body as Body | null)?.output;
+  const rows = (body as Body | null)?.['output'];
   if (!Array.isArray(rows)) {
     throw new KisError('unavailable', 'The KIS answer is not in the expected format');
   }
   const days: CalendarDay[] = [];
   for (const row of rows as Body[]) {
-    const raw = text(row?.bass_dt);
-    const flag = text(row?.opnd_yn);
+    const raw = text(row?.['bass_dt']);
+    const flag = text(row?.['opnd_yn']);
     if (!/^\d{8}$/.test(raw) || (flag !== 'Y' && flag !== 'N')) continue;
     days.push({
       date: `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`,
@@ -131,7 +131,7 @@ export function parseCalendar(body: unknown): CalendarDay[] {
 
 /** Maps an error answer (rt_cd other than "0") or an HTTP failure to a KisError. */
 function errorOf(status: number, body: unknown): KisError {
-  const code = text((body as Body | null)?.msg_cd);
+  const code = text((body as Body | null)?.['msg_cd']);
   // EGW00201: calls per second exceeded. EGW00103/00105: app key or secret not valid. EGW00121/00122: bad
   // token request. Anything else is a failure worth retrying later.
   if (status === 429 || code === 'EGW00201') {
@@ -187,8 +187,8 @@ export function kisSource(options: Options): KisSource {
       }),
     });
     const data = (body ?? {}) as Body;
-    const value = text(data.access_token);
-    const seconds = Number(data.expires_in);
+    const value = text(data['access_token']);
+    const seconds = Number(data['expires_in']);
     if (status !== 200 || !value || !Number.isFinite(seconds)) throw errorOf(status, body);
     return { value, expiresAt: now().getTime() + seconds * 1000 };
   }
@@ -233,11 +233,11 @@ export function kisSource(options: Options): KisSource {
     });
     const data = (body ?? {}) as Body;
     // EGW00123: the token expired early. Drop it and ask once more with a new one.
-    if (text(data.msg_cd) === 'EGW00123' && retry) {
+    if (text(data['msg_cd']) === 'EGW00123' && retry) {
       token = undefined;
       return getWith(path, trId, query, false);
     }
-    if (status !== 200 || text(data.rt_cd) !== '0') throw errorOf(status, body);
+    if (status !== 200 || text(data['rt_cd']) !== '0') throw errorOf(status, body);
     return data;
   }
 
@@ -285,7 +285,7 @@ export function kisSource(options: Options): KisSource {
 
 /** The real source when KIS_APP_KEY and KIS_APP_SECRET are both set, otherwise undefined (no live prices). */
 export function kisFromEnv(env: NodeJS.ProcessEnv = process.env): KisSource | undefined {
-  const appKey = env.KIS_APP_KEY?.trim();
-  const appSecret = env.KIS_APP_SECRET?.trim();
+  const appKey = env['KIS_APP_KEY']?.trim();
+  const appSecret = env['KIS_APP_SECRET']?.trim();
   return appKey && appSecret ? kisSource({ appKey, appSecret }) : undefined;
 }

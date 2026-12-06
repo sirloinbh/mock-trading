@@ -8,7 +8,7 @@ import { listJournal, listOrders, placeOrder, previewOrder, saveNotes } from './
 /** Routes under `/api/mock/accounts/:accountId/orders`; the account id is read once by `readAccountId` (#28). */
 export function mockOrdersRouter(pool: Pool, today: () => string) {
   const router = Router({ mergeParams: true });
-  const accountOf = (res: { locals: Record<string, unknown> }) => res.locals.accountId as number;
+  const accountOf = (res: { locals: Record<string, unknown> }) => res.locals['accountId'] as number;
 
   router.get('/', async (req, res) => {
     res.json(await listOrders(pool, accountOf(res), historyQuery.parse(req.query)));

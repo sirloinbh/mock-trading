@@ -80,7 +80,7 @@ test('a buy shows which close it fills at, then fills once and reports the new c
   expect(dialog).toHaveTextContent('Fills at the Nov 6 close of ₩70,600');
   expect(dialog).toHaveTextContent('Fill amount ₩706,000 · fee ₩0');
   expect(dialog).toHaveTextContent('Cash after order ₩9,294,000');
-  expect(requests[1].url).toBe(
+  expect(requests[1]!.url).toBe(
     '/api/mock/accounts/7/orders/preview?securityId=1&side=buy&quantity=10',
   );
 
@@ -91,7 +91,7 @@ test('a buy shows which close it fills at, then fills once and reports the new c
     ),
   ).toHaveAttribute('role', 'status');
   expect(posts()).toHaveLength(1);
-  const { requestKey, ...rest } = posts()[0].body!;
+  const { requestKey, ...rest } = posts()[0]!.body!;
   expect(rest).toEqual({
     securityId: 1,
     side: 'buy',
@@ -117,7 +117,7 @@ test('a note typed with the order is sent trimmed and cleared after the fill (#2
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy' }));
   await screen.findByText(/Bought 10 shares/);
-  expect(posts()[0].body).toMatchObject({ note: 'Earnings look strong' });
+  expect(posts()[0]!.body).toMatchObject({ note: 'Earnings look strong' });
   expect(screen.getByLabelText('Why this order (optional)')).toHaveValue('');
 });
 
@@ -143,7 +143,7 @@ test('a US sale shows the rate and a delayed close, and sends side sell', async 
   expect(dialog).toHaveTextContent('Selling 3 of the 3 shares held');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Sell' }));
   await screen.findByText(/(Bought|Sold) \d+ shares/);
-  expect(posts()[0].body?.side).toBe('sell');
+  expect(posts()[0]!.body?.['side']).toBe('sell');
 });
 
 test('a bad quantity, no account and a refused preview never reach the order', async () => {
@@ -189,7 +189,7 @@ test('a lost connection keeps the request key for the retry; a refusal starts a 
   dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy' }));
   expect(await screen.findByText('Not enough cash')).toBeInTheDocument();
-  expect(posts()[1].body?.requestKey).toBe(posts()[0].body?.requestKey);
+  expect(posts()[1]!.body?.['requestKey']).toBe(posts()[0]!.body?.['requestKey']);
   // A refusal closes the dialog so the reason is visible.
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -197,7 +197,7 @@ test('a lost connection keeps the request key for the retry; a refusal starts a 
   dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy' }));
   await screen.findByText(/(Bought|Sold) \d+ shares/);
-  expect(posts()[2].body?.requestKey).not.toBe(posts()[0].body?.requestKey);
+  expect(posts()[2]!.body?.['requestKey']).not.toBe(posts()[0]!.body?.['requestKey']);
 });
 
 test('a 5xx after sending (e.g. a proxy timeout) is treated like a lost connection', async () => {
@@ -214,7 +214,7 @@ test('a 5xx after sending (e.g. a proxy timeout) is treated like a lost connecti
   // The retry goes with the same key.
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy' }));
   await screen.findByText(/Bought \d+ shares/);
-  expect(posts()[1].body?.requestKey).toBe(posts()[0].body?.requestKey);
+  expect(posts()[1]!.body?.['requestKey']).toBe(posts()[0]!.body?.['requestKey']);
   dialog = screen.queryByRole('dialog') as HTMLElement;
   expect(dialog).toBeNull();
 });
@@ -247,7 +247,7 @@ test('on plain HTTP (no crypto.randomUUID) the order key still comes from crypto
   const dialog = await screen.findByRole('dialog', { name: 'Buy 1 share of Samsung Electronics' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy' }));
   await vi.waitFor(() => expect(posts()).toHaveLength(1));
-  expect(posts()[0].body!.requestKey).toMatch(
+  expect(posts()[0]!.body!['requestKey']).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   );
 });

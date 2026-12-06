@@ -62,7 +62,7 @@ test('the pick message against the real database', { skip: !url }, async (t) => 
     const deps = wire(messenger, []);
     assert.equal((await runDailyPick(pool, deps, now)).status, 'picked');
     assert.equal(messenger.sent.length, 3);
-    const last = String(messenger.sent[2].text);
+    const last = String(messenger.sent[2]!['text']);
     // 142 shares at the best ask 70,100: 9,954,200 + fee 1,493.
     assert.match(last, /^Day trade or long hold\?/);
     assert.match(
@@ -105,7 +105,7 @@ test('the pick message against the real database', { skip: !url }, async (t) => 
     };
     const run = await runDailyPick(pool, throwing, now);
     assert.ok(run.status === 'picked' && run.buyError === null);
-    assert.ok(logged.some((line) => line.event === 'pick_notify_failed'));
+    assert.ok(logged.some((line) => line['event'] === 'pick_notify_failed'));
   });
 
   await t.test('two runs that overlap on one pick send the messages once', async () => {

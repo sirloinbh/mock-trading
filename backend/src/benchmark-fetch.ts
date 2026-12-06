@@ -26,10 +26,10 @@ const key = (value: string | undefined) => (value?.trim() ? value.trim() : undef
 export function baseRateSourceFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): BaseRateSource | undefined {
-  if (env.PRICE_SOURCE?.trim() === 'fake' && env.NODE_ENV !== 'production') {
+  if (env['PRICE_SOURCE']?.trim() === 'fake' && env['NODE_ENV'] !== 'production') {
     return fakeBaseRateSource();
   }
-  const ecos = key(env.ECOS_API_KEY);
+  const ecos = key(env['ECOS_API_KEY']);
   return ecos ? ecosBaseRateSource(ecos) : undefined;
 }
 

@@ -9,6 +9,6 @@ import { parseId } from '../standard/http.js';
  * without a database read.
  */
 export function readAccountId(_req: Request, res: Response, next: NextFunction, value: string) {
-  res.locals.accountId = parseId(value, 'mock account');
+  res.locals['accountId'] = parseId(value, 'mock account');
   next();
 }

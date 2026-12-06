@@ -19,7 +19,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     const result: Record<string, number> = {};
     for (const table of BACKUP_TABLES) {
       const { rows } = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`);
-      result[table] = Number(rows[0].n);
+      result[table] = Number(rows[0]!.n);
     }
     return result;
   };
@@ -30,7 +30,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', 'Samsung', 'stock', 'KRW', true) RETURNING id`,
     );
-    const securityId = Number(security.rows[0].id);
+    const securityId = Number(security.rows[0]!.id);
     await pool.query(
       `INSERT INTO security_prices (security_id, trade_date, close, currency, source)
        VALUES ($1, '2026-11-06', 70000, 'KRW', 'T')`,
@@ -39,7 +39,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     const account = await pool.query<{ id: string }>(
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw) VALUES (10000000, 10000000) RETURNING id',
     );
-    const accountId = Number(account.rows[0].id);
+    const accountId = Number(account.rows[0]!.id);
     let orderId = 0;
     await withApi(
       pool,
@@ -74,7 +74,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     );
     await pool.query(
       `INSERT INTO mock_position_questions (position_id, question_date) VALUES ($1, '2026-11-10')`,
-      [position.rows[0].id],
+      [position.rows[0]!.id],
     );
     await pool.query(
       `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
@@ -97,7 +97,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     await withApi(pool, async (call) => {
       const refused = await call('/api/backup');
       assert.equal(refused.status, 500);
-      assert.match(String(refused.data.error), /brand_new_table/);
+      assert.match(String(refused.data['error']), /brand_new_table/);
     });
   });
 
@@ -113,36 +113,36 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     ] as const) {
       assert.equal(before[table], 1, table);
     }
-    assert.equal(before.mock_snapshots, 1);
+    assert.equal(before['mock_snapshots'], 1);
     let file: Record<string, unknown> = {};
     await withApi(pool, async (call) => {
       const response = await call('/api/backup');
       assert.equal(response.status, 200);
       file = response.data;
     });
-    assert.equal(file.app, 'mock-trading');
-    const exported = file.tables as Record<string, unknown[]>;
-    for (const table of BACKUP_TABLES) assert.equal(exported[table].length, before[table], table);
+    assert.equal(file['app'], 'mock-trading');
+    const exported = file['tables'] as Record<string, unknown[]>;
+    for (const table of BACKUP_TABLES) assert.equal(exported[table]!.length, before[table], table);
 
     await resetDatabase(pool);
     await withApi(pool, async (call) => {
       const restored = await call('/api/backup/restore', { method: 'POST', body: file });
       assert.equal(restored.status, 200);
-      assert.deepEqual(restored.data.restored, before);
+      assert.deepEqual(restored.data['restored'], before);
     });
     assert.deepEqual(await counts(), before);
     // The restored data is the same data, row for row.
     await withApi(pool, async (call) => {
       const again = await call('/api/backup');
-      assert.deepEqual(again.data.tables as unknown, exported);
+      assert.deepEqual(again.data['tables'] as unknown, exported);
     });
     // New rows continue after the restored ids.
     const next = await pool.query<{ id: string }>(
       'INSERT INTO mock_accounts (initial_cash_krw, cash_krw, closed_at) VALUES (10000000, 10000000, now()) RETURNING id',
     );
     assert.ok(
-      Number(next.rows[0].id) >
-        Math.max(...(exported.mock_accounts as { id: number }[]).map((r) => r.id)),
+      Number(next.rows[0]!.id) >
+        Math.max(...(exported['mock_accounts'] as { id: number }[]).map((r) => r.id)),
     );
   });
 
@@ -155,7 +155,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
         file = (await call('/api/backup')).data;
         const occupied = await call('/api/backup/restore', { method: 'POST', body: file });
         assert.equal(occupied.status, 409);
-        assert.match(String(occupied.data.error), /empty database/);
+        assert.match(String(occupied.data['error']), /empty database/);
       });
       await resetDatabase(pool);
       await withApi(pool, async (call) => {
@@ -164,7 +164,7 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
           body: { ...file, migration: '999_future.sql' },
         });
         assert.equal(newer.status, 409);
-        assert.match(String(newer.data.error), /newer version/);
+        assert.match(String(newer.data['error']), /newer version/);
         const wrongApp = await call('/api/backup/restore', {
           method: 'POST',
           body: { ...file, app: 'something-else' },
@@ -173,15 +173,15 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
         const broken = await call('/api/backup/restore', { method: 'POST', body: { hello: 1 } });
         assert.equal(broken.status, 400);
         // A row the tables refuse is a 400 and nothing is stored.
-        const tables = file.tables as Record<string, Record<string, unknown>[]>;
+        const tables = file['tables'] as Record<string, Record<string, unknown>[]>;
         const bad = {
           ...file,
-          tables: { ...tables, mock_accounts: [{ ...tables.mock_accounts[0], cash_krw: -5 }] },
+          tables: { ...tables, mock_accounts: [{ ...tables['mock_accounts']![0], cash_krw: -5 }] },
         };
         const refused = await call('/api/backup/restore', { method: 'POST', body: bad });
         assert.equal(refused.status, 400);
       });
-      assert.equal((await counts()).mock_accounts, 0);
+      assert.equal((await counts())['mock_accounts'], 0);
     },
   );
 });

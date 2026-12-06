@@ -47,12 +47,12 @@ test('the day trade sale message against the real database', { skip: !url }, asy
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', 'Samsung Electronics', 'stock', 'KRW', true) RETURNING id`,
     );
-    securityId = Number(security.rows[0].id);
+    securityId = Number(security.rows[0]!.id);
     const account = await pool.query<{ id: string }>(
       `INSERT INTO mock_accounts (initial_cash_krw, cash_krw, fee_rate)
        VALUES (10000000, 10000000, '0.00015') RETURNING id`,
     );
-    accountId = Number(account.rows[0].id);
+    accountId = Number(account.rows[0]!.id);
   };
   const open = async (kis: KisSource) => {
     const bought = await buyAllIn(pool, kis, today, accountId, {
@@ -60,8 +60,8 @@ test('the day trade sale message against the real database', { skip: !url }, asy
       requestKey: randomUUID(),
       expectedAsk: '70100',
     });
-    await chooseStrategy(pool, bought.position.id, 'day_trade', 'web');
-    return bought.position.id;
+    await chooseStrategy(pool, bought.position!.id, 'day_trade', 'web');
+    return bought.position!.id;
   };
   const wire = (kis: KisSource, messenger: ReturnType<typeof fakeMessenger>) => {
     const notifier = createNotifier(messenger, {
@@ -94,7 +94,7 @@ test('the day trade sale message against the real database', { skip: !url }, asy
     await queue.handler({}, {} as never);
     // 142 shares sold at 73,605: net gain 473,745 (4.76%), and with no other holding the capital is the cash.
     assert.equal(
-      messenger.sent[0].text,
+      messenger.sent[0]!['text'],
       'Take profit: sold Samsung Electronics (005930)\n142 sh at ₩73,605\nNet gain: ₩473,745 (+4.76%)\nCapital: ₩10,473,745',
     );
     assert.equal(messenger.sent.length, 1);
@@ -116,8 +116,8 @@ test('the day trade sale message against the real database', { skip: !url }, asy
       'SELECT closed_at, exit_reason FROM mock_positions WHERE id = $1',
       [id],
     );
-    assert.notEqual(rows[0].closed_at, null);
-    assert.equal(rows[0].exit_reason, 'stop_loss');
+    assert.notEqual(rows[0]!.closed_at, null);
+    assert.equal(rows[0]!.exit_reason, 'stop_loss');
   });
 
   await t.test('a stop loss sale is sent with the loss and a capital below the start', async () => {
@@ -131,10 +131,10 @@ test('the day trade sale message against the real database', { skip: !url }, asy
     await queue.handler({}, {} as never);
     assert.equal(messenger.sent.length, 1);
     assert.match(
-      String(messenger.sent[0].text),
+      String(messenger.sent[0]!['text']),
       /^Stop loss: sold Samsung Electronics \(005930\)\n142 sh at ₩67,997\nNet gain: -₩/,
     );
-    assert.match(String(messenger.sent[0].text), /\nCapital: ₩9,\d{3},\d{3}$/);
+    assert.match(String(messenger.sent[0]!['text']), /\nCapital: ₩9,\d{3},\d{3}$/);
   });
 
   await t.test(
@@ -172,7 +172,7 @@ test('the day trade sale message against the real database', { skip: !url }, asy
         (line) => void lines.push(line),
       );
       assert.equal(messenger.sent.length, 0);
-      assert.equal(lines[0].event, 'kakao_day_trade_notify_skipped');
+      assert.equal(lines[0]!['event'], 'kakao_day_trade_notify_skipped');
     },
   );
 });

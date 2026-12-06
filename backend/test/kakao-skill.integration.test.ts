@@ -256,7 +256,7 @@ test('KakaoTalk chatbot commands against the real database', { skip: !url }, asy
     });
     assert.equal(answer.status, 200);
     assert.match(textOf(answer), /Something went wrong/);
-    assert.ok(lines.some((line) => line.event === 'kakao_skill_error'));
+    assert.ok(lines.some((line) => line['event'] === 'kakao_skill_error'));
   });
 
   await t.test('a command slower than the limit answers before Kakao gives up', async () => {
