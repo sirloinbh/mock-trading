@@ -8,7 +8,17 @@ Mock Trading lets one person try investment decisions with no real money: place 
 
 ## Screenshots
 
-Screenshots are made from fake seed data by CI and will be added under `docs/screenshots/` when the screenshots workflow is turned on for this app (#1304).
+Taken by CI from fake seed data (desktop and phone, dark and light themes); no real account data appears in them.
+
+| Overview (dark)                                               | Overview (light)                                                |
+| ------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![Overview, dark](docs/screenshots/overview-desktop-dark.png) | ![Overview, light](docs/screenshots/overview-desktop-light.png) |
+
+| Mock trading (dark)                                                   | Mock trading (light)                                                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Mock trading, dark](docs/screenshots/mock-trading-desktop-dark.png) | ![Mock trading, light](docs/screenshots/mock-trading-desktop-light.png) |
+
+On a phone: [overview](docs/screenshots/overview-phone-dark.png), [mock trading](docs/screenshots/mock-trading-phone-dark.png).
 
 ## Demo
 
