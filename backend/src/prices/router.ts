@@ -31,6 +31,13 @@ export const searchQuery = z.object({
     .max(40, 'The search term must be 40 characters or fewer'),
 });
 
+export const closesQuery = z.object({
+  from: z.iso.date({ error: 'Enter the start date as YYYY-MM-DD' }).optional(),
+});
+
+/** The most stored closes one answer holds: a bit over two years of trading days. */
+const closesLimit = 600;
+
 type SecurityRow = {
   id: number;
   market: string;
@@ -139,6 +146,31 @@ export function pricesRouter(pool: Pool, { sources, today, now, log }: Options) 
       fx,
     };
   };
+
+  // #38 The stored daily closes of one security, oldest first, from `from` (default: all, newest
+  // ${closesLimit}). Only the close is stored (no open, high or low), so this is a line, not candles. Days
+  // without a stored close are simply absent: the screen marks the gaps, nothing is filled in here.
+  router.get('/securities/:id/closes', async (req, res) => {
+    const id = parseId(req.params.id, 'security');
+    const { from } = closesQuery.parse(req.query);
+    const security = await pool.query<{ currency: 'KRW' | 'USD' }>(
+      'SELECT currency FROM securities WHERE id = $1',
+      [id],
+    );
+    if (!security.rows[0]) throw new HttpError(404, 'Security not found');
+    const { rows } = await pool.query<{ trade_date: string; close: string }>(
+      `SELECT trade_date, close::text AS close FROM (
+         SELECT trade_date, close FROM security_prices
+         WHERE security_id = $1 AND ($2::date IS NULL OR trade_date >= $2::date)
+         ORDER BY trade_date DESC LIMIT ${closesLimit}
+       ) newest ORDER BY trade_date`,
+      [id, from ?? null],
+    );
+    res.json({
+      currency: security.rows[0].currency,
+      closes: rows.map((row) => ({ date: row.trade_date, close: row.close })),
+    });
+  });
 
   // #98 Reading a detail never calls a quote source or tracks the security: a link preview or a crawler
   // walking ids must not spend the Tiingo plan. The screen opens a detail with the POST below.
