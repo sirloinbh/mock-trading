@@ -204,3 +204,26 @@ test('a bottom tab bar reserves its room under md in the content column, and the
   expect(column()).not.toHaveClass('max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
   expect(footer()).not.toHaveClass('max-md:pb-4');
 });
+
+test('group headings label runs of items in the sidebar and the menu sheet, and a flat list has none (#262)', () => {
+  const grouped: NavItem[] = [
+    { to: '/', label: 'Overview', icon: HomeIcon, group: 'Do' },
+    { to: '/journal', label: 'Journal', icon: DayLogIcon, group: 'Do' },
+    { to: '/plan', label: 'Plan', group: 'Plan' },
+  ];
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AppShell appName="Sample App" nav={grouped}>
+        <h1>Page</h1>
+      </AppShell>
+    </MemoryRouter>,
+  );
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  expect(within(within(menu).getByRole('group', { name: 'Do' })).getAllByRole('link')).toHaveLength(2);
+  expect(within(within(menu).getByRole('group', { name: 'Plan' })).getByRole('link', { name: 'Plan' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+  expect(within(screen.getByRole('dialog', { name: 'Sample App' })).getByRole('group', { name: 'Do' })).toBeInTheDocument();
+  cleanup();
+  renderAt('/');
+  expect(screen.queryByRole('group')).toBeNull();
+});

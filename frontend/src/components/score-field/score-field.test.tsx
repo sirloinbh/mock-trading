@@ -83,3 +83,33 @@ test('a disabled field disables every radio, and the choices keep the touch heig
     'cursor-pointer',
   );
 });
+
+test('valueLabels name each value and are part of the radio name (#271)', () => {
+  render(
+    <ScoreField
+      label="Mood"
+      value={null}
+      onChange={() => {}}
+      min={1}
+      max={3}
+      valueLabels={['Poor', 'Fair', 'Good']}
+    />,
+  );
+  expect(screen.getByRole('radio', { name: '3 Good' })).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: '1 Poor' })).toBeInTheDocument();
+});
+
+test('a value without a text shows only its number', () => {
+  render(
+    <ScoreField
+      label="Mood"
+      value={null}
+      onChange={() => {}}
+      min={1}
+      max={3}
+      valueLabels={['Poor']}
+    />,
+  );
+  expect(screen.getByRole('radio', { name: '1 Poor' })).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: '2' })).toBeInTheDocument();
+});

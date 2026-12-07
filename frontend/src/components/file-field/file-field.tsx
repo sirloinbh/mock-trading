@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/file-field/
-import type * as React from 'react';
+import * as React from 'react';
 
 import { cn } from '../../lib/utils';
 
@@ -7,6 +7,8 @@ import { cn } from '../../lib/utils';
 // language (same reason as DateField, #1138). The real <input type="file"> stays in the page for the keyboard and
 // screen readers: it is visually hidden, Enter and Space on it open the picker, and the button shows the focus ring.
 // `onFiles` gets the chosen files, and the input is cleared right after, so choosing the same file again still fires.
+// With `showFileName` the chosen names stay visible beside the button (#270), announced politely; the field is then
+// wrapped in a span, so without the prop the markup is unchanged.
 function FileField({
   children = 'Choose file',
   onFiles,
@@ -14,12 +16,16 @@ function FileField({
   multiple,
   disabled,
   className,
+  showFileName,
   ...props
 }: Omit<React.ComponentProps<'input'>, 'type' | 'onChange' | 'children'> & {
   children?: React.ReactNode | undefined;
+  /** Show the name of the chosen file (or "N files") beside the button. */
+  showFileName?: boolean | undefined;
   onFiles: (files: File[]) => void;
 }) {
-  return (
+  const [names, setNames] = React.useState<string[]>([]);
+  const field = (
     <label
       data-slot="file-field"
       className={cn(
@@ -37,11 +43,28 @@ function FileField({
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = '';
-          if (files.length > 0) onFiles(files);
+          if (files.length > 0) {
+            setNames(files.map((file) => file.name));
+            onFiles(files);
+          }
         }}
       />
       {children}
     </label>
+  );
+  if (!showFileName) return field;
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-3">
+      {field}
+      <span
+        data-slot="file-field-name"
+        role="status"
+        title={names.join(', ')}
+        className="min-w-0 text-body-sm break-all text-muted-foreground"
+      >
+        {names.length === 0 ? '' : names.length === 1 ? names[0] : `${names.length} files`}
+      </span>
+    </span>
   );
 }
 

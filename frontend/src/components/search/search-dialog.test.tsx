@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/search/
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -178,4 +178,69 @@ test('no match says so and announces it', () => {
   fireEvent.change(searchBox(), { target: { value: 'zzz' } });
   expect(screen.getByRole('status', { name: '' })).toHaveTextContent('No results');
   expect(screen.getByText(/No results for/)).toBeInTheDocument();
+});
+
+function openSearch() {
+  fireEvent.click(screen.getByRole('button', { name: 'Search this app' }));
+}
+
+test('highlight marks the query words in titles; without it there are no marks', () => {
+  const pages = [{ title: 'Reading history', path: '/history' }];
+  renderShell({ pages, searchHighlight: true });
+  openSearch();
+  fireEvent.change(searchBox(), { target: { value: 'hist' } });
+  const marks = screen.getAllByText('hist', { selector: 'mark' });
+  expect(marks).toHaveLength(1);
+  expect(screen.getByRole('option', { name: 'Reading history' })).toBeInTheDocument();
+  cleanup();
+  renderShell({ pages });
+  openSearch();
+  fireEvent.change(searchBox(), { target: { value: 'hist' } });
+  expect(document.querySelector('mark')).toBeNull();
+});
+
+test('highlight also marks the snippet of a content result', async () => {
+  vi.useFakeTimers();
+  const searchContent = vi.fn(() =>
+    Promise.resolve([
+      { title: 'Note', href: '/n/1', kind: 'content' as const, snippet: 'a quiet morning' },
+    ]),
+  );
+  renderShell({ searchContent, searchHighlight: true });
+  openSearch();
+  fireEvent.change(searchBox(), { target: { value: 'quiet' } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(screen.getByText('quiet', { selector: 'mark' })).toBeInTheDocument();
+});
+
+test('recent searches are saved when a result is opened, shown while the box is empty, and can be removed or cleared', () => {
+  window.localStorage.clear();
+  renderShell({ searchRecentKey: 'test:search' });
+  openSearch();
+  expect(screen.queryByRole('region', { name: 'Recent searches' })).toBeNull();
+  fireEvent.change(searchBox(), { target: { value: 'journal' } });
+  fireEvent.keyDown(searchBox(), { key: 'Enter' });
+  expect(window.localStorage.getItem('test:search')).toBe('["journal"]');
+  openSearch();
+  const recent = screen.getByRole('region', { name: 'Recent searches' });
+  fireEvent.click(screen.getByRole('button', { name: 'journal' }));
+  expect(searchBox()).toHaveValue('journal');
+  expect(screen.queryByRole('region', { name: 'Recent searches' })).toBeNull();
+  fireEvent.change(searchBox(), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Remove journal' }));
+  expect(window.localStorage.getItem('test:search')).toBe('[]');
+  expect(recent).toBeDefined();
+});
+
+test('without a recentKey nothing is saved or shown', () => {
+  window.localStorage.clear();
+  renderShell();
+  openSearch();
+  fireEvent.change(searchBox(), { target: { value: 'journal' } });
+  fireEvent.keyDown(searchBox(), { key: 'Enter' });
+  expect(window.localStorage.length).toBe(0);
+  openSearch();
+  expect(screen.queryByRole('region', { name: 'Recent searches' })).toBeNull();
 });
