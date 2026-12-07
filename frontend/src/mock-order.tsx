@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { noteLimit } from '../../shared/contract';
 import { Button } from './components/ui/button';
@@ -45,6 +45,11 @@ type Ready = Preview & {
   feeKrw: number;
   cashAfterKrw: number;
 };
+// #80 The preview as the quantity changes, for the sticky bar: nothing is saved and no key is made.
+type Live =
+  { status: 'loading' } | { status: 'ready'; data: Ready } | { status: 'problem'; message: string };
+const liveDelayMs = 400;
+
 type Placed = { order: { priceDate: string }; cashKrw: number };
 
 const sideNames: Record<Side, string> = { buy: 'Buy', sell: 'Sell' };
@@ -113,6 +118,7 @@ export function MockOrder({
     quantity: string;
     data: Ready;
   }>();
+  const [live, setLive] = useState<Live>();
   const [busy, setBusy] = useState(false);
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
@@ -124,6 +130,45 @@ export function MockOrder({
   // One key per order: kept while the same order is retried (also after closing the dialog, in case the
   // answer to a filled order was lost), replaced once it filled, was refused or the order changed.
   const requestKey = useRef<{ order: string; key: string } | undefined>(undefined);
+
+  // While the quantity is valid, the preview is fetched after a pause, one at a time: a newer quantity
+  // (or leaving the screen) drops the answer of the older one.
+  useEffect(() => {
+    const parsed = parseQuantity(quantity);
+    if ('message' in parsed) {
+      setLive(undefined);
+      return;
+    }
+    let current = true;
+    setLive({ status: 'loading' });
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const { account } = await requestJson<{ account: { id: number } | null }>(
+            '/api/mock/accounts',
+          );
+          if (!account) throw new Error('no account');
+          const data = await requestJson<Preview>(
+            `/api/mock/accounts/${account.id}/orders/preview?securityId=${securityId}&side=${side}&quantity=${parsed.quantity}`,
+          );
+          if (!current) return;
+          const ready = readyOf(data);
+          setLive(
+            ready
+              ? { status: 'ready', data: ready }
+              : { status: 'problem', message: data.problem ?? 'No close price to fill at yet' },
+          );
+        } catch {
+          // The Review order step shows the reason; the bar just stays quiet.
+          if (current) setLive(undefined);
+        }
+      })();
+    }, liveDelayMs);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [quantity, side, securityId]);
 
   const check = async (event: FormEvent) => {
     event.preventDefault();
@@ -313,7 +358,20 @@ export function MockOrder({
         </div>
         {/* #36: on a phone the button stays above the tab bar while the note is typed. It stays enabled while
             checking so focus is kept; `busy` ignores a second press. */}
-        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] -mx-1 border-t bg-background px-1 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0">
+        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] -mx-1 flex flex-col gap-2 border-t bg-background px-1 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0">
+          {/* #80 The amounts of the order, as the quantity changes. They come from the server's preview. */}
+          <p
+            role="status"
+            aria-live="polite"
+            data-testid="order-live"
+            className="text-body-sm text-muted-foreground"
+          >
+            {live?.status === 'loading' ? 'Checking the order…' : null}
+            {live?.status === 'ready'
+              ? `Fill ${formatWon(live.data.amountKrw)} · fee ${formatWon(live.data.feeKrw)} · cash after ${formatWon(live.data.cashAfterKrw)}`
+              : null}
+            {live?.status === 'problem' ? live.message : null}
+          </p>
           <Button type="submit" aria-busy={busy || undefined} className="max-sm:w-full">
             {busy ? 'Checking…' : 'Review order'}
           </Button>

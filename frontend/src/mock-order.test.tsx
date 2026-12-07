@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { MockOrder } from './mock-order';
@@ -302,4 +302,51 @@ test('nothing held shows no Sell all button (#36)', () => {
   renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" heldQuantity="0" />);
   fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
   expect(screen.queryByRole('button', { name: /Sell all/ })).toBeNull();
+});
+
+test('the sticky bar shows the amounts as the quantity changes, without making an order (#80)', async () => {
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" />);
+  const bar = screen.getByTestId('order-live');
+  expect(bar).toHaveTextContent('');
+
+  fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value: '10' } });
+  expect(bar).toHaveTextContent('Checking the order…');
+  await waitFor(() =>
+    expect(bar).toHaveTextContent('Fill ₩706,000 · fee ₩0 · cash after ₩9,294,000'),
+  );
+  expect(requests.map((request) => request.url)).toEqual([
+    '/api/mock/accounts',
+    '/api/mock/accounts/7/orders/preview?securityId=1&side=buy&quantity=10',
+  ]);
+
+  // An invalid quantity clears the bar and asks for nothing.
+  fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value: '' } });
+  expect(bar).toHaveTextContent('');
+  expect(posts()).toHaveLength(0);
+});
+
+test('the sticky bar shows the problem when the cash is short or there is no close (#80)', async () => {
+  preview = { ...krwPreview, problem: 'Not enough cash for this order' };
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" />);
+  fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value: '1000' } });
+  await waitFor(() =>
+    expect(screen.getByTestId('order-live')).toHaveTextContent('Not enough cash for this order'),
+  );
+
+  preview = { ...krwPreview, price: null, priceDate: null, problem: null };
+  fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value: '2' } });
+  await waitFor(() =>
+    expect(screen.getByTestId('order-live')).toHaveTextContent('No close price to fill at yet'),
+  );
+});
+
+test('typing fast asks for the last quantity only (#80)', async () => {
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" />);
+  for (const value of ['1', '12', '123']) {
+    fireEvent.change(screen.getByLabelText('Quantity (shares)'), { target: { value } });
+  }
+  await waitFor(() => expect(screen.getByTestId('order-live')).toHaveTextContent('cash after'));
+  const previews = requests.filter((request) => request.url.includes('/preview'));
+  expect(previews).toHaveLength(1);
+  expect(previews[0]!.url).toContain('quantity=123');
 });
