@@ -14,6 +14,11 @@ export type NavItem = {
    * them, so one item can cover an area whose pages keep their own addresses. `/a` matches `/a` and `/a/b`, not `/ab`.
    */
   activePaths?: string[] | undefined;
+  /**
+   * Heading for a run of items. Neighbouring items with the same `group` share one heading in the sidebar and the menu
+   * sheet; items without a group stay a plain list. The bottom tab bar and the rail ignore it.
+   */
+  group?: string | undefined;
 };
 
 const isUnder = (pathname: string, path: string) =>

@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
 import type * as React from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { CurrentAppIcon } from '../../lib/apps';
@@ -44,9 +44,9 @@ function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavIt
   );
 }
 
-function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
+function NavItems({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
   return (
-    <ul className="flex flex-col gap-1 p-2">
+    <ul className="flex flex-col gap-1">
       {items.map((item) => (
         <li key={item.to}>
           <NavEntry {...item} onNavigate={onNavigate} />
@@ -56,11 +56,53 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => 
   );
 }
 
+// Neighbouring items with the same `group` form one run. An app without groups gets one plain run (the flat list).
+function runsOf(items: NavItem[]): { group: string | undefined; items: NavItem[] }[] {
+  const runs: { group: string | undefined; items: NavItem[] }[] = [];
+  for (const item of items) {
+    const last = runs[runs.length - 1];
+    if (last && last.group === item.group) last.items.push(item);
+    else runs.push({ group: item.group, items: [item] });
+  }
+  return runs;
+}
+
+function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
+  const runs = runsOf(items);
+  const idPrefix = useId();
+  if (runs.every((run) => run.group === undefined)) {
+    return (
+      <div className="p-2">
+        <NavItems items={items} onNavigate={onNavigate} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 p-2">
+      {runs.map((run, index) => {
+        const headingId = `${idPrefix}-group-${index}`;
+        return (
+          <div key={`${index}-${run.group ?? ''}`} role={run.group ? 'group' : undefined} aria-labelledby={run.group ? headingId : undefined}>
+            {run.group ? (
+              <p id={headingId} className="px-3 pb-1 text-caption font-medium text-muted-foreground">
+                {run.group}
+              </p>
+            ) : null}
+            <NavItems items={run.items} onNavigate={onNavigate} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function AppShell({
   appName,
   nav,
   pages,
   searchContent,
+  searchHighlight,
+  searchRecentKey,
   navigation = 'sidebar',
   actions,
   footer,
@@ -72,6 +114,10 @@ function AppShell({
   pages?: SearchPage[] | undefined;
   /** The app's own content search for the top bar search; it must stop when `signal` aborts. */
   searchContent?: SearchContent | undefined;
+  /** Mark the query words in the search results (#1486). */
+  searchHighlight?: boolean | undefined;
+  /** localStorage key for the search's recent searches, for example "study-log:search"; not set: none (#1486). */
+  searchRecentKey?: string | undefined;
   /**
    * `sidebar` (default): the sidebar from md, a menu sheet below it. `adaptive`: a bottom tab bar under md (768px), a
    * navigation rail from md up to xl (1280px) and the sidebar from xl; the menu sheet is the bar's "More" tab.
@@ -145,7 +191,7 @@ function AppShell({
           </div>
         </div>
       </header>
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} nav={nav} pages={pages} searchContent={searchContent}
+      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} nav={nav} pages={pages} searchContent={searchContent} highlight={searchHighlight} recentKey={searchRecentKey}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           searchOpener.current?.focus();

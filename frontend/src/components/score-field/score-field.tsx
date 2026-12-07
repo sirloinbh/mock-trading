@@ -8,6 +8,8 @@ import { scoreValues } from './score-values';
 // A rating on native radio buttons, so the browser gives arrow key movement, one tab stop and the announced state
 // ("3, radio button, 3 of 5"). `value` is the chosen number or null for "no rating"; Clear returns to null.
 // `lowLabel` and `highLabel` name the two ends ("Poor", "Great") and are read as the group's description.
+// `valueLabels` names every value in order ("Poor", "Fair", "Good"): the text sits under the number and is part of the
+// radio's name, so it reads "3 Good" (#271). A value without a text shows only its number.
 function ScoreField({
   label,
   value,
@@ -17,6 +19,7 @@ function ScoreField({
   step = 1,
   lowLabel,
   highLabel,
+  valueLabels,
   clearLabel = 'Clear',
   allowClear = true,
   disabled,
@@ -31,6 +34,8 @@ function ScoreField({
   step?: number | undefined;
   lowLabel?: string | undefined;
   highLabel?: string | undefined;
+  /** One text per value, in order from `min`. */
+  valueLabels?: readonly string[] | undefined;
   clearLabel?: string | undefined;
   allowClear?: boolean | undefined;
   disabled?: boolean | undefined;
@@ -48,22 +53,27 @@ function ScoreField({
     >
       <legend className="mb-1 text-body-sm font-medium">{label}</legend>
       <div className="flex flex-wrap items-center gap-2">
-        {scoreValues(min, max, step).map((n) => (
-          <label
-            key={n}
-            className="relative inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-md border border-input bg-background px-3 text-body-sm font-medium transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 pointer-coarse:min-h-12 pointer-coarse:min-w-12"
-          >
-            <input
-              type="radio"
-              name={group}
-              value={n}
-              checked={value === n}
-              onChange={() => onChange(n)}
-              className="absolute inset-0 cursor-pointer appearance-none rounded-md outline-none disabled:cursor-not-allowed"
-            />
-            <span>{n}</span>
-          </label>
-        ))}
+        {scoreValues(min, max, step).map((n, index) => {
+          const text = valueLabels?.[index];
+          return (
+            <label
+              key={n}
+              className="relative inline-flex min-h-10 min-w-10 cursor-pointer flex-col items-center justify-center rounded-md border border-input bg-background px-3 text-body-sm font-medium transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 pointer-coarse:min-h-12 pointer-coarse:min-w-12"
+            >
+              <input
+                type="radio"
+                name={group}
+                value={n}
+                aria-label={text ? `${n} ${text}` : undefined}
+                checked={value === n}
+                onChange={() => onChange(n)}
+                className="absolute inset-0 cursor-pointer appearance-none rounded-md outline-none disabled:cursor-not-allowed"
+              />
+              <span>{n}</span>
+              {text ? <span className="text-caption font-normal text-inherit">{text}</span> : null}
+            </label>
+          );
+        })}
         {allowClear && value !== null ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
             {clearLabel}

@@ -71,3 +71,19 @@ test('downloadBlob downloads data under the given name and releases the address'
   expect(revoke).toHaveBeenCalledWith('blob:test');
   expect(document.querySelector('a[download]')).toBeNull();
 });
+
+test('showFileName keeps the chosen name beside the button, "N files" for several, and nothing before a choice', () => {
+  render(<FileField onFiles={() => {}} showFileName multiple />);
+  const input = screen.getByLabelText<HTMLInputElement>('Choose file');
+  expect(screen.getByRole('status')).toHaveTextContent('');
+  pick(input, [new File(['{}'], 'backup.json')]);
+  expect(screen.getByRole('status')).toHaveTextContent('backup.json');
+  pick(input, [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')]);
+  expect(screen.getByRole('status')).toHaveTextContent('2 files');
+  expect(screen.getByRole('status')).toHaveAttribute('title', 'a.txt, b.txt');
+});
+
+test('without showFileName there is no name readout', () => {
+  render(<FileField onFiles={() => {}} />);
+  expect(screen.queryByRole('status')).toBeNull();
+});

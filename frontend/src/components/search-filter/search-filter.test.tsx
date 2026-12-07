@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 
 import { FilterChip } from './filter-chip';
 import { type SearchFilterGroup, SearchFilters } from './search-filters';
+import { SearchScopeTabs } from './search-scope-tabs';
 import { SearchSort } from './search-sort';
 
 test('FilterChip shows "label: value" and a remove button that names the filter', () => {
@@ -81,4 +82,72 @@ test('SearchSort is a labelled select that reports the chosen option', () => {
   expect(select).toHaveValue('newest');
   fireEvent.change(select, { target: { value: 'amount' } });
   expect(onChange).toHaveBeenCalledWith('amount');
+});
+
+function ScopeDemo({ counts = [12, 4, 8] }: { counts?: (number | undefined)[] }) {
+  const [value, setValue] = useState('all');
+  return (
+    <>
+      <SearchScopeTabs
+        panelId="results"
+        value={value}
+        onChange={setValue}
+        scopes={[
+          { value: 'all', label: 'All', count: counts[0] },
+          { value: 'pages', label: 'Pages', count: counts[1] },
+          { value: 'content', label: 'Content', count: counts[2] },
+        ]}
+      />
+      <div id="results" role="tabpanel" />
+    </>
+  );
+}
+
+test('SearchScopeTabs is a tab list whose tabs name their count and control the results', () => {
+  render(<ScopeDemo />);
+  const list = screen.getByRole('tablist', { name: 'Search scope' });
+  const tabs = within(list).getAllByRole('tab');
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    'All1212 results',
+    'Pages44 results',
+    'Content88 results',
+  ]);
+  expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+  expect(tabs[0]).toHaveAttribute('aria-controls', 'results');
+  expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+  expect(screen.getByRole('status')).toHaveTextContent('All: 12 results');
+});
+
+test('SearchScopeTabs chooses by click and announces the new scope', () => {
+  render(<ScopeDemo />);
+  fireEvent.click(screen.getByRole('tab', { name: /Pages/ }));
+  expect(screen.getByRole('tab', { name: /Pages/ })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('status')).toHaveTextContent('Pages: 4 results');
+});
+
+test('SearchScopeTabs moves with the arrows, Home and End, wrapping around', () => {
+  render(<ScopeDemo />);
+  const tab = (name: RegExp) => screen.getByRole('tab', { name });
+  tab(/All/).focus();
+  fireEvent.keyDown(tab(/All/), { key: 'ArrowRight' });
+  expect(tab(/Pages/)).toHaveFocus();
+  expect(tab(/Pages/)).toHaveAttribute('aria-selected', 'true');
+  fireEvent.keyDown(tab(/Pages/), { key: 'End' });
+  expect(tab(/Content/)).toHaveFocus();
+  fireEvent.keyDown(tab(/Content/), { key: 'ArrowRight' });
+  expect(tab(/All/)).toHaveFocus();
+  fireEvent.keyDown(tab(/All/), { key: 'ArrowLeft' });
+  expect(tab(/Content/)).toHaveFocus();
+  fireEvent.keyDown(tab(/Content/), { key: 'Home' });
+  expect(tab(/All/)).toHaveFocus();
+});
+
+test('SearchScopeTabs without counts shows plain tabs and an empty status', () => {
+  render(<ScopeDemo counts={[undefined, undefined, undefined]} />);
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'All',
+    'Pages',
+    'Content',
+  ]);
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
 });

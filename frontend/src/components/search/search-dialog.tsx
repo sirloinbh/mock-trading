@@ -7,6 +7,9 @@ import { plural } from '../../lib/format';
 import { SearchIcon } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import { LoadFailed, LoadingRegion } from '../load-state/load-state';
+import { RecentSearches } from '../search-assist/recent-searches';
+import { SearchTermHighlight } from '../search-assist/search-term-highlight';
+import { useRecentSearches } from '../search-assist/use-recent-searches';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import {
   matchesQuery,
@@ -18,7 +21,9 @@ import {
 // One search over an app's menus, its pages and its content (#58). Menus and pages are matched here; content comes
 // from the app's `searchContent(query, signal)`, which is debounced and cancelled when the query changes.
 // Keyboard: the arrows move, Enter opens, Escape closes. The list follows the listbox pattern and the result count is
-// announced politely.
+// announced politely. Two options an app turns on (#1486): `highlight` marks the query words in titles and snippets, and
+// `recentKey` (a localStorage key such as "study-log:search") keeps the searches whose result was opened and lists
+// them while the box is empty.
 
 export type SearchNavItem = { to: string; label: string };
 
@@ -44,6 +49,8 @@ function SearchDialog({
   nav,
   pages,
   searchContent,
+  highlight = false,
+  recentKey,
   onCloseAutoFocus,
 }: {
   open: boolean;
@@ -51,6 +58,10 @@ function SearchDialog({
   nav: SearchNavItem[];
   pages?: SearchPage[] | undefined;
   searchContent?: SearchContent | undefined;
+  /** Wrap the words of the query in `<mark>` inside each result's title and snippet. */
+  highlight?: boolean | undefined;
+  /** Keep recent searches under this localStorage key and show them while the box is empty. Off when not set. */
+  recentKey?: string | undefined;
   /** Where focus goes when the dialog closes; the dialog has no trigger of its own, so the opener decides. */
   onCloseAutoFocus?: ((event: Event) => void) | undefined;
 }) {
@@ -62,6 +73,7 @@ function SearchDialog({
   const [content, setContent] = useState<ContentState>({ status: 'idle' });
   const [retry, setRetry] = useState(0);
   const trimmed = query.trim();
+  const recent = useRecentSearches(recentKey ?? 'search-dialog:unused');
 
   // A closed dialog starts empty next time.
   useEffect(() => {
@@ -126,6 +138,7 @@ function SearchDialog({
     !(content.status === 'done' && content.query === trimmed);
 
   function choose(result: SearchResult) {
+    if (recentKey) recent.add(trimmed);
     onOpenChange(false);
     if (/^[a-z][a-z0-9+.-]*:/i.test(result.href) || result.href.startsWith('//'))
       window.location.assign(result.href);
@@ -225,10 +238,20 @@ function SearchDialog({
                         current === active && 'bg-accent text-accent-foreground',
                       )}
                     >
-                      <span>{result.title}</span>
+                      <span>
+                        {highlight ? (
+                          <SearchTermHighlight text={result.title} query={trimmed} />
+                        ) : (
+                          result.title
+                        )}
+                      </span>
                       {result.snippet ? (
                         <span className="truncate text-caption text-muted-foreground">
-                          {result.snippet}
+                          {highlight ? (
+                            <SearchTermHighlight text={result.snippet} query={trimmed} />
+                          ) : (
+                            result.snippet
+                          )}
                         </span>
                       ) : null}
                     </div>
@@ -238,6 +261,14 @@ function SearchDialog({
             );
           })}
         </div>
+        {recentKey && trimmed === '' ? (
+          <RecentSearches
+            items={recent.items}
+            onSelect={setQuery}
+            onRemove={recent.remove}
+            onClear={recent.clear}
+          />
+        ) : null}
         {waiting ? <LoadingRegion label="Searching content" rows={2} /> : null}
         {content.status === 'failed' && trimmed !== '' ? (
           <LoadFailed message="Content search failed." onRetry={() => setRetry((n) => n + 1)} />
