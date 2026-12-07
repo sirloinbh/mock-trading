@@ -79,3 +79,48 @@ test('with no data it says so', () => {
   render(<BrushChart title="Empty" data={[]} range={null} onRangeChange={() => {}} />);
   expect(screen.getByText('No data to show.')).toBeInTheDocument();
 });
+
+test('showTotal={false} leaves the sum out of the status line (#264)', () => {
+  render(
+    <BrushChart
+      title="Weight"
+      data={data}
+      range={{ start: 0, end: 1 }}
+      onRangeChange={() => {}}
+      showTotal={false}
+    />,
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('Mon to Tue: 2 bars');
+  expect(screen.getByRole('status')).not.toHaveTextContent('total');
+});
+
+test('a line chart brushes like bars, with points in the status line and the same keyboard (#264)', () => {
+  const onRange = vi.fn();
+  function Line() {
+    const [range, setRange] = useState<BrushRange | null>(null);
+    return (
+      <BrushChart
+        title="Glucose"
+        variant="line"
+        showTotal={false}
+        data={data}
+        range={range}
+        onRangeChange={(r) => {
+          setRange(r);
+          onRange(r);
+        }}
+      />
+    );
+  }
+  const { container } = render(<Line />);
+  expect(screen.getByRole('status')).toHaveTextContent('All 4 points');
+  // The empty Thu value has no dot, and the line is split around it.
+  expect(container.querySelectorAll('[data-slot="brush-dot"]')).toHaveLength(3);
+  expect(container.querySelectorAll('polyline')).toHaveLength(1);
+  const mon = screen.getByRole('button', { name: 'Mon: 10' });
+  fireEvent.keyDown(mon, { key: 'ArrowRight', shiftKey: true });
+  expect(screen.getByRole('status')).toHaveTextContent('Mon to Tue: 2 points');
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Tue: 20' }), { key: 'Escape' });
+  expect(onRange).toHaveBeenLastCalledWith(null);
+  expect(screen.getByRole('status')).toHaveTextContent('All 4 points');
+});

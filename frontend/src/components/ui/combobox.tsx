@@ -25,6 +25,10 @@ type Props = Omit<React.ComponentProps<'input'>, 'value' | 'list' | 'role'> & {
   /** Shown under the field when the typed text matches no option. Without it, nothing is shown. */
   emptyMessage?: React.ReactNode | undefined;
   maxOptions?: number | undefined;
+  /** Draws one option, for example with `SearchTermHighlight` or a second line. `query` is the typed text and `active`
+   *  tells whether the option is highlighted. The option's accessible name stays its plain text. Without it the option is
+   *  the plain string. */
+  renderOption?: ((option: string, state: { query: string; active: boolean }) => React.ReactNode) | undefined;
 };
 
 const isGroups = (options: Props['options']): options is readonly ComboboxGroup[] => typeof options[0] === 'object';
@@ -36,6 +40,7 @@ function Combobox({
   listLabel,
   emptyMessage,
   maxOptions = maxComboboxOptions,
+  renderOption,
   id,
   className,
   onChange,
@@ -88,7 +93,7 @@ function Combobox({
   };
 
   let index = 0;
-  const renderOption = (option: string) => {
+  const renderItem = (option: string) => {
     const i = index++;
     return (
       // Keys stay on the field (aria-activedescendant), as in the APG combobox pattern.
@@ -97,6 +102,7 @@ function Combobox({
         key={`${i}-${option}`}
         id={optionId(i)}
         role="option"
+        aria-label={renderOption ? option : undefined}
         aria-selected={i === activeIndex}
         data-slot="combobox-option"
         className={cn('flex cursor-pointer items-center min-h-10 rounded-sm px-2 py-2 text-body-sm pointer-coarse:min-h-12', i === activeIndex && 'bg-accent text-accent-foreground')}
@@ -107,7 +113,7 @@ function Combobox({
           pick(option);
         }}
       >
-        {option}
+        {renderOption ? renderOption(option, { query: value, active: i === activeIndex }) : option}
       </li>
     );
   };
@@ -176,11 +182,11 @@ function Combobox({
                   {group.label}
                 </div>
                 <ul role="group" aria-labelledby={`${listId}-group-${g}`}>
-                  {group.options.map(renderOption)}
+                  {group.options.map(renderItem)}
                 </ul>
               </li>
             ) : (
-              group.options.map(renderOption)
+              group.options.map(renderItem)
             ),
           )}
       </ul>
