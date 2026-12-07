@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 
+import { SearchTermHighlight } from '../search-assist/search-term-highlight';
 import { Combobox } from './combobox';
 import { type ComboboxGroup, filterComboboxGroups } from './combobox-filter';
 import { Label } from './label';
@@ -120,4 +121,36 @@ test('Enter never picks an option that vanished when the list shrank under the h
   expect(input).not.toHaveAttribute('aria-activedescendant');
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(onValueChange).not.toHaveBeenCalled();
+});
+
+test('renderOption draws each option, and the option keeps its plain text as its name (#281)', () => {
+  function Highlighted() {
+    const [value, setValue] = useState('');
+    return (
+      <Combobox
+        aria-label="Food"
+        value={value}
+        onValueChange={setValue}
+        options={['Greek yogurt', 'Green tea']}
+        listLabel="Suggestions"
+        renderOption={(option, { query, active }) => (
+          <span data-active={active}>
+            <SearchTermHighlight text={option} query={query} />
+            <small> 100 kcal</small>
+          </span>
+        )}
+      />
+    );
+  }
+  render(<Highlighted />);
+  const field = screen.getByRole('combobox', { name: 'Food' });
+  fireEvent.change(field, { target: { value: 'gre' } });
+  const option = screen.getByRole('option', { name: 'Greek yogurt' });
+  expect(within(option).getByText('Gre', { selector: 'mark' })).toBeInTheDocument();
+  expect(option).toHaveTextContent('Greek yogurt 100 kcal');
+  fireEvent.keyDown(field, { key: 'ArrowDown' });
+  expect(field).toHaveAttribute('aria-activedescendant', option.id);
+  expect(option.querySelector('[data-active="true"]')).not.toBeNull();
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(field).toHaveValue('Greek yogurt');
 });

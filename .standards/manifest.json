@@ -1,5 +1,5 @@
 {
-  "centralSha": "0a0d895768a50feea80453c215f2375be1710c1f",
+  "centralSha": "fc814b5a4f032faca5da4adb53cd0d40edbc1f60",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -760,12 +760,12 @@
     },
     "frontend/src/components/chart/brush-chart.test.tsx": {
       "mode": "full",
-      "sha256": "941088368426e609b2904c8aa410791a52dcb982521cf4342c10615bbe5d8f90",
+      "sha256": "1799362a0e0afe5238c82d5ab5934e880c928a1f891e7418c34a3905e99157a5",
       "source": "design-system/delivery/ui/frontend/src/components/chart/brush-chart.test.tsx"
     },
     "frontend/src/components/chart/brush-chart.tsx": {
       "mode": "full",
-      "sha256": "9a0e459fc51ed53d5770c9dca9a48d81a034ead2ab79447129b687a66cf81524",
+      "sha256": "3668ab9ee00635f402a65fce2ba7732c249047cfba3edec11e24b073c19b28fd",
       "source": "design-system/delivery/ui/frontend/src/components/chart/brush-chart.tsx"
     },
     "frontend/src/components/chart/chart-data.ts": {
@@ -1760,12 +1760,12 @@
     },
     "frontend/src/components/ui/combobox.test.tsx": {
       "mode": "full",
-      "sha256": "727617ea9863c11577a55ef0a35af31605e4cfb23e6c6ac1f9eee2abde8e8c69",
+      "sha256": "366f3d7b6e4ac92dbdbbc81fd9fa016845f17080b6568d0e227cf06e6d9b6b36",
       "source": "design-system/delivery/ui/frontend/src/components/ui/combobox.test.tsx"
     },
     "frontend/src/components/ui/combobox.tsx": {
       "mode": "full",
-      "sha256": "92f746ce360ba96663f2f839cb76fcdedcb8a80a0bb10d7b2ab9158d563e7a46",
+      "sha256": "92bfeeaeb2c45877c1fdf45f05da520921110a80027f71b1137d4828602263f2",
       "source": "design-system/delivery/ui/frontend/src/components/ui/combobox.tsx"
     },
     "frontend/src/components/ui/confirm-dialog.test.tsx": {
@@ -1890,7 +1890,7 @@
     },
     "frontend/src/components/ui/hover-card.test.tsx": {
       "mode": "full",
-      "sha256": "19a5130a7e0bce3271982ddfbf019c547e2183bd1c86314d1b0c641c7cd32817",
+      "sha256": "416666f94f4a903d841d7b2878b638a83d5fac050c6c12a8ba7aa31f93d2964c",
       "source": "design-system/delivery/ui/frontend/src/components/ui/hover-card.test.tsx"
     },
     "frontend/src/components/ui/hover-card.tsx": {
