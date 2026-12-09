@@ -1,5 +1,5 @@
 {
-  "centralSha": "322618a5d52d1daadb50207ab8fcc470741c0d78",
+  "centralSha": "958d8f7ce96840fb54db582561eab0a5664fa6a3",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -145,12 +145,12 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "cd15259512f16efb2fd465635dec44bd2e95345ed4d57709fcf043d944a516db",
+      "sha256": "d39b80071c602fce989eec27c82a4e763bdd98ab433a3fccea4b01c80a6f7f56",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "065629a0a488ec730d35306ceb529dfbdbd4840195b1b0589ac9c4e98d4656e5",
+      "sha256": "4053447bc4a718435913163ed3d0265bdd32133822da4edaabdc337c730470f1",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
@@ -245,7 +245,7 @@
     },
     ".standards/migration-lint.mjs": {
       "mode": "full",
-      "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
+      "sha256": "7f4e7bc6420067c343c22e9704aa582630f9f594025bc61bf8069509202cb7ac",
       "source": "scripts/migration-lint.mjs"
     },
     ".standards/migration-order.mjs": {
