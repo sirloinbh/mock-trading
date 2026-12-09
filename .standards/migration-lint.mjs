@@ -7,13 +7,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// One left-to-right pass, so a quote inside a comment (-- it's) and a comment marker inside a string or a quoted name stay what they are (#1570).
+// Alternatives: dollar-quoted body, string literal, quoted name (kept as it is), line comment, block comment.
+const SKIP = /\$([A-Za-z_]*)\$[\s\S]*?\$\1\$|'(?:[^']|'')*'|("(?:[^"]|"")*")|--[^\n]*|\/\*[\s\S]*?\*\//g;
+
 /** SQL without comments, string literals and dollar-quoted bodies, split into statements. */
 export function statements(sql) {
-  const plain = sql
-    .replace(/\$([A-Za-z_]*)\$[\s\S]*?\$\1\$/g, "''")
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/--[^\n]*/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const plain = sql.replace(SKIP, (match, _tag, quoted) => (quoted ?? (match.startsWith('--') || match.startsWith('/*') ? ' ' : "''")));
   return plain.split(';').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 

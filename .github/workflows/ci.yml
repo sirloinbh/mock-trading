@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: sirloinbh/project-standards/.github/workflows/reusable-app-ci.yml@30e5209c4613f36f23a69d4f18d9974ec6e4f4b7
+    uses: sirloinbh/project-standards/.github/workflows/reusable-app-ci.yml@f20f2d454c1c6cb7c120b5d5813587042a6dc54e
     with:
       node-version: '24.21.0'
       npm-version: '11.19.0'
