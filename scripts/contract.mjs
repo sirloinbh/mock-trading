@@ -25,7 +25,8 @@ export function diffContract(from = source, to = copies) {
     .map((file) => path.relative(root, file).split(path.sep).join('/'));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// argv[1] keeps symlinks (macOS /var -> /private/var) while import.meta.url is the real path (#1575).
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!hasContract()) {
     console.log('No shared/contract.ts: the app does not use the shared contract.');
   } else if (process.argv[2] === 'sync') {
