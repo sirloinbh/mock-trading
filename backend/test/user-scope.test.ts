@@ -101,3 +101,8 @@ test('with the sign-in off (local run), every request is the local user', async 
   const local = await runAs(false, { path: '/x' }, async () => currentUserId());
   assert.equal(local.result, LOCAL_USER_ID);
 });
+
+test('a pool without connect (a test double) is returned as it is', () => {
+  const double = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  assert.equal(scopedPool(double), double);
+});

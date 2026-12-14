@@ -79,6 +79,8 @@ async function scopedClient(pool: Pool, userId: string): Promise<PoolClient> {
  * whose `app.user_id` is the signed-in user; outside a request it is the plain pool.
  */
 export function scopedPool(pool: Pool): Pool {
+  // A test double that only has `query` cannot hand out a connection to scope; real pools always can.
+  if (typeof pool.connect !== 'function') return pool;
   return new Proxy(pool, {
     get(target, property, receiver) {
       if (property === 'connect') {
