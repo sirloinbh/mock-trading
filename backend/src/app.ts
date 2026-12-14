@@ -26,6 +26,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './routes/
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { scopedPool, userScope } from './user-scope.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
@@ -60,7 +61,9 @@ type AppOptions = {
   toolsPublicKey?: string | undefined;
 };
 
-export function createApp(pool: Pool, options: AppOptions = {}) {
+export function createApp(basePool: Pool, options: AppOptions = {}) {
+  // Every request's queries run as the signed-in user (#26); jobs started outside the app use the plain pool.
+  const pool = scopedPool(basePool);
   const today = options.today ?? (() => serviceDate());
   const now = options.now ?? (() => new Date());
   const app = express();
@@ -92,6 +95,7 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   );
   // The shared sign-in (ADR-0015) guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
+  app.use('/api', userScope(options.auth !== undefined));
   app.get('/api/me', meHandler);
   app.use('/api/backup', backupRouter(pool, now));
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);

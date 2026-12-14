@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { Pool } from 'pg';
+
+import { currentUserId, LOCAL_USER_ID, scopedPool, userScope } from '../src/user-scope.js';
+
+type Call = { text: string; values?: unknown[] };
+
+// A pool that records what runs on it and which connections are still checked out.
+function fakePool(options: { failReset?: boolean } = {}) {
+  const calls: Call[] = [];
+  const state = { open: 0, destroyed: 0 };
+  const pool = {
+    async connect() {
+      state.open++;
+      return {
+        async query(text: string, values?: unknown[]) {
+          calls.push(values ? { text, values } : { text });
+          if (options.failReset && text.startsWith('RESET')) throw new Error('connection lost');
+          return { rows: [] };
+        },
+        release(destroy?: boolean) {
+          state.open--;
+          if (destroy) state.destroyed++;
+        },
+      };
+    },
+    async query(text: string) {
+      calls.push({ text });
+      return { rows: [] };
+    },
+    marker: 'kept',
+  };
+  return { pool: pool as unknown as Pool, calls, state };
+}
+
+const runAs = (authEnabled: boolean, req: object, run: () => Promise<unknown>) =>
+  new Promise<{ status: number | undefined; result: unknown }>((resolve, reject) => {
+    let status: number | undefined;
+    const res = {
+      status(code: number) {
+        status = code;
+        return res;
+      },
+      json() {
+        resolve({ status, result: undefined });
+      },
+    };
+    userScope(authEnabled)(req as never, res as never, () => {
+      run().then((result) => resolve({ status, result }), reject);
+    });
+  });
+
+test('a request runs its queries as the signed-in user and the user is reset on release', async () => {
+  const { pool, calls, state } = fakePool();
+  const scoped = scopedPool(pool);
+  await runAs(true, { path: '/x', user: { id: 'user-a' } }, async () => {
+    assert.equal(currentUserId(), 'user-a');
+    await scoped.query('SELECT 1');
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['SELECT set_config($1, $2, false)', 'SELECT 1', 'RESET app.user_id'],
+  );
+  assert.deepEqual(calls[0]?.values, ['app.user_id', 'user-a']);
+  assert.equal(state.open, 0);
+  assert.equal(state.destroyed, 0);
+});
+
+test('a connection that cannot be reset is destroyed, not pooled', async () => {
+  const { pool, state } = fakePool({ failReset: true });
+  await runAs(true, { path: '/x', user: { id: 'user-a' } }, async () => {
+    const client = await scopedPool(pool).connect();
+    client.release();
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.destroyed, 1);
+  assert.equal(state.open, 0);
+});
+
+test('outside a request the plain pool is used and nothing is set', async () => {
+  const { pool, calls } = fakePool();
+  await scopedPool(pool).query('SELECT 1');
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['SELECT 1'],
+  );
+  assert.equal((scopedPool(pool) as unknown as { marker: string }).marker, 'kept');
+});
+
+test('with the sign-in on, a request with no user is refused; the health check is not', async () => {
+  const refused = await runAs(true, { path: '/notes' }, async () => 'ran');
+  assert.equal(refused.status, 401);
+  const health = await runAs(true, { path: '/health' }, async () => currentUserId());
+  assert.equal(health.result, undefined);
+});
+
+test('with the sign-in off (local run), every request is the local user', async () => {
+  const local = await runAs(false, { path: '/x' }, async () => currentUserId());
+  assert.equal(local.result, LOCAL_USER_ID);
+});
