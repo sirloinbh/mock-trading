@@ -26,7 +26,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './routes/
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
-import { type Access,scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, userScope } from './user-scope.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
