@@ -46,8 +46,11 @@ test(
       }
       assert.equal(ran.length, 1);
       const requireSignIn: RequestHandler = (req, res, next) => {
-        if (req.header('x-test-user')) next();
-        else res.status(401).json({ error: 'Sign in required' });
+        // Like the shared sign-in, a signed-in request carries `req.user` (the user scope needs its id).
+        if (req.header('x-test-user')) {
+          (req as { user?: unknown }).user = { id: 'test-user' };
+          next();
+        } else res.status(401).json({ error: 'Sign in required' });
       };
       const app = createApp(pool, { auth: requireSignIn, jobsStatus: jobsStatus(jobs.boss) });
       const { server, port } = await listen(app);
