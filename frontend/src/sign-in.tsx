@@ -4,11 +4,11 @@ import type * as React from 'react';
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 import { authOrigin } from './auth-origin';
+import { AccountMenu } from './components/account-menu/account-menu';
 import { Button } from './components/ui/button';
 import { Spinner } from './components/ui/spinner';
 import { onUnauthorized } from './lib/api';
 import { ROOT_DOMAIN } from './lib/auth-config';
-import { SignOutIcon } from './lib/icons';
 import { browserStorage, clearRedirectMark, createUnauthorizedHandler } from './session-watch';
 
 // The shared sign-in (sirloinbh/shared-auth, ADR-0015, #550, #551). The API answers 401
@@ -77,21 +77,28 @@ function Gate({ origin, children }: { origin: string; children: React.ReactNode 
   );
 }
 
-/** The signed-in account and a sign-out icon link for the top bar; nothing when there is no sign-in. */
+/** The account center of the auth service; it sends the browser back to returnTo from its "back to the app" link. */
+function accountUrl(authOrigin: string, returnTo: string) {
+  return `${authOrigin.replace(/\/+$/, '')}/account?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
+/**
+ * The account menu for the top bar (ADR-0033 section 2, #1597): an avatar button that opens the name, email and plan,
+ * a "My account" link to the account center and "Sign out". Nothing when there is no sign-in.
+ */
 export function AccountActions() {
   const user = useContext(SignedInUser);
   const origin = authOrigin(window.location, ROOT_DOMAIN);
   if (!user || !origin) return null;
+  const plan = user.plan ? user.plan.charAt(0).toUpperCase() + user.plan.slice(1) : undefined;
   return (
-    <div className="flex items-center gap-2">
-      <span className="hidden max-w-48 truncate text-body-sm text-muted-foreground sm:inline">
-        {user.name ?? user.email}
-      </span>
-      <Button asChild variant="ghost" size="icon">
-        <a href={signOutUrl(origin, window.location.origin)} aria-label="Sign out" title="Sign out">
-          <SignOutIcon aria-hidden />
-        </a>
-      </Button>
-    </div>
+    <AccountMenu
+      name={user.name ?? ''}
+      email={user.email ?? ''}
+      plan={plan}
+      image={user.image ?? undefined}
+      accountHref={accountUrl(origin, window.location.href)}
+      onSignOut={() => window.location.assign(signOutUrl(origin, window.location.origin))}
+    />
   );
 }
