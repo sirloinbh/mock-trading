@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/
-import { createUseUser, signInUrl, signOutUrl, type User } from '@sirloinbh/auth-client';
+import { consentUrl, createUseUser, signInUrl, signOutUrl, type User } from '@sirloinbh/auth-client';
 import type * as React from 'react';
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
@@ -27,6 +27,9 @@ function Gate({ origin, children }: { origin: string; children: React.ReactNode 
   useEffect(() => {
     if (state.status === 'signed-out')
       window.location.assign(signInUrl(origin, window.location.href));
+    // A new user, or one the policy changed for, accepts the terms on auth.<domain> first (#1593).
+    if (state.status === 'consent-required')
+      window.location.assign(consentUrl(origin, window.location.href));
   }, [origin, state.status]);
   // #596, #669: a 401 from the app's API means the session ended; back to sign-in once. A layout effect runs
   // before the children's first effects, so even their first requests are watched. If sign-in keeps sending the
@@ -43,11 +46,14 @@ function Gate({ origin, children }: { origin: string; children: React.ReactNode 
     );
   }, [origin, state.status]);
   const failed = loop || state.status === 'error';
+  const privateApp = state.status === 'owner-only';
   if (state.status === 'signed-in' && !loop)
     return <SignedInUser.Provider value={state.user}>{children}</SignedInUser.Provider>;
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-6 text-body-sm text-muted-foreground">
-      {failed ? (
+      {privateApp ? (
+        <p role="alert">This app is private. It is not open to other accounts yet.</p>
+      ) : failed ? (
         <div role="alert" className="flex flex-col items-center gap-3">
           <p>{loop ? 'Signing in did not finish.' : 'Could not check your sign-in.'}</p>
           <Button

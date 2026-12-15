@@ -7,6 +7,12 @@
 //   app.get('/api/me', meHandler);                           // app.ts, from @sirloinbh/auth-client
 import { createAuthMiddleware } from '@sirloinbh/auth-client';
 
+// The app's registry name. shared-auth reads it (X-Sirloinbh-App) to refuse a non-owner in an owner-only app (#1592).
+export const APP_NAME = 'mock-trading';
+
+// One user may make this many API requests per minute (#1326); a runaway client or a scripted account gets 429.
+export const USER_LIMIT = { max: 600, windowMs: 60_000 };
+
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const CROSS_SITE_WRITE_MESSAGE = 'Requests that change data must come from this app';
 type WriteRequest = { method: string; headers: { cookie?: string | undefined; [name: string]: string | string[] | undefined } };
@@ -35,7 +41,7 @@ export function sharedAuth(
 ) {
   const authUrl = env['AUTH_INTERNAL_URL'];
   if (authUrl) {
-    const session = createAuthMiddleware({ authUrl });
+    const session = createAuthMiddleware({ authUrl, app: APP_NAME, userLimit: USER_LIMIT, onLimit: ({ userId, count }) => console.warn(JSON.stringify({ level: 'warn', event: 'user_rate_limited', userId, count })) });
     // The write check runs first, so a forged cross-site write never reaches the session lookup (#1455).
     return (req: WriteRequest, res: WriteResponse, next: () => void) =>
       isCrossSiteWrite(req.method, req.headers['sec-fetch-site'])

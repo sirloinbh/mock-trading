@@ -19,7 +19,8 @@
     <main>
       <h1>You are offline</h1>
       <p>Mock Trading will open again once you are back online.</p>
-      <button type="button" onclick="location.reload()">Try again</button>
+      <!-- A form, not an onclick handler: the CSP allows no inline scripts (#1633). It loads this address again. -->
+      <form method="get" action=""><button type="submit">Try again</button></form>
     </main>
   </body>
 </html>

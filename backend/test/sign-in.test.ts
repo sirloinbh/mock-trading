@@ -41,5 +41,7 @@ test('without a session /api answers 401, except /api/health', async () => {
 
 test('with a session /api/me returns the signed-in user', async () => {
   const res = await get('/api/me', 'sirloinbh.session_token=good');
-  assert.deepEqual(res, { status: 200, body: { user } });
+  // auth-client 1.2.0 fills the account fields the sign-in service did not send (#1594).
+  const account = { role: 'user', plan: 'free', consentVersion: null, locale: 'ko', timeZone: 'Asia/Seoul' };
+  assert.deepEqual(res, { status: 200, body: { user: { ...user, ...account } } });
 });
