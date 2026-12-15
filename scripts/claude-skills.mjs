@@ -49,7 +49,8 @@ export function syncSkills(source, target) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// argv[1] keeps symlinks (macOS /var -> /private/var) while import.meta.url is the real path (#1575).
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const source = path.join(root, 'skills');
   const target = path.join(root, '.claude/skills');
   if (process.argv[2] === 'sync') {
