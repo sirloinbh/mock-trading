@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type express from 'express';
 import { Client, Pool } from 'pg';
 
+import { dbIsolated } from '../src/user-scope.js';
 import { resetDatabase, withApi } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
@@ -62,6 +63,12 @@ test(
     roleUrl.password = 'pw';
     const rolePool = new Pool({ connectionString: roleUrl.toString() });
     t.after(() => rolePool.end());
+    assert.equal(
+      await dbIsolated(rolePool),
+      true,
+      'the test role is subject to row-level security',
+    );
+    assert.equal(await dbIsolated(owner), false, 'the owner role skips it');
 
     await t.test('user B sees and changes nothing of user A', async () => {
       await withApi(
