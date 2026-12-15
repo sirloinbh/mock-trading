@@ -133,3 +133,31 @@ test('a short pull springs back and the Refresh button does the same job', async
   });
   expect(onRefresh).toHaveBeenCalledOnce();
 });
+
+test('a long press that is still running when the row unmounts never fires', () => {
+  const onLongPress = vi.fn();
+  const { unmount } = render(<Pressable onLongPress={onLongPress} />);
+  fireEvent.pointerDown(screen.getByTestId('row'), { clientX: 10, clientY: 10, button: 0 });
+  unmount();
+  void act(() => vi.advanceTimersByTime(800));
+  expect(onLongPress).not.toHaveBeenCalled();
+});
+
+test('SwipeToDelete captures the pointer and ends the drag when the capture is lost', () => {
+  render(
+    <SwipeToDelete itemLabel="Lunch" onDelete={() => {}}>
+      <p>Lunch 12 USD</p>
+    </SwipeToDelete>,
+  );
+  const row = screen.getByText('Lunch 12 USD').parentElement as HTMLElement;
+  const capture = vi.fn();
+  row.setPointerCapture = capture;
+  fireEvent.pointerDown(row, { clientX: 300, pointerId: 7 });
+  expect(capture).toHaveBeenCalledWith(7);
+  fireEvent.pointerMove(row, { clientX: 200 });
+  fireEvent.lostPointerCapture(row);
+  expect(row.style.transform).toBe('translateX(-88px)');
+  // The drag is over: a later move without a new press changes nothing.
+  fireEvent.pointerMove(row, { clientX: 400 });
+  expect(row.style.transform).toBe('translateX(-88px)');
+});

@@ -53,7 +53,8 @@ test('no files chosen calls nothing, and a disabled field disables the input and
   );
 });
 
-test('downloadBlob downloads data under the given name and releases the address', () => {
+test('downloadBlob downloads data under the given name and releases the address after a moment', () => {
+  vi.useFakeTimers();
   const create = vi.fn(() => 'blob:test');
   const revoke = vi.fn();
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke }));
@@ -68,8 +69,11 @@ test('downloadBlob downloads data under the given name and releases the address'
   expect(create).toHaveBeenCalledTimes(1);
   const blob = (create.mock.calls[0] as unknown as [Blob])[0];
   expect(blob.type).toBe('application/json');
+  expect(revoke).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
   expect(revoke).toHaveBeenCalledWith('blob:test');
   expect(document.querySelector('a[download]')).toBeNull();
+  vi.useRealTimers();
 });
 
 test('showFileName keeps the chosen name beside the button, "N files" for several, and nothing before a choice', () => {

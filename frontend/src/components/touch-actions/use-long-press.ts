@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/touch-actions/
 import type * as React from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 // Press and hold for an extra action (Atlas: long-press). Spread the result on the element:
 //   <li {...useLongPress({ onLongPress: openMenu })}>
@@ -21,6 +21,8 @@ function useLongPress({ onLongPress, delay = 500, tolerance = 10 }: LongPressOpt
     clearTimeout(timer.current);
     timer.current = undefined;
   }, []);
+  // A press that is still running when the element goes away must not fire.
+  useEffect(() => cancel, [cancel]);
   return {
     onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;

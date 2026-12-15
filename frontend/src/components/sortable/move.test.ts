@@ -87,3 +87,20 @@ test('columnFromPoint picks the column under the pointer or the nearest one', ()
   expect(columnFromPoint(cols, -50)).toBe(0);
   expect(columnFromPoint([], 5)).toBe(0);
 });
+
+test('columnFromPoint tells stacked columns apart by y', () => {
+  const stacked = [
+    { left: 0, right: 300, top: 0, bottom: 100 },
+    { left: 0, right: 300, top: 110, bottom: 210 },
+    { left: 0, right: 300, top: 220, bottom: 320 },
+  ];
+  expect(columnFromPoint(stacked, 150, 50)).toBe(0);
+  expect(columnFromPoint(stacked, 150, 150)).toBe(1);
+  expect(columnFromPoint(stacked, 150, 300)).toBe(2);
+  expect(columnFromPoint(stacked, 150, 900)).toBe(2);
+  const side = [
+    { left: 0, right: 100, top: 0, bottom: 100 },
+    { left: 110, right: 210, top: 0, bottom: 100 },
+  ];
+  expect(columnFromPoint(side, 160, 500)).toBe(1);
+});

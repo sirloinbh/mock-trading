@@ -12,6 +12,7 @@
     "e2e/readme-screenshots.config.ts",
     "frontend/src/auth-origin.test.ts",
     "frontend/src/auth-origin.ts",
+    "frontend/src/components/account-menu/**",
     "frontend/src/components/achievement/**",
     "frontend/src/components/adaptive-panel/**",
     "frontend/src/components/ai-agent/**",

@@ -223,3 +223,20 @@ test('a controlled selection follows the selected prop and reports changes', () 
   expect(calls).toEqual([['b', 'a']]);
   expect(screen.getByRole('checkbox', { name: 'Select a' })).not.toBeChecked();
 });
+
+test('selected rows that are removed no longer count and the bulk bar goes away', () => {
+  const { rerender } = setup({ selectable: true, rowLabel: (r) => r.name });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Pear' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Fig' }));
+  expect(screen.getByRole('region', { name: 'Bulk actions' })).toHaveTextContent('2 selected');
+  rerender(
+    <DataTable
+      caption="Fruit"
+      columns={columns}
+      rows={fruit.filter((r) => r.id === 'b')}
+      rowKey={(r) => r.id}
+      selectable
+    />,
+  );
+  expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+});

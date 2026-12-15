@@ -166,7 +166,9 @@ function DataTable<Row>({
   const cards = phone === 'cards';
 
   // Selection is kept by row key, so it survives sorting, filtering and paging.
-  const keys = selected ?? ownSelection;
+  // Keys of rows that are gone (removed by a bulk action, say) are ignored, so the count matches `selectedRows`.
+  const existing = new Set(rows.map(rowKey));
+  const keys = (selected ?? ownSelection).filter((key) => existing.has(key));
   const chosen = new Set(keys);
   const setKeys = (next: string[]) => {
     if (selected === undefined) setOwnSelection(next);

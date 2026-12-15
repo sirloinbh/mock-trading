@@ -71,19 +71,34 @@ export function indexFromPoint(
   return rects.filter((r) => r.top + r.height / 2 < y).length;
 }
 
-/** The column under `x`, or the nearest one when the pointer is outside every column. */
+/**
+ * The column under the pointer, or the nearest one when the pointer is outside every column. The sideways distance
+ * decides first (columns side by side); the vertical distance breaks a tie, so columns stacked on a phone, which all
+ * cover the same x range, are told apart by `y`.
+ */
 export function columnFromPoint(
-  rects: ReadonlyArray<{ left: number; right: number }>,
+  rects: ReadonlyArray<{ left: number; right: number; top?: number; bottom?: number }>,
   x: number,
+  y?: number,
 ): number {
   if (rects.length === 0) return 0;
   let best = 0;
-  let distance = Infinity;
+  let bestX = Infinity;
+  let bestY = Infinity;
   rects.forEach((r, i) => {
-    const d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
-    if (d < distance) {
-      distance = d;
+    const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+    const dy =
+      y === undefined || r.top === undefined || r.bottom === undefined
+        ? 0
+        : y < r.top
+          ? r.top - y
+          : y > r.bottom
+            ? y - r.bottom
+            : 0;
+    if (dx < bestX || (dx === bestX && dy < bestY)) {
       best = i;
+      bestX = dx;
+      bestY = dy;
     }
   });
   return best;
