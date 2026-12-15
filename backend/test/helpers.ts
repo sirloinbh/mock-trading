@@ -53,8 +53,16 @@ export async function withApi(
  * table with a foreign key never breaks another file's reset.
  */
 export async function resetDatabase(pool: Pool) {
-  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-  for (const sql of await migrationFiles()) await pool.query(sql);
+  // One connection for all of it: a migration's `SET TIME ZONE` lasts for the session, and must not stay on a pooled
+  // connection, where it would make the time zone of a later request depend on which connection it got.
+  const client = await pool.connect();
+  try {
+    await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+    for (const sql of await migrationFiles()) await client.query(sql);
+    await client.query('RESET TIME ZONE');
+  } finally {
+    client.release();
+  }
 }
 
 /** Runs a migration file from database/migrations against the test DB (they are all safe to re-run). */
