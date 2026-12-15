@@ -1,5 +1,5 @@
 {
-  "centralSha": "6e03482e6b6713a98a21fddac49da8eb5bef6934",
+  "centralSha": "da63682eb3c47c1be96076085379f0275c570081",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -2385,7 +2385,7 @@
     },
     "frontend/src/sign-in.tsx": {
       "mode": "full",
-      "sha256": "c83a65c8df6f6c8550cc0608729a69881cb57cb7d021e146779c7569a7048260",
+      "sha256": "2a0a449ad81ea15f67073a47d9ec56a2c7edd4e796174a4316aa3cc36856c15f",
       "source": "templates/ui/frontend/src/sign-in.tsx"
     },
     "frontend/src/test/standard-setup.ts": {
