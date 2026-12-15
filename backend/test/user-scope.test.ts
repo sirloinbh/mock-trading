@@ -3,7 +3,13 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { currentUserId, LOCAL_USER_ID, scopedPool, userScope } from '../src/user-scope.js';
+import {
+  accessFromEnv,
+  currentUserId,
+  LOCAL_USER_ID,
+  scopedPool,
+  userScope,
+} from '../src/user-scope.js';
 
 type Call = { text: string; values?: unknown[] };
 
@@ -106,3 +112,65 @@ test('a pool without connect (a test double) is returned as it is', () => {
   const double = { query: async () => ({ rows: [] }) } as unknown as Pool;
   assert.equal(scopedPool(double), double);
 });
+
+test('a fixed user runs every query as that user, in or out of a request (the jobs and the Kakao skill, #26)', async () => {
+  const { pool, calls, state } = fakePool();
+  const owner = scopedPool(pool, 'owner-1');
+  await owner.query('SELECT 1');
+  const client = await owner.connect();
+  await client.query('SELECT 2');
+  client.release();
+  await new Promise((resolve) => setImmediate(resolve));
+  const sets = calls.filter((c) => c.text.startsWith('SELECT set_config'));
+  assert.equal(sets.length, 2);
+  assert.ok(sets.every((c) => c.values?.[1] === 'owner-1'));
+  assert.equal(state.open, 0);
+});
+
+test('while the database role skips row-level security only the owner is let in, and /kakao is always the owner’s (#26)', async () => {
+  const rule = { ownerUserId: 'owner', isolated: false };
+  const other = await runAsAccess(rule, { path: '/mock/accounts', user: { id: 'user-b' } });
+  assert.equal(other.status, 403);
+  const owner = await runAsAccess(rule, { path: '/mock/accounts', user: { id: 'owner' } });
+  assert.equal(owner.status, undefined);
+  const isolated = { ownerUserId: 'owner', isolated: true };
+  assert.equal(
+    (await runAsAccess(isolated, { path: '/mock/accounts', user: { id: 'user-b' } })).status,
+    undefined,
+  );
+  assert.equal(
+    (await runAsAccess(isolated, { path: '/kakao/status', user: { id: 'user-b' } })).status,
+    403,
+  );
+  assert.equal(
+    (await runAsAccess(isolated, { path: '/kakao/status', user: { id: 'owner' } })).status,
+    undefined,
+  );
+});
+
+test('the server refuses to start without an owner when the role skips row-level security (#26)', async () => {
+  const pool = (isolated: boolean) =>
+    ({ query: async () => ({ rows: [{ isolated }] }) }) as unknown as Pool;
+  await assert.rejects(accessFromEnv(pool(false), {}), /OWNER_USER_ID is required/);
+  assert.deepEqual(await accessFromEnv(pool(false), { OWNER_USER_ID: 'o' }), {
+    ownerUserId: 'o',
+    isolated: false,
+  });
+  assert.deepEqual(await accessFromEnv(pool(true), {}), { ownerUserId: undefined, isolated: true });
+});
+
+function runAsAccess(access: { ownerUserId: string; isolated: boolean }, req: object) {
+  return new Promise<{ status: number | undefined }>((resolve) => {
+    let status: number | undefined;
+    const res = {
+      status(code: number) {
+        status = code;
+        return res;
+      },
+      json() {
+        resolve({ status });
+      },
+    };
+    userScope(true, access)(req as never, res as never, () => resolve({ status }));
+  });
+}

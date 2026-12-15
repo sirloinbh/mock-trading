@@ -26,7 +26,7 @@ import { createErrorHandler, notFound, requestLog, serviceDate } from './routes/
 import { setInt8Parser } from './standard/db.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, userScope } from './user-scope.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
@@ -57,6 +57,10 @@ type AppOptions = {
   // #312 The public chatbot webhook at /kakao/skill (not under /api, so not behind the sign-in). With no config every
   // request is refused.
   kakaoSkill?: SkillOptions | undefined;
+  /** Who may use the API while the database role skips row-level security (#26); none: everyone signed in. */
+  access?: Access | undefined;
+  /** The user the public Kakao skill acts for (it has no sign-in): the owner's shared-auth id, or the local user. */
+  skillUserId?: string | undefined;
   /** shared-ai's Ed25519 public key; the AI tools at /internal/tools are served only when it is set. */
   toolsPublicKey?: string | undefined;
 };
@@ -77,7 +81,7 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   if (options.kakaoSkill)
     app.use(
       '/kakao/skill',
-      ...skillHandlers(pool, {
+      ...skillHandlers(options.skillUserId ? scopedPool(basePool, options.skillUserId) : pool, {
         ...options.kakaoSkill,
         today,
         kis: options.kakaoSkill.kis ?? options.kis,
@@ -95,7 +99,7 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   );
   // The shared sign-in (ADR-0015) guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
-  app.use('/api', userScope(options.auth !== undefined));
+  app.use('/api', userScope(options.auth !== undefined, options.access));
   app.get('/api/me', meHandler);
   app.use('/api/backup', backupRouter(pool, now));
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);

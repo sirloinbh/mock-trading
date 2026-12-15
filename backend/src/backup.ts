@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { inTransaction } from './db.js';
 import { HttpError } from './standard/http.js';
+import { currentUserId } from './user-scope.js';
 
 // #29 In-app backup and restore. The backup is one JSON file of every table the person's own data lives in; a restore
 // puts it into a database that has none of that data yet (a new install, or the target of a move).
@@ -161,7 +162,12 @@ async function restoreBackup(pool: Pool, input: unknown) {
     }
     const counts: Record<string, number> = {};
     for (const table of BACKUP_TABLES) {
-      const rows = backup.tables[table];
+      // The backup may come from another user or install: its rows belong to whoever restores it (#26). securities is shared.
+      const userId = currentUserId();
+      const rows =
+        table === 'securities' || userId === undefined
+          ? backup.tables[table]
+          : backup.tables[table].map((row) => ({ ...row, user_id: userId }));
       counts[table] = rows.length;
       if (!rows.length) continue;
       await client.query(

@@ -9,7 +9,7 @@ import { migrationFiles } from './test-database.js';
 
 type Call = (
   path: string,
-  init?: { method?: string; body?: unknown },
+  init?: { method?: string; body?: unknown; headers?: Record<string, string> },
 ) => Promise<{ status: number; data: Record<string, unknown> }>;
 
 /** Serves `app` on a port that fetch accepts (see standard/api.ts). */
@@ -29,9 +29,11 @@ export async function withApi(
     await run(async (path, init = {}) => {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
         method: init.method ?? 'GET',
-        ...(init.body === undefined
-          ? {}
-          : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) }),
+        headers: {
+          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...init.headers,
+        },
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       });
       // 204 No Content has no body.
       const text = await response.text();
