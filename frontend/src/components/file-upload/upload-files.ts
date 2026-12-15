@@ -25,18 +25,21 @@ export type FileRules = {
   currentCount?: number | undefined;
 };
 
+const roundSize = (value: number) =>
+  value >= 10 || Number.isInteger(value) ? Math.round(value) : Number(value.toFixed(1));
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const units = ['KB', 'MB', 'GB'];
   let value = bytes / 1024;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  // Compare the rounded size, so 1048575 bytes reads "1 MB" and never "1024 KB".
+  while (roundSize(value) >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  const text =
-    value >= 10 || Number.isInteger(value) ? Math.round(value).toString() : value.toFixed(1);
-  return `${text} ${units[unit]}`;
+  const text = roundSize(value);
+  return `${String(text)} ${units[unit]}`;
 }
 
 export function matchesAccept(

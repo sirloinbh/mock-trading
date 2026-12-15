@@ -17,6 +17,8 @@ test('formatBytes uses B, KB, MB and GB', () => {
   expect(formatBytes(512)).toBe('512 B');
   expect(formatBytes(1536)).toBe('1.5 KB');
   expect(formatBytes(5 * 1024 * 1024)).toBe('5 MB');
+  expect(formatBytes(1048575)).toBe('1 MB');
+  expect(formatBytes(1073741823)).toBe('1 GB');
   expect(formatBytes(20 * 1024 * 1024 * 1024)).toBe('20 GB');
 });
 

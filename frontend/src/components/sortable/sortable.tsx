@@ -78,6 +78,7 @@ function useBoard<T>({
       ? columnFromPoint(
           cols.map((c) => c.getBoundingClientRect()),
           x,
+          y,
         )
       : 0;
     const rows = [...(cols[column]?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [])].filter(

@@ -1,5 +1,5 @@
 {
-  "centralSha": "4dee91c468da5604b75b1eb296375f0c7c526be7",
+  "centralSha": "6e03482e6b6713a98a21fddac49da8eb5bef6934",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -638,6 +638,21 @@
       "sha256": "3f16e336e489c84a47eb84ce2f83b3cdaf47d1830d6bb8bc5e859c76949ad436",
       "source": "design-system/delivery/ui/frontend/src/auth-origin.ts"
     },
+    "frontend/src/components/account-menu/account-menu.test.tsx": {
+      "mode": "full",
+      "sha256": "2fb4c4c5ee67891e9e562e5c37c1407cef39fec638cd969032e062f4a0d6db17",
+      "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.test.tsx"
+    },
+    "frontend/src/components/account-menu/account-menu.tsx": {
+      "mode": "full",
+      "sha256": "e3facf2c5b5307448978199c46853e327ba9ab6a8789416a031cc725aa0ad4c8",
+      "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.tsx"
+    },
+    "frontend/src/components/account-menu/initials.ts": {
+      "mode": "full",
+      "sha256": "95d62dc9518b7690a0dbb81a879f2f4276b7fe4fa132b764152bab71d7d7c7b6",
+      "source": "design-system/delivery/ui/frontend/src/components/account-menu/initials.ts"
+    },
     "frontend/src/components/achievement/achievement-badge.tsx": {
       "mode": "full",
       "sha256": "f76db9f089a7f22dca3d6f19ad13a2ffb03296750fef8013ef495020249320e9",
@@ -940,7 +955,7 @@
     },
     "frontend/src/components/feedback-button/feedback-button.test.tsx": {
       "mode": "full",
-      "sha256": "12b7b062ae358eb933fffaf35793003cead79fa938fc236698e8278f25ffbc21",
+      "sha256": "d6ab7cc6b09af93affe7bc7f6aa7b99b17479d23851b70a048536548050014e8",
       "source": "design-system/delivery/ui/frontend/src/components/feedback-button/feedback-button.test.tsx"
     },
     "frontend/src/components/feedback-button/feedback-button.tsx": {
@@ -950,12 +965,12 @@
     },
     "frontend/src/components/file-field/download-blob.ts": {
       "mode": "full",
-      "sha256": "e5e0f9a571743b6cb1938d3ba3073a51529fdf8d4fbb3cd1800828e51cb8cf1d",
+      "sha256": "ac093d7ca6e6da3de0ca8422c734dec374f32dca4975f1cb05025e736b6242f5",
       "source": "design-system/delivery/ui/frontend/src/components/file-field/download-blob.ts"
     },
     "frontend/src/components/file-field/file-field.test.tsx": {
       "mode": "full",
-      "sha256": "c63c3f638e3d76c1000fa62810448b89a9c9ea10b55212a4a3d9007049742632",
+      "sha256": "003a8b62e350a45f62fac6f26eaa8aac1dbdf7561fd7e33a45bfa0d8fe07fbfa",
       "source": "design-system/delivery/ui/frontend/src/components/file-field/file-field.test.tsx"
     },
     "frontend/src/components/file-field/file-field.tsx": {
@@ -965,7 +980,7 @@
     },
     "frontend/src/components/file-upload/file-upload.test.tsx": {
       "mode": "full",
-      "sha256": "dd2f043fbb240329cc438314752ab002248165a6316b7c06948967dc66456722",
+      "sha256": "c05e5b43a2e190f216ea8050272ce4ffe1364f876274035dd77aeb69c16803a0",
       "source": "design-system/delivery/ui/frontend/src/components/file-upload/file-upload.test.tsx"
     },
     "frontend/src/components/file-upload/file-upload.tsx": {
@@ -975,7 +990,7 @@
     },
     "frontend/src/components/file-upload/upload-files.ts": {
       "mode": "full",
-      "sha256": "ef26ac08b71cf279cf5ab4b00e214beec828b49f775b5559fcc752ef1409e857",
+      "sha256": "de6fd29268497a357597f06e4d31c5c3fb4740a5aae9dd235aba61a1d5b25c18",
       "source": "design-system/delivery/ui/frontend/src/components/file-upload/upload-files.ts"
     },
     "frontend/src/components/file-upload/upload-queue.tsx": {
@@ -1575,12 +1590,12 @@
     },
     "frontend/src/components/sortable/move.test.ts": {
       "mode": "full",
-      "sha256": "2073048c972384dfaee0ba4fa3f6ccc26738ce1f01d8dd6dc8a034c08a575adb",
+      "sha256": "9c75d77425dc29b7bc0f8d262181ac87c06313c91a9a7d0091fa4769b763b38e",
       "source": "design-system/delivery/ui/frontend/src/components/sortable/move.test.ts"
     },
     "frontend/src/components/sortable/move.ts": {
       "mode": "full",
-      "sha256": "8bccb69457c10cd1c62eff39775d94c344b6d8997d3e2d704c6a780baf777de9",
+      "sha256": "cb74189c3b43633c48ba1d2db07908bc2191cf6aac77725dacbcdc68ef87a9ea",
       "source": "design-system/delivery/ui/frontend/src/components/sortable/move.ts"
     },
     "frontend/src/components/sortable/sortable.test.tsx": {
@@ -1590,7 +1605,7 @@
     },
     "frontend/src/components/sortable/sortable.tsx": {
       "mode": "full",
-      "sha256": "aa4ddc36e6ae33e43fdd38d41cb4aba39a341f432693c51892eec83706d8b9f9",
+      "sha256": "6c88b9b5d69615999f5cb82c837c4d74fc2d1d6ebdf0672bc11957c80d7e7026",
       "source": "design-system/delivery/ui/frontend/src/components/sortable/sortable.tsx"
     },
     "frontend/src/components/success/confetti.tsx": {
@@ -1625,12 +1640,12 @@
     },
     "frontend/src/components/table/data-table.test.tsx": {
       "mode": "full",
-      "sha256": "6f68aa8c05c7d8b864ce578af5d5ce4fff90ea0fe69382dc966d8f3e2515827e",
+      "sha256": "32ce6f61503fcb7ec7494a4d03b1dde09181aa164eea79b5052782fad1fbe4c9",
       "source": "design-system/delivery/ui/frontend/src/components/table/data-table.test.tsx"
     },
     "frontend/src/components/table/data-table.tsx": {
       "mode": "full",
-      "sha256": "ac54d876118005b60d39b12fa282565c79287caf831416669d9f0aed04298374",
+      "sha256": "c7de6206414d26009db8266f9f903bc7c33141babf5bf1d87f1e30ed56a3c062",
       "source": "design-system/delivery/ui/frontend/src/components/table/data-table.tsx"
     },
     "frontend/src/components/table/table.test.tsx": {
@@ -1670,17 +1685,17 @@
     },
     "frontend/src/components/touch-actions/swipe-to-delete.tsx": {
       "mode": "full",
-      "sha256": "1cf5acfa937ffead3abd7be3e16882f4ef3e7826771a5db8ef8363e75bca3b19",
+      "sha256": "763242fb6a4a44da65c466a2a7951ca987d7d9eeaba6b5ba48a642ba07727f22",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/swipe-to-delete.tsx"
     },
     "frontend/src/components/touch-actions/touch-actions.test.tsx": {
       "mode": "full",
-      "sha256": "0359e3231a7be9ac79889371d04d8b43adbd1121b1374a413dff88a91e2ba16d",
+      "sha256": "652a595892b7b86390f8f3716ead03a2cd73114714d21755c5e1bd3b6b20d99c",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/touch-actions.test.tsx"
     },
     "frontend/src/components/touch-actions/use-long-press.ts": {
       "mode": "full",
-      "sha256": "dacfd2fdd4a0dc76d3c88b2ca5f587b8081f3f25cde8fd1ef8e0e6713cb5fe2f",
+      "sha256": "78c2926c1b875d47390f52f7bc0b1f6812229c2faa358dea38ada9f3d4a9fded",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/use-long-press.ts"
     },
     "frontend/src/components/trash/trash-days.ts": {
@@ -2405,7 +2420,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "61f300b93c3cc5d636f5f70d25d173baf6a80b2edc2a7db625f499e49bfcfef6",
+      "sha256": "9b28c45b56eca2cbd2dd68e27b538f728da4b9271b8bef82402c2acdcedbc171",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {

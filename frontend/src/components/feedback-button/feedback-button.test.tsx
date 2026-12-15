@@ -65,6 +65,8 @@ test('the form is empty again when it is opened after a sent message', async () 
   await screen.findByRole('status');
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  open();
-  expect(screen.getByLabelText('Your message')).toHaveValue('');
+  // The trigger is hidden from the accessibility tree until the closing dialog has cleaned up, so wait for it
+  // instead of clicking at once, and wait for the reopened form instead of reading it in the same tick.
+  fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
+  await waitFor(() => expect(screen.getByLabelText('Your message')).toHaveValue(''));
 });
