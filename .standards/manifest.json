@@ -1,5 +1,5 @@
 {
-  "centralSha": "da63682eb3c47c1be96076085379f0275c570081",
+  "centralSha": "74e34a0ed8df948e075d89e7602a5477fb82bcf3",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -343,6 +343,11 @@
       "mode": "full",
       "sha256": "0063f7355b852574a6aa7903ce5e60c92b7540425d1221e53d539458bc1a22b3",
       "source": "templates/app/backend/src/standard/level.ts"
+    },
+    "backend/src/standard/me-summary.ts": {
+      "mode": "full",
+      "sha256": "a2b85db027291b0c41a1bf8bb95b984e814759396c627dcd66a0f2f1b0900168",
+      "source": "templates/me-summary/backend/src/standard/me-summary.ts"
     },
     "backend/src/standard/migrate.ts": {
       "mode": "full",

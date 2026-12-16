@@ -24,6 +24,7 @@ import type { KisSource } from './prices/kis.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { createErrorHandler, notFound, requestLog, serviceDate } from './routes/shared.js';
 import { setInt8Parser } from './standard/db.js';
+import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { type Access, scopedPool, userScope } from './user-scope.js';
@@ -59,6 +60,8 @@ type AppOptions = {
   kakaoSkill?: SkillOptions | undefined;
   /** Who may use the API while the database role skips row-level security (#26); none: everyone signed in. */
   access?: Access | undefined;
+  /** The token shared-auth sends to read a user's summary (#1600); none: only the signed-in route exists. */
+  meSummaryToken?: string | undefined;
   /** The user the public Kakao skill acts for (it has no sign-in): the owner's shared-auth id, or the local user. */
   skillUserId?: string | undefined;
   /** shared-ai's Ed25519 public key; the AI tools at /internal/tools are served only when it is set. */
@@ -101,6 +104,19 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   if (options.auth) app.use('/api', options.auth);
   app.use('/api', userScope(options.auth !== undefined, options.access));
   app.get('/api/me', meHandler);
+  // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
+  registerMeSummary(app, {
+    app: 'mock-trading',
+    pool,
+    tables: [
+      ['mock_accounts', 'created_at'],
+      ['mock_orders', 'created_at'],
+      ['mock_positions', 'opened_at'],
+      ['mock_snapshots', 'saved_at'],
+      ['daily_picks', 'created_at'],
+    ],
+    serviceToken: options.meSummaryToken,
+  });
   app.use('/api/backup', backupRouter(pool, now));
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   registerHealthRoutes(app, pool);

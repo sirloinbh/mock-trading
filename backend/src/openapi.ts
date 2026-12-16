@@ -22,6 +22,10 @@ const table: Record<string, Operation> = {
     status: [200, 500],
     public: true,
   },
+  'GET /api/me/summary': {
+    summary: 'Count the signed-in user’s records for the account center',
+    status: [200, 401, 503],
+  },
   'GET /api/me': { summary: 'Show the signed-in user', status: [200] },
   'GET /api/backup': {
     summary: 'Download a JSON backup of the accounts, orders, positions, notes and picks',

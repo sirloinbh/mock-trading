@@ -95,6 +95,7 @@ const server = createApp(pool, {
   kakao,
   kakaoSkill: { config: skillConfigFromEnv() },
   skillUserId: ownerUserId,
+  meSummaryToken: process.env['ME_SUMMARY_TOKEN'],
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
 }).listen(port, host, () => console.log(`API http://${host}:${port}`));
 // Jobs start after the API listens; a start-up failure is logged and the API keeps serving, and a failed start is
