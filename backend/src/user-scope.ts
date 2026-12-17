@@ -156,7 +156,7 @@ export function scopedPool(pool: Pool, fixedUserId?: string): Pool {
 }
 
 /** Runs `work` as `userId`: with the scoped pool its queries run on connections whose `app.user_id` is that user. */
-export function runAsUser<T>(userId: string, work: () => T): T {
+function runAsUser<T>(userId: string, work: () => T): T {
   return current.run({ userId }, work);
 }
 
