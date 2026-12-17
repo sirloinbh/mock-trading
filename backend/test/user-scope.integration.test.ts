@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
 import type express from 'express';
@@ -113,6 +114,112 @@ test(
           assert.equal(tables['mock_accounts']?.length, 1, 'user B’s file holds only B’s account');
         },
         { auth: asHeader },
+      );
+    });
+
+    // #26 stage 3: user A has an account and an order; user B reaches none of it through any route under the account.
+    await t.test('user B cannot reach user A’s account through any route', async () => {
+      const seeded = await owner.query<{ id: string }>(
+        `INSERT INTO securities (market, symbol, name, kind, currency, active)
+         VALUES ('KOSPI', '005930', 'Sample Co', 'stock', 'KRW', true) RETURNING id`,
+      );
+      const securityId = Number(seeded.rows[0]?.id);
+      await owner.query(
+        `INSERT INTO security_prices (security_id, trade_date, close, currency, source)
+         VALUES ($1, '2026-11-06', 70600, 'KRW', 'T')`,
+        [securityId],
+      );
+      const secret = 'a-secret-note-of-user-a';
+      await withApi(
+        rolePool,
+        async (call) => {
+          const as = (user: string) => ({ 'x-test-user': user });
+          const created = await call('/api/mock/accounts', {
+            method: 'POST',
+            body: { initialCashKrw: 50_000_000 },
+            headers: as('route-a'),
+          });
+          assert.equal(created.status, 201);
+          const id = (created.data['account'] as { id: number }).id;
+          const base = `/api/mock/accounts/${String(id)}`;
+          const order = await call(`${base}/orders`, {
+            method: 'POST',
+            headers: as('route-a'),
+            body: {
+              securityId,
+              side: 'buy',
+              quantity: '1',
+              requestKey: randomUUID(),
+              expectedPrice: '70600',
+              expectedPriceDate: '2026-11-06',
+              expectedFxRate: null,
+              note: secret,
+            },
+          });
+          assert.equal(order.status, 201, JSON.stringify(order.data));
+          const orderId = (order.data['order'] as { id: number }).id;
+
+          // Every route under A's account answers B with "not found", and changes nothing.
+          const refused: [string, string, unknown?][] = [
+            ['GET', `${base}/orders`],
+            ['GET', `${base}/orders/journal`],
+            ['GET', `${base}/orders/preview?securityId=${String(securityId)}&side=buy&quantity=1`],
+            [
+              'POST',
+              `${base}/orders`,
+              {
+                securityId,
+                side: 'buy',
+                quantity: '1',
+                requestKey: randomUUID(),
+                expectedPrice: '70600',
+                expectedPriceDate: '2026-11-06',
+                expectedFxRate: null,
+              },
+            ],
+            ['PATCH', `${base}/orders/${String(orderId)}/notes`, { note: 'taken' }],
+            ['GET', `${base}/holdings`],
+            ['GET', `${base}/snapshots`],
+            ['GET', `${base}/return`],
+            ['GET', `${base}/positions`],
+            ['POST', `${base}/reset`, {}],
+          ];
+          for (const [method, path, body] of refused) {
+            const answer = await call(path, {
+              method,
+              headers: as('route-b'),
+              ...(body === undefined ? {} : { body }),
+            });
+            assert.ok(
+              answer.status === 404,
+              `${method} ${path} must not reach A’s account (got ${String(answer.status)})`,
+            );
+          }
+
+          // B's own lists hold nothing of A's, and the shared price data is open to B.
+          for (const path of [
+            '/api/mock/accounts',
+            '/api/mock/positions',
+            '/api/picks',
+            '/api/backup',
+          ]) {
+            const answer = await call(path, { headers: as('route-b') });
+            assert.equal(
+              JSON.stringify(answer.data).includes(secret),
+              false,
+              `GET ${path} shows A’s data to B`,
+            );
+          }
+          const shared = await call('/api/prices/securities?q=005930', { headers: as('route-b') });
+          assert.equal(shared.status, 200, 'shared price data stays open to every user');
+
+          // A still has the order, its note and its cash.
+          const journal = await call(`${base}/orders/journal`, { headers: as('route-a') });
+          assert.equal(JSON.stringify(journal.data).includes(secret), true);
+          const holdings = await call(`${base}/holdings`, { headers: as('route-a') });
+          assert.equal(holdings.status, 200);
+        },
+        { auth: asHeader, today: () => '2026-11-09' },
       );
     });
 
