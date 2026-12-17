@@ -9,6 +9,8 @@
 //     res.json(rows.rows);
 //   });
 //
+// The in-app backup and restore use `exportUserBackup` and `restoreUserBackup` at the bottom of this file (#1631).
+//
 // The app connects as a role that is neither the table owner nor a superuser (both skip RLS unless the table is FORCEd,
 // and a superuser always skips it). The migration below uses FORCE, so the table owner is covered too.
 import type { Request } from 'express';
@@ -126,4 +128,83 @@ export async function crossUserProblems(pool: UserDataPool, test: CrossUserCase)
     unscoped.release();
   }
   return problems;
+}
+
+/** The tables of one app's user data, parents before children (the order a restore inserts them in). */
+export type BackupTables = readonly string[];
+/** A backup file: the signed-in user's rows, by table. Each row is the table's columns, `user_id` included. */
+export type UserBackup = Record<string, Record<string, unknown>[]>;
+
+function checkTables(tables: BackupTables): void {
+  if (tables.length === 0) throw new Error('A backup needs at least one table');
+  for (const table of tables) {
+    if (!NAME_PATTERN.test(table)) throw new Error(`Not a plain table name: ${table}`);
+  }
+}
+
+/**
+ * The in-app backup (#1631): the signed-in user's rows of `tables`, nothing else. It runs inside `withUser`, so RLS
+ * limits it, and each query also says `WHERE user_id = $1`. A whole-database dump stays an owner-role job in the deploy scripts.
+ */
+export async function exportUserBackup(pool: UserDataPool, userId: string, tables: BackupTables): Promise<UserBackup> {
+  checkTables(tables);
+  return withUser(pool, userId, async (db) => {
+    const backup: UserBackup = {};
+    for (const table of tables) {
+      backup[table] = (await db.query(`SELECT * FROM ${table} WHERE user_id = $1`, [userId])).rows;
+    }
+    return backup;
+  });
+}
+
+/**
+ * The in-app restore (#1631), in one transaction as the signed-in user. Every `user_id` in the file is replaced by the
+ * signed-in user's id, so a file made by someone else lands in this user's account and never in theirs. It touches no
+ * other user's rows. `mode: 'empty'` (the default) refuses when this user already has rows in these tables; `mode:
+ * 'replace'` deletes this user's rows first, children before parents. Returns how many rows went into each table.
+ */
+export async function restoreUserBackup(
+  pool: UserDataPool,
+  userId: string,
+  tables: BackupTables,
+  backup: UserBackup,
+  options: { mode?: 'empty' | 'replace' } = {},
+): Promise<Record<string, number>> {
+  checkTables(tables);
+  for (const name of Object.keys(backup)) {
+    if (!tables.includes(name)) throw new Error(`The backup has a table this app does not restore: ${name}`);
+  }
+  for (const table of tables) {
+    const rows: unknown = backup[table] ?? [];
+    if (!Array.isArray(rows)) throw new Error(`The backup rows of ${table} are not a list`);
+    for (const row of rows) {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) throw new Error(`A row of ${table} is not an object`);
+      for (const column of Object.keys(row)) {
+        if (!NAME_PATTERN.test(column)) throw new Error(`Not a plain column name in ${table}: ${column}`);
+      }
+    }
+  }
+  return withUser(pool, userId, async (db) => {
+    if (options.mode === 'replace') {
+      for (const table of [...tables].reverse()) await db.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+    } else {
+      for (const table of tables) {
+        const existing = await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE user_id = $1`, [userId]);
+        if ((existing.rows[0]?.['n'] ?? 0) !== 0) throw new Error(`Restore needs empty tables for this user; ${table} has rows`);
+      }
+    }
+    const counts: Record<string, number> = {};
+    for (const table of tables) {
+      const rows = backup[table] ?? [];
+      for (const row of rows) {
+        const columns = Object.keys(row).filter((column) => column !== 'user_id');
+        const names = [...columns, 'user_id'];
+        const values = [...columns.map((column) => row[column]), userId];
+        const marks = names.map((_, index) => `$${index + 1}`).join(', ');
+        await db.query(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${marks})`, values);
+      }
+      counts[table] = rows.length;
+    }
+    return counts;
+  });
 }
