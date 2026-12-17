@@ -27,7 +27,7 @@ import { setInt8Parser } from './standard/db.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
-import { type Access, scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
@@ -163,7 +163,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   // The AI tools are called by shared-ai over the private network, outside /api and the sign-in (docs/ai-tools.md).
   registerToolRoutes(app, {
     app: 'mock-trading',
-    tools,
+    // With the sign-in on, a tool call runs as the user its signed token names (#26).
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,

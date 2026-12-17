@@ -8,6 +8,7 @@ import {
   currentUserId,
   LOCAL_USER_ID,
   scopedPool,
+  toolsAsCaller,
   userScope,
 } from '../src/user-scope.js';
 
@@ -174,3 +175,38 @@ function runAsAccess(access: { ownerUserId: string; isolated: boolean }, req: ob
     userScope(true, access)(req as never, res as never, () => resolve({ status }));
   });
 }
+
+// #26 stage 3: the AI tools have no request, so they run as the user their signed call names.
+test('a read tool runs as the caller, a write tool sets the caller for its transaction', async () => {
+  const seen: Array<string | undefined> = [];
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => {
+      seen.push(currentUserId());
+      return { result: 'ok' };
+    },
+  });
+  const [read, write] = toolsAsCaller([make('read'), make('write')]);
+  const queries: Call[] = [];
+  const db = {
+    async query(text: string, values?: unknown[]) {
+      queries.push(values ? { text, values } : { text });
+      return { rows: [] };
+    },
+  };
+  const context = { db, caller: { owner: 'user-7' } };
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  await (read?.run as unknown as Run)({}, context);
+  assert.deepEqual(seen, ['user-7']);
+  assert.equal(queries.length, 0);
+  await (write?.run as unknown as Run)({}, context);
+  assert.deepEqual(queries[0], {
+    text: 'SELECT set_config($1, $2, true)',
+    values: ['app.user_id', 'user-7'],
+  });
+  assert.equal(
+    seen[1],
+    undefined,
+    'a write tool sets the user on its transaction, not on the request',
+  );
+});
