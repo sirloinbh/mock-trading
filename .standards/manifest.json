@@ -1,5 +1,5 @@
 {
-  "centralSha": "74e34a0ed8df948e075d89e7602a5477fb82bcf3",
+  "centralSha": "d68020020ac79b2f6f018f971a2ceaa740d2efcd",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -324,6 +324,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/health.ts": {
+      "mode": "full",
+      "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
+      "source": "templates/app/backend/src/standard/health.ts"
+    },
     "backend/src/standard/http.ts": {
       "mode": "full",
       "sha256": "b8c8c92d71ccec8b14bdb61746dd834b253dfe8f6603d864f95381ea046d36ab",
@@ -381,7 +386,7 @@
     },
     "backend/src/standard/user-data.ts": {
       "mode": "full",
-      "sha256": "b381663ad03aae2651d4a3e640f68b9ea06981b46b2cdc102ccca14ec089377c",
+      "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/test/standard-api.test.ts": {
@@ -456,7 +461,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "3a92faba832d4b05726d2cd147554e54241e004d32090416dbd291de132fca3b",
+      "sha256": "a21f99875b87ee1e74bd7d38924384e3fa97ef6811b61228af8364e6060de9b7",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
@@ -506,7 +511,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "a16011b4d881f258280fd6e38d69b10b8f1e27c33e5522bebf86ee4ff4c1da7f",
+      "sha256": "1ea37553280b6decc399979abf80cb3b05bbc31e3fdd89bc17ffcfbf4d5f7c30",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
@@ -2458,7 +2463,7 @@
         "devDependencies.eslint": "10.15.0",
         "devDependencies.eslint-config-prettier": "10.1.8",
         "devDependencies.eslint-plugin-react-hooks": "7.1.1",
-        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.0",
+        "devDependencies.eslint-plugin-jsx-a11y-x": "0.2.1",
         "devDependencies.eslint-plugin-react-refresh": "0.5.7",
         "devDependencies.eslint-plugin-simple-import-sort": "14.0.0",
         "devDependencies.globals": "16.5.0",

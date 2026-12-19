@@ -39,7 +39,7 @@
     "prettier": "3.9.10",
     "typescript": "5.9.3",
     "typescript-eslint": "8.73.0",
-    "eslint-plugin-jsx-a11y-x": "0.2.0",
+    "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-refresh": "0.5.7",
     "eslint-plugin-simple-import-sort": "14.0.0",
     "knip": "6.41.0",
