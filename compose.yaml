@@ -27,6 +27,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-trading}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-trading}
       PORT: 3113
+      # The deployed commit, shown by /api/health (project-standards#1693).
+      APP_COMMIT: ${IMAGE_TAG:-}
       TZ: Asia/Seoul
       # The shared sign-in (sirloinbh/shared-auth) checks each /api session on its network.
       AUTH_INTERNAL_URL: ${AUTH_INTERNAL_URL:-http://shared-auth-api:3110}
