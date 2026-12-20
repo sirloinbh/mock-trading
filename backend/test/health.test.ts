@@ -27,7 +27,7 @@ test('GET /api/health answers ok when the database responds', async () => {
     fakePool(async () => ({ rows: [] })),
     '/api/health',
   );
-  assert.deepEqual(res, { status: 200, body: { status: 'ok' } });
+  assert.deepEqual(res, { status: 200, body: { status: 'ok', commit: null } });
 });
 
 test('GET /api/health reports an English error when the database is down', async () => {
