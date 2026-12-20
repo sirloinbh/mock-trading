@@ -17,6 +17,12 @@ import { initialsOf } from './initials';
 // signed-in user's name, email and plan, a "My account" link to the account center and "Sign out". It shows no
 // account data itself: the app passes what the session holds, and the two actions are an address and a callback.
 
+/** The account address as a link target: https, http or a path on this site. Anything else (javascript:, data:) becomes "#". */
+function safeHref(href: string): string {
+  const value = href.trim();
+  return /^(https?:\/\/|\/(?![/\\]))/i.test(value) ? value : '#';
+}
+
 function Avatar({
   name,
   email,
@@ -84,6 +90,7 @@ function AccountMenu({
   modal,
 }: AccountMenuProps) {
   const label = name.trim() || email;
+  const href = safeHref(accountHref);
   return (
     <DropdownMenu
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
@@ -99,12 +106,12 @@ function AccountMenu({
             className,
           )}
         >
-          <Avatar name={name} email={email} image={image} />
+          <Avatar key={image ?? ''} name={name} email={email} image={image} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-w-[min(20rem,calc(100vw-1rem))] min-w-56">
         <DropdownMenuLabel className="flex items-center gap-3 font-normal">
-          <Avatar name={name} email={email} image={image} className="size-10" />
+          <Avatar key={image ?? ''} name={name} email={email} image={image} className="size-10" />
           <span className="flex min-w-0 flex-col">
             {name.trim() ? (
               <span className="truncate text-body-sm font-medium text-foreground">{name}</span>
@@ -115,7 +122,7 @@ function AccountMenu({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <a href={accountHref}>My account</a>
+          <a href={href}>My account</a>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>
           <SignOutIcon aria-hidden />

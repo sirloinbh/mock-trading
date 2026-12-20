@@ -89,3 +89,34 @@ test('initialsOf handles one word, many words, emoji and empty input', () => {
   expect(initialsOf('  ', 'x@y.z')).toBe('X');
   expect(initialsOf('', '')).toBe('?');
 });
+
+test('an account address that is not http, https or a site path is not linked', () => {
+  for (const bad of [
+    'javascript:alert(1)',
+    'data:text/html,x',
+    '//evil.example/account',
+    ' JaVaScRiPt:1',
+  ]) {
+    const { unmount } = render(<AccountMenu {...base} accountHref={bad} />);
+    expect(within(open()).getByRole('menuitem', { name: 'My account' })).toHaveAttribute(
+      'href',
+      '#',
+    );
+    unmount();
+  }
+  render(<AccountMenu {...base} accountHref="/account" />);
+  expect(within(open()).getByRole('menuitem', { name: 'My account' })).toHaveAttribute(
+    'href',
+    '/account',
+  );
+});
+
+test('a new image is tried again after an earlier one failed to load', () => {
+  const { container, rerender } = render(
+    <AccountMenu {...base} image="https://img.example/a.png" />,
+  );
+  fireEvent.error(container.querySelector('img')!);
+  expect(container.querySelector('img')).toBeNull();
+  rerender(<AccountMenu {...base} image="https://img.example/b.png" />);
+  expect(container.querySelector('img')).toHaveAttribute('src', 'https://img.example/b.png');
+});

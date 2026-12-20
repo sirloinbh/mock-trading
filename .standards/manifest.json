@@ -1,5 +1,5 @@
 {
-  "centralSha": "d68020020ac79b2f6f018f971a2ceaa740d2efcd",
+  "centralSha": "f6219117aad8b742926e500f9f40b5bee506eb1e",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -389,6 +389,11 @@
       "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
+    "backend/src/standard/user-settings.ts": {
+      "mode": "full",
+      "sha256": "a9a2bbcc02cb87b8958dada5cdde29e3585ac522ae1949a4cd7abb7a1d1d471b",
+      "source": "templates/user-settings/backend/src/standard/user-settings.ts"
+    },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
       "sha256": "c42cc922ace99cf8b0a97e24c66a639b6b6d1aeb7ae225033747bc2aaf264070",
@@ -650,12 +655,12 @@
     },
     "frontend/src/components/account-menu/account-menu.test.tsx": {
       "mode": "full",
-      "sha256": "2fb4c4c5ee67891e9e562e5c37c1407cef39fec638cd969032e062f4a0d6db17",
+      "sha256": "019c1d75389744f5ad7960c8f0bc00874e1b7593c6f09b8fdfe0241379f2a6cb",
       "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.test.tsx"
     },
     "frontend/src/components/account-menu/account-menu.tsx": {
       "mode": "full",
-      "sha256": "e3facf2c5b5307448978199c46853e327ba9ab6a8789416a031cc725aa0ad4c8",
+      "sha256": "3b68775549f12be9caca3a134ab809a99afea800227b5f75ecf65c76b4e195da",
       "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.tsx"
     },
     "frontend/src/components/account-menu/initials.ts": {
@@ -1695,12 +1700,12 @@
     },
     "frontend/src/components/touch-actions/swipe-to-delete.tsx": {
       "mode": "full",
-      "sha256": "763242fb6a4a44da65c466a2a7951ca987d7d9eeaba6b5ba48a642ba07727f22",
+      "sha256": "45acd153ad55c14b80d209e894fa9cf396de8aee1edb2861b5445cc388b0ad35",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/swipe-to-delete.tsx"
     },
     "frontend/src/components/touch-actions/touch-actions.test.tsx": {
       "mode": "full",
-      "sha256": "652a595892b7b86390f8f3716ead03a2cd73114714d21755c5e1bd3b6b20d99c",
+      "sha256": "ee8cc357b8933a9240afcbdfefd61dba4bb35b335b5ab213fc6e072a1734d457",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/touch-actions.test.tsx"
     },
     "frontend/src/components/touch-actions/use-long-press.ts": {
@@ -2358,6 +2363,11 @@
       "sha256": "4758a460316072c88f1533809529f70ec35ec2a1ea0abf0bdfdc6ed25fd224c4",
       "source": "design-system/delivery/ui/frontend/src/lib/use-url-param.ts"
     },
+    "frontend/src/lib/user-settings.ts": {
+      "mode": "full",
+      "sha256": "480fad604b8d96f54c18f66daa05e36b17f61404bf6b4a6176c72e49bf531c51",
+      "source": "templates/user-settings/frontend/src/lib/user-settings.ts"
+    },
     "frontend/src/lib/utils.test.ts": {
       "mode": "full",
       "sha256": "79f23e1896053d5c3318820991ae3ce096e56d5259a47c5b39339a06e3410aaf",
@@ -2430,7 +2440,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "9b28c45b56eca2cbd2dd68e27b538f728da4b9271b8bef82402c2acdcedbc171",
+      "sha256": "283e651e1c619ff8e050750f34286caf38eb3d71058e10528415366543336878",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
