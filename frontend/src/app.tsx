@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { DashboardPage } from './dashboard';
+import { FirstRunGuide } from './first-run-guide';
 import { useHealth } from './health';
 import { HomeIcon, SettingsIcon } from './lib/icons';
 import { MockTradingPage } from './mock-trading';
@@ -29,18 +30,20 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <SignInGate>
-          <AppShell
-            appName="Mock Trading"
-            nav={nav}
-            navigation="adaptive"
-            actions={<AccountActions />}
-          >
-            <Routes>
-              <Route path={pages.overview} element={<DashboardPage health={health} />} />
-              <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />
-              <Route path={pages.settings} element={<SettingsPage health={health} />} />
-            </Routes>
-          </AppShell>
+          <FirstRunGuide>
+            <AppShell
+              appName="Mock Trading"
+              nav={nav}
+              navigation="adaptive"
+              actions={<AccountActions />}
+            >
+              <Routes>
+                <Route path={pages.overview} element={<DashboardPage health={health} />} />
+                <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />
+                <Route path={pages.settings} element={<SettingsPage health={health} />} />
+              </Routes>
+            </AppShell>
+          </FirstRunGuide>
         </SignInGate>
         <Toaster />
       </BrowserRouter>

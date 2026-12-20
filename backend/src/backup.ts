@@ -20,6 +20,8 @@ export const BACKUP_TABLES = [
   'mock_position_questions',
   'mock_snapshots',
   'daily_picks',
+  // #1327: the time zone and currency each person chose.
+  'user_settings',
 ] as const;
 
 /** Tables that are not the person's data: rebuilt by jobs (prices, news, calendars), secrets, or bookkeeping. */

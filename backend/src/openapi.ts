@@ -1,6 +1,8 @@
 // The API's operation table (project-standards #679). The document is built by the managed standard/openapi.ts
 // from Zod schemas (z.toJSONSchema), so this file holds only what is specific to the app. `npm run openapi -w backend`
 // writes docs/openapi.json; a test fails when it is out of date or when the table and the routes differ.
+import { z } from 'zod/v4';
+
 import * as benchmark from './benchmark.js';
 import * as kakao from './kakao/router.js';
 import * as accountsModule from './mock/accounts.js';
@@ -13,6 +15,14 @@ import * as prices from './prices/router.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 const accounts = '/api/mock/accounts';
+
+// #1327: per-user settings (backend/src/standard/user-settings.ts).
+const settingsInput = z.object({
+  timeZone: z.string(),
+  weightUnit: z.enum(['kg', 'lb']),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+const settingsResponse = z.object({ settings: settingsInput, saved: z.boolean() });
 
 // Every registered route must appear here exactly once (checked in test/openapi.test.ts). Add a request schema with
 // `body: ['CreateItem', createItemSchema]` or `query: querySchema`; guarded routes get 401, 413 and 429 by default.
@@ -27,6 +37,17 @@ const table: Record<string, Operation> = {
     status: [200, 401, 503],
   },
   'GET /api/me': { summary: 'Show the signed-in user', status: [200] },
+  'GET /api/settings': {
+    summary: "Read the signed-in user's time zone and currency (saved: false until they save)",
+    response: ['Settings', settingsResponse],
+    status: [200],
+  },
+  'PUT /api/settings': {
+    summary: "Save the signed-in user's time zone and currency",
+    body: ['SettingsInput', settingsInput],
+    response: ['Settings', settingsResponse],
+    status: [200, 400],
+  },
   'GET /api/backup': {
     summary: 'Download a JSON backup of the accounts, orders, positions, notes and picks',
     status: [200, 500],
