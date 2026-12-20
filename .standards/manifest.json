@@ -1,5 +1,5 @@
 {
-  "centralSha": "f6219117aad8b742926e500f9f40b5bee506eb1e",
+  "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -451,12 +451,12 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "933cad5865e668de7b778508c314e93454ca4092ff6cb00d098e83ee87861199",
+      "sha256": "05cdc833b2b5b2aae8a1e92fa8763441ab02cc473081e061889ed1e37b6bd225",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
       "mode": "full",
-      "sha256": "23553404a64d82f26cbf7e4a280939ea2a0cb9b5771f64f0fd698745b7f42b3f",
+      "sha256": "120057cf9999702f1f555c80d9fabd0c37ae66f6ddf60fe5243a4333d5f7ed58",
       "source": "templates/deploy/deploy/autodeploy.timer.tmpl"
     },
     "deploy/backup.service": {
