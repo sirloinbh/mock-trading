@@ -27,6 +27,7 @@ import { setInt8Parser } from './standard/db.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
@@ -104,6 +105,10 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   if (options.auth) app.use('/api', options.auth);
   app.use('/api', userScope(options.auth !== undefined, options.access));
   app.get('/api/me', meHandler);
+  // #1327, #104: per-user time zone and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
   registerMeSummary(app, {
     app: 'mock-trading',

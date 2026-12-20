@@ -96,6 +96,7 @@
     "frontend/src/lib/use-return-focus.ts",
     "frontend/src/lib/use-url-param.test.tsx",
     "frontend/src/lib/use-url-param.ts",
+    "frontend/src/lib/user-settings.ts",
     "frontend/src/lib/utils.test.ts",
     "frontend/src/lib/utils.ts",
     "frontend/src/service-worker.test.tsx",

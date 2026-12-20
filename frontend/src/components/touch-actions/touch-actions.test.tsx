@@ -143,7 +143,29 @@ test('a long press that is still running when the row unmounts never fires', () 
   expect(onLongPress).not.toHaveBeenCalled();
 });
 
-test('SwipeToDelete captures the pointer and ends the drag when the capture is lost', () => {
+test('a click on a button inside a SwipeToDelete row still fires and the pointer is not captured', () => {
+  const onClick = vi.fn();
+  render(
+    <SwipeToDelete itemLabel="Lunch" onDelete={() => {}}>
+      <button type="button" onClick={onClick}>
+        Edit
+      </button>
+    </SwipeToDelete>,
+  );
+  const button = screen.getByRole('button', { name: 'Edit' });
+  const row = button.parentElement as HTMLElement;
+  const capture = vi.fn();
+  row.setPointerCapture = capture;
+  fireEvent.pointerDown(button, { clientX: 300, clientY: 10, pointerId: 3 });
+  fireEvent.pointerMove(button, { clientX: 302, clientY: 11, pointerId: 3 });
+  fireEvent.pointerUp(button, { pointerId: 3 });
+  fireEvent.click(button);
+  expect(capture).not.toHaveBeenCalled();
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(row.style.transform).toBe('translateX(0px)');
+});
+
+test('SwipeToDelete captures the pointer at the first horizontal move and ends the drag when the capture is lost', () => {
   render(
     <SwipeToDelete itemLabel="Lunch" onDelete={() => {}}>
       <p>Lunch 12 USD</p>
@@ -153,8 +175,9 @@ test('SwipeToDelete captures the pointer and ends the drag when the capture is l
   const capture = vi.fn();
   row.setPointerCapture = capture;
   fireEvent.pointerDown(row, { clientX: 300, pointerId: 7 });
+  expect(capture).not.toHaveBeenCalled();
+  fireEvent.pointerMove(row, { clientX: 200, pointerId: 7 });
   expect(capture).toHaveBeenCalledWith(7);
-  fireEvent.pointerMove(row, { clientX: 200 });
   fireEvent.lostPointerCapture(row);
   expect(row.style.transform).toBe('translateX(-88px)');
   // The drag is over: a later move without a new press changes nothing.

@@ -10,6 +10,8 @@ import { cn } from '../../lib/utils';
 // button is pressed; follow it with `toastWithUndo` so a slip is cheap to undo. Dragging is horizontal only
 // (`touch-action: pan-y`), so the page still scrolls.
 const REVEAL = 88;
+// How far a press must move sideways before it counts as a drag (and the pointer is captured).
+const DRAG_START = 8;
 
 function SwipeToDelete({
   children,
@@ -27,12 +29,14 @@ function SwipeToDelete({
   const [offset, setOffset] = React.useState(0);
   const [dragging, setDragging] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
-  const drag = React.useRef<{ x: number; from: number } | null>(null);
+  const drag = React.useRef<{ x: number; y: number; from: number; active: boolean } | null>(null);
   const shown = focused ? REVEAL : offset;
 
   const release = () => {
-    if (!drag.current) return;
+    const current = drag.current;
+    if (!current) return;
     drag.current = null;
+    if (!current.active) return;
     setDragging(false);
     setOffset((value) => (value > REVEAL / 2 ? REVEAL : 0));
   };
@@ -65,22 +69,35 @@ function SwipeToDelete({
         )}
         style={{ transform: `translateX(${-shown}px)`, touchAction: 'pan-y' }}
         onPointerDown={(event) => {
-          // Capture the pointer so a release outside the row still ends the drag (a mouse is not captured on its own).
-          try {
-            event.currentTarget.setPointerCapture?.(event.pointerId);
-          } catch {
-            // The pointer is already gone; the drag then ends with pointercancel.
-          }
-          drag.current = { x: event.clientX, from: offset };
-          setDragging(true);
+          // No capture yet: capturing here would retarget the release and swallow clicks on a button, link or input
+          // inside the row. The drag starts at the first clear horizontal move.
+          drag.current = { x: event.clientX, y: event.clientY, from: offset, active: false };
         }}
         onPointerMove={(event) => {
-          if (!drag.current) return;
-          const next = drag.current.from + (drag.current.x - event.clientX);
+          const current = drag.current;
+          if (!current) return;
+          if (!current.active) {
+            const dx = Math.abs(event.clientX - current.x);
+            const dy = Math.abs(event.clientY - current.y);
+            if (dx < DRAG_START || dx <= dy) return;
+            current.active = true;
+            // Capture so a release outside the row still ends the drag (a mouse is not captured on its own).
+            try {
+              event.currentTarget.setPointerCapture?.(event.pointerId);
+            } catch {
+              // The pointer is already gone; the drag then ends with pointercancel.
+            }
+            setDragging(true);
+          }
+          const next = current.from + (current.x - event.clientX);
           setOffset(Math.max(0, Math.min(REVEAL, next)));
         }}
         onPointerUp={release}
         onPointerCancel={release}
+        onPointerLeave={() => {
+          // A press that never became a drag has no capture: forget it once the pointer leaves the row.
+          if (drag.current && !drag.current.active) drag.current = null;
+        }}
         onLostPointerCapture={release}
       >
         {children}
