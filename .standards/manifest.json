@@ -1,5 +1,5 @@
 {
-  "centralSha": "1765c269c0bca49853a0abae2a1427d2cba17da2",
+  "centralSha": "33663bb7bc81cec636414ca462cbff3d03c58f5c",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -130,7 +130,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "2f0727942c37c1e62ac3900734354a479510ea7ef3ca16231aef9b2ab4701c9c",
+      "sha256": "48e27a53380589ad09d8aa10c92b3c0028b9e34487daa7779c4f7ed6d86c83bc",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -506,7 +506,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "725d182c609e322f5df2ecc4ce2eb75c2542d62f7d3626bee2b10ed709fdb22a",
+      "sha256": "80b034c1ce4f6b19de3a7349666b8d7414886cd14f1126b33fdf5bba42425a01",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -536,7 +536,7 @@
     },
     "deploy/ssm-get.sh": {
       "mode": "full",
-      "sha256": "09a4b0d2d81e7097f07a15d23abf22f37287c27b6982705cf72159c6e4982c3f",
+      "sha256": "f302850a3d036364ee12a6e297a71e4a32ae6986399225720f8fb65d39f0a2a1",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
     },
     "e2e/readme-screenshots.spec.ts": {
@@ -581,7 +581,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "dd729faf3b5f06722f1193c8464e2678aeef37eef3c31a8fc51b7d38f21643eb",
+      "sha256": "5c39cb6024af7a325a5738fe6cae0da687dc0a4b22ee11d80c4c4b976356bf68",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
