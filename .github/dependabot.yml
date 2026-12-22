@@ -1,17 +1,89 @@
 # Managed file. Edit it in sirloinbh/project-standards templates/app/.github/
-# Dependabot is used for security updates only. It does not open version-bump PRs(open-pull-requests-limit: 0).
-# Turn on security updates in the repo settings (Settings → Code security → Dependabot security updates).
-# Version bumps happen only through sync PRs from the central repo (docs/design.md section 4).
+# Dependabot opens version updates and security updates (ADR-0037, #37).
+# - Version updates: weekly, only for releases at least 14 days old (`cooldown`, the supply-chain rule of docs/dependency-policy.md).
+#   Our own @sirloinbh/* packages are checked by provenance instead (ADR-0004), so they skip the cooldown.
+# - Packages whose version the central repo owns (versions.json) are ignored here: they change only through the sync PR.
+# - Patch and minor updates arrive as one grouped PR that merges itself after CI (dependabot-auto-merge.yml, #38); majors arrive as a
+#   separate group and wait for a review.
+# - Docker images are not listed: the Dockerfiles are managed files and their image versions come from versions.json (ADR-0037).
 # Each app has one lockfile, the root package-lock.json (ADR-0022), so one directory covers the frontend and backend workspaces.
-# Security updates are opened as only two PRs: a minor/patch group and a major group (#267). Majors need code review, so they are kept separate.
+# Turn on security updates in the repo settings (Settings → Code security → Dependabot security updates).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+      exclude: ['@sirloinbh/*']
+    ignore:
+      - dependency-name: '@axe-core/playwright'
+      - dependency-name: '@eslint/js'
+      - dependency-name: '@lhci/cli'
+      - dependency-name: '@playwright/test'
+      - dependency-name: '@sirloinbh/auth-client'
+      - dependency-name: '@sirloinbh/design-tokens'
+      - dependency-name: '@sirloinbh/eslint-config'
+      - dependency-name: '@sirloinbh/goal-levels'
+      - dependency-name: '@sirloinbh/prettier-config'
+      - dependency-name: '@sirloinbh/tsconfig'
+      - dependency-name: '@tailwindcss/vite'
+      - dependency-name: '@tanstack/react-query'
+      - dependency-name: '@testing-library/dom'
+      - dependency-name: '@testing-library/jest-dom'
+      - dependency-name: '@testing-library/react'
+      - dependency-name: '@testing-library/user-event'
+      - dependency-name: '@types/express'
+      - dependency-name: '@types/node'
+      - dependency-name: '@types/pg'
+      - dependency-name: '@types/react'
+      - dependency-name: '@types/react-dom'
+      - dependency-name: '@vitejs/plugin-react'
+      - dependency-name: '@vitest/coverage-v8'
+      - dependency-name: 'class-variance-authority'
+      - dependency-name: 'clsx'
+      - dependency-name: 'concurrently'
+      - dependency-name: 'eslint'
+      - dependency-name: 'eslint-config-prettier'
+      - dependency-name: 'eslint-plugin-jsx-a11y-x'
+      - dependency-name: 'eslint-plugin-react-hooks'
+      - dependency-name: 'eslint-plugin-react-refresh'
+      - dependency-name: 'eslint-plugin-simple-import-sort'
+      - dependency-name: 'express'
+      - dependency-name: 'express-rate-limit'
+      - dependency-name: 'globals'
+      - dependency-name: 'jsdom'
+      - dependency-name: 'knip'
+      - dependency-name: 'lucide-react'
+      - dependency-name: 'pg'
+      - dependency-name: 'prettier'
+      - dependency-name: 'prettier-plugin-tailwindcss'
+      - dependency-name: 'radix-ui'
+      - dependency-name: 'react'
+      - dependency-name: 'react-dom'
+      - dependency-name: 'react-router'
+      - dependency-name: 'sonner'
+      - dependency-name: 'tailwind-merge'
+      - dependency-name: 'tailwindcss'
+      - dependency-name: 'tsx'
+      - dependency-name: 'tw-animate-css'
+      - dependency-name: 'typescript'
+      - dependency-name: 'typescript-eslint'
+      - dependency-name: 'vaul'
+      - dependency-name: 'vite'
+      - dependency-name: 'vitest'
+      - dependency-name: 'zod'
     groups:
+      version-minor-patch:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+      version-major:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [major]
       security-minor-patch:
         applies-to: security-updates
         patterns: ['*']
@@ -24,4 +96,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    ignore:
+      - dependency-name: 'actions/checkout'
+      - dependency-name: 'actions/setup-node'
+      - dependency-name: 'actions/upload-artifact'
+      - dependency-name: 'hashicorp/setup-terraform'
+      - dependency-name: 'sirloinbh/*'
+    groups:
+      actions-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+      actions-major:
+        patterns: ['*']
+        update-types: [major]
