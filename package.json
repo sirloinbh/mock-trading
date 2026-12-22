@@ -44,7 +44,7 @@
     "eslint-plugin-simple-import-sort": "14.0.0",
     "knip": "6.41.0",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "@lhci/cli": "0.16.1",
+    "@lhci/cli": "0.18.0",
     "concurrently": "9.2.5"
   },
   "engines": {

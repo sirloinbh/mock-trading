@@ -1,5 +1,5 @@
 {
-  "centralSha": "1045131e47cb9f5e20c4115c113d2f18b06fc3ac",
+  "centralSha": "1765c269c0bca49853a0abae2a1427d2cba17da2",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -2483,7 +2483,7 @@
         "devDependencies.typescript-eslint": "8.73.0",
         "devDependencies.@playwright/test": "1.63.0",
         "devDependencies.@axe-core/playwright": "4.13.0",
-        "devDependencies.@lhci/cli": "0.16.1",
+        "devDependencies.@lhci/cli": "0.18.0",
         "devDependencies.concurrently": "9.2.5"
       },
       "source": "templates/index.json"
