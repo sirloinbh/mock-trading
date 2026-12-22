@@ -1,5 +1,5 @@
 {
-  "centralSha": "33663bb7bc81cec636414ca462cbff3d03c58f5c",
+  "centralSha": "d9b05ba1b515e3e85e04b4ef010042a8eb1c72f4",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -130,7 +130,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "48e27a53380589ad09d8aa10c92b3c0028b9e34487daa7779c4f7ed6d86c83bc",
+      "sha256": "1c5cd595477f7a4d3134fd03b66894f09db160772e75128f75a37a833dc06b2f",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -147,6 +147,11 @@
       "mode": "full",
       "sha256": "d39b80071c602fce989eec27c82a4e763bdd98ab433a3fccea4b01c80a6f7f56",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
+    },
+    ".github/workflows/dependabot-auto-merge.yml": {
+      "mode": "full",
+      "sha256": "3fb11b426456003afabb0de73843f9087c4f06f9765b77d268beaaf1c7290e85",
+      "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
@@ -175,7 +180,7 @@
     },
     ".prettierignore": {
       "mode": "section",
-      "sha256": "66dcb4525d1413a62e5179b7aac883c0ff2586960c4a70eece2f0d2dd57a82f3",
+      "sha256": "31bd1624c300068711904e19bdc56b897af681443971ace611fd2d60696834ec",
       "source": "templates/app/.prettierignore.tmpl"
     },
     ".standards/blocked-packages.json": {

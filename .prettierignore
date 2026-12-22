@@ -24,6 +24,7 @@ skills/orca-lanes/
 .github/pull_request_template.md
 .github/dependabot.yml
 .github/workflows/ci.yml
+.github/workflows/dependabot-auto-merge.yml
 prettier.config.mjs
 knip.json
 orca.yaml

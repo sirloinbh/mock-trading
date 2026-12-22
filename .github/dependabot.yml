@@ -103,6 +103,7 @@ updates:
       - dependency-name: 'actions/checkout'
       - dependency-name: 'actions/setup-node'
       - dependency-name: 'actions/upload-artifact'
+      - dependency-name: 'dependabot/fetch-metadata'
       - dependency-name: 'hashicorp/setup-terraform'
       - dependency-name: 'sirloinbh/*'
     groups:
