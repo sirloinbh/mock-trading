@@ -17,6 +17,11 @@ services:
       start_period: 30s
       start_interval: 2s
     restart: unless-stopped
+    # Container hardening (project-standards docs/conventions/containers.md, threat H1). Postgres starts as root to fix the data
+    # directory ownership, then drops to its own user; its root filesystem stays writable for now.
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
   api:
     build:
       context: .
@@ -86,6 +91,11 @@ services:
       start_period: 60s
       start_interval: 2s
     restart: unless-stopped
+    # Runs as the image's `node` user; nothing may be written outside /tmp (project-standards docs/conventions/containers.md).
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
   web:
     build:
       context: .
@@ -97,6 +107,12 @@ services:
     depends_on:
       api: { condition: service_healthy }
     restart: unless-stopped
+    # nginx starts as root to bind port 80 and runs its workers as `nginx`; it writes only to the tmpfs paths.
+    read_only: true
+    tmpfs: [/var/cache/nginx, /run, /tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
 secrets:
   npm_token:
     environment: NODE_AUTH_TOKEN
