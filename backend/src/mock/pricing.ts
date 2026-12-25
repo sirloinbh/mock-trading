@@ -35,6 +35,8 @@ export type QuoteRow = {
   fee_krw: string | null;
   held: string | null;
   held_cost: string | null;
+  // #113 Shares of the holding that belong to an open all-in position; only `sellPosition` may sell them.
+  reserved: string | null;
   stale: boolean | null;
 };
 
@@ -49,6 +51,8 @@ export async function quote(
   const { rows } = await db.query<QuoteRow>(
     `SELECT s.id, s.symbol, s.name, s.currency, s.active, p.close, p.trade_date, fx.fx_rate, fx.rate_date,
             ($5::date - p.trade_date) > 5 AS stale, h.quantity AS held, h.cost_krw AS held_cost,
+            (SELECT sum(op.quantity) FROM mock_positions op
+             WHERE op.account_id = $3 AND op.security_id = s.id AND op.closed_at IS NULL) AS reserved,
             amount.krw AS amount_krw,
             round(amount.krw * $4::numeric) AS fee_krw
      FROM securities s
@@ -93,6 +97,11 @@ export function problemOf(account: Account, row: QuoteRow, side: Side, quantity:
     // Whole shares on both sides, so comparing as integers is exact.
     const held = row.held === null ? 0n : BigInt(wholePart(row.held));
     if (BigInt(quantity) > held) return 'Not enough shares held';
+    // #113 Shares of an open position leave only through the position, or it could never be closed.
+    const reserved = row.reserved === null ? 0n : BigInt(wholePart(row.reserved));
+    if (BigInt(quantity) > held - reserved) {
+      return 'These shares belong to an open position. Sell the position instead';
+    }
     if (cash + amount - fee > maxWon) return 'The account cash limit would be exceeded';
   }
   return null;

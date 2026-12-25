@@ -338,6 +338,65 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
     );
   });
 
+  await t.test('a close-price sell cannot take shares of an open position (#113)', async () => {
+    await reset(1_000_000);
+    await pool.query(
+      "INSERT INTO security_prices (security_id, trade_date, close, currency, source) VALUES ($1, '2026-11-23', 70000, 'KRW', 'T')",
+      [ids['005930']],
+    );
+    const sellOrder = (quantity: string) => ({
+      securityId: ids['005930'],
+      side: 'sell',
+      quantity,
+      requestKey: randomUUID(),
+      expectedPrice: '70000',
+      expectedPriceDate: '2026-11-23',
+      expectedFxRate: null,
+    });
+    await withApi(
+      pool,
+      async (call) => {
+        const orders = `/api/mock/accounts/${accountId}/orders`;
+        const placed = await call(base(), { method: 'POST', body: buy() });
+        assert.equal(placed.status, 201);
+        const id = (placed.data['position'] as Position).id;
+        await pool.query('UPDATE mock_accounts SET cash_krw = 1000000 WHERE id = $1', [accountId]);
+        const cash = await cashOf();
+
+        // All 14 shares belong to the open position: selling any of them by close price is refused.
+        const refused = await call(orders, { method: 'POST', body: sellOrder('1') });
+        assert.equal(refused.status, 409);
+        assert.match(String(refused.data['error']), /open position/);
+        const preview = await call(
+          `${orders}/preview?securityId=${ids['005930']}&side=sell&quantity=14`,
+        );
+        assert.match(String(preview.data['problem']), /open position/);
+        assert.equal(await cashOf(), cash, 'a refused sale changes nothing');
+        const still = await pool.query<{ quantity: string }>(
+          'SELECT quantity FROM mock_holdings WHERE account_id = $1',
+          [accountId],
+        );
+        assert.equal(still.rows[0]!.quantity, '14.00000000');
+
+        // Shares bought by a normal order on top of the position can be sold; the position's own cannot.
+        const extra = await call(orders, {
+          method: 'POST',
+          body: { ...sellOrder('2'), side: 'buy' },
+        });
+        assert.equal(extra.status, 201);
+        assert.equal((await call(orders, { method: 'POST', body: sellOrder('3') })).status, 409);
+        assert.equal((await call(orders, { method: 'POST', body: sellOrder('2') })).status, 201);
+
+        // The position still closes through its own sale.
+        const sold = await sellPosition(pool, kis, today, id);
+        assert.ok(sold.closedAt);
+        const open = await pool.query('SELECT 1 FROM mock_positions WHERE closed_at IS NULL');
+        assert.equal(open.rowCount, 0);
+      },
+      { today, kis },
+    );
+  });
+
   await t.test('a new account pays the 0.015% v2 commission', async () => {
     await reset(1_000_000);
     await pool.query('DELETE FROM mock_accounts');
