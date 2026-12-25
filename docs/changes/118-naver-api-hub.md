@@ -17,6 +17,6 @@ The response shape is unchanged (`items` with `title`, `originallink`, `link`, `
 ## Check
 
 - One real call through `naverNewsSource` with the SSM keys (2026-12-26, query 경제): 30 items returned and parsed. No key value was printed.
-- Every step of `npm run check` and `npm run standards:check` pass (steps run side by side). Frontend 947 passed, 3 skipped; backend: . The DB tests are skipped locally (no test database) and run in CI.
+- Every step of `npm run check` and `npm run standards:check` pass (steps run side by side). Frontend 947 passed, 3 skipped; backend: 193 tests, 163 passed, 30 skipped, 0 failed. The DB tests are skipped locally (no test database) and run in CI.
 
 From the first deploy with these tags, the weekday 07:30 news job runs in production.
