@@ -92,6 +92,21 @@ export function mockAccountsRouter(pool: Pool) {
     const id = parseId(req.params.id, 'mock account');
     const body = accountBody.parse(req.body);
     const account = await inTransaction(pool, async (client) => {
+      // #114 A position of a reset account could never be sold (`openAccount` refuses it), so its jobs would
+      // fail every minute or ask every morning with no end. The account row lock orders this with a buy or sale.
+      const locked = await client.query(
+        'SELECT 1 FROM mock_accounts WHERE id = $1 AND closed_at IS NULL FOR UPDATE',
+        [id],
+      );
+      if (locked.rowCount) {
+        const open = await client.query(
+          'SELECT 1 FROM mock_positions WHERE account_id = $1 AND closed_at IS NULL LIMIT 1',
+          [id],
+        );
+        if (open.rowCount) {
+          throw new HttpError(409, 'Sell the open position before resetting this account');
+        }
+      }
       const closed = await client.query(
         'UPDATE mock_accounts SET closed_at = now() WHERE id = $1 AND closed_at IS NULL RETURNING id',
         [id],

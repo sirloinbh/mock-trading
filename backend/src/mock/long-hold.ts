@@ -137,6 +137,7 @@ export async function runLongHoldTick(pool: Pool, kis: KisSource | undefined, no
     const opened = await pool.query<{ position_id: number }>(
       `INSERT INTO mock_position_questions (position_id, question_date)
        SELECT p.id, $1::date FROM mock_positions p
+       JOIN mock_accounts a ON a.id = p.account_id AND a.closed_at IS NULL
        WHERE p.strategy = 'long_hold' AND p.closed_at IS NULL
          AND (p.opened_at AT TIME ZONE 'Asia/Seoul')::date < $1::date
        ON CONFLICT DO NOTHING
