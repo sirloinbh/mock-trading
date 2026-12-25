@@ -136,7 +136,7 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
         const order = await pool.query<{ id: string }>(
           `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency,
            price_date, amount_krw, fee_krw, cash_after_krw, fill_source)
-         VALUES ($1, $2, 'k114', 'buy', 1, 70100, 'KRW', '2026-11-24', 70100, 11, 1, 'book') RETURNING id`,
+         VALUES ($1, $2, gen_random_uuid(), 'buy', 1, 70100, 'KRW', '2026-11-24', 70100, 11, 1, 'book') RETURNING id`,
           [first.id, security.rows[0]!.id],
         );
         const position = await pool.query<{ id: string }>(
@@ -161,7 +161,7 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
         const sale = await pool.query<{ id: string }>(
           `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency,
            price_date, amount_krw, fee_krw, cash_after_krw, fill_source)
-         VALUES ($1, $2, 'k114s', 'sell', 1, 70000, 'KRW', '2026-11-24', 70000, 11, 1, 'book') RETURNING id`,
+         VALUES ($1, $2, gen_random_uuid(), 'sell', 1, 70000, 'KRW', '2026-11-24', 70000, 11, 1, 'book') RETURNING id`,
           [first.id, security.rows[0]!.id],
         );
         await pool.query(
