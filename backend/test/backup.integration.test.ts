@@ -184,7 +184,13 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
         tables: {
           ...tables,
           user_settings: [
-            { user_id: 'local', time_zone: 'America/New_York', weight_unit: 'lb', currency: 'USD' },
+            {
+              user_id: 'local',
+              time_zone: 'America/New_York',
+              weight_unit: 'lb',
+              currency: 'USD',
+              updated_at: '2026-11-09T00:00:00Z',
+            },
           ],
         },
       };
