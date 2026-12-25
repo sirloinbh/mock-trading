@@ -161,8 +161,8 @@ export async function sendDailySummary(
 }
 
 /**
- * The summary as a pg-boss queue. Cron in Asia/Seoul: 19:10 on weekdays, after the daily price fetch (12:00-18:00) and
- * the net worth save (19:05). The cron skips weekends; the handler also skips the KRX holidays (`isBusinessDay`, #321).
+ * The summary as a pg-boss queue. Cron in Asia/Seoul: 19:10 on weekdays, after the daily price fetch (12:00-18:00).
+ * The cron skips weekends; the handler also skips the KRX holidays (`isBusinessDay`, #321).
  * `singleton`: one run at a time. A failed send is the notifier's to log; the job itself only fails when the database
  * does, and then pg-boss runs it again.
  */
