@@ -1,4 +1,4 @@
-// Economy news sources (#306). The real one is the Naver News search API; fake.ts is the stand-in for tests and
+// Economy news sources (#306). The real one is Naver News search through NAVER API HUB (#118); fake.ts is the stand-in for tests and
 // for running without keys. A source returns plain parsed items; storing them is store.ts.
 
 export type NewsItem = {
@@ -97,7 +97,8 @@ export function parseNaverNews(body: unknown): NewsItem[] {
   return parsed;
 }
 
-const endpoint = 'https://openapi.naver.com/v1/search/news.json';
+// Docs: https://api.ncloud-docs.com/docs/naver-api-hub-search-news (25,000 search calls a day).
+const endpoint = 'https://naverapihub.apigw.ntruss.com/search/v1/news';
 const display = 30;
 
 /** Naver News search, newest first. The id and secret go in headers; no error message carries them. */
@@ -105,11 +106,11 @@ export function naverNewsSource(clientId: string, clientSecret: string): NewsSou
   return {
     name: 'NAVER',
     async search(query) {
-      const url = `${endpoint}?${new URLSearchParams({ query, display: String(display), sort: 'date' })}`;
+      const url = `${endpoint}?${new URLSearchParams({ query, display: String(display), sort: 'date', format: 'json' })}`;
       let response: Response;
       try {
         response = await fetch(url, {
-          headers: { 'X-Naver-Client-Id': clientId, 'X-Naver-Client-Secret': clientSecret },
+          headers: { 'X-NCP-APIGW-API-KEY-ID': clientId, 'X-NCP-APIGW-API-KEY': clientSecret },
           signal: AbortSignal.timeout(20_000),
         });
       } catch {
