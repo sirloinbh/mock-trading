@@ -102,6 +102,7 @@ export async function runDayTradeCheck(
        carried_over_at = now()
      WHERE closed_at IS NULL AND strategy = 'day_trade'
        AND (opened_at AT TIME ZONE 'Asia/Seoul')::date < $1::date
+       AND account_id IN (SELECT id FROM mock_accounts WHERE closed_at IS NULL)
      RETURNING id`,
     [day],
   );
@@ -112,6 +113,7 @@ export async function runDayTradeCheck(
      FROM mock_positions p
      JOIN securities s ON s.id = p.security_id
      JOIN mock_orders b ON b.id = p.buy_order_id
+     JOIN mock_accounts a ON a.id = p.account_id AND a.closed_at IS NULL
      WHERE p.closed_at IS NULL AND p.strategy = 'day_trade'
      ORDER BY p.id`,
   );

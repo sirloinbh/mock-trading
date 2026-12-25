@@ -121,6 +121,60 @@ test('mock trading accounts against the real database', { skip: !url }, async (t
     });
   });
 
+  await t.test(
+    'reset is refused while a position is open, and works after it is sold (#114)',
+    async () => {
+      await reset();
+      await withApi(pool, async (call) => {
+        const first = (await call('/api/mock/accounts', { method: 'POST', body: {} })).data[
+          'account'
+        ] as Account;
+        const security = await pool.query<{ id: string }>(
+          `INSERT INTO securities (market, symbol, name, kind, currency, active)
+         VALUES ('KOSPI', '005930', '삼성전자', 'stock', 'KRW', true) RETURNING id`,
+        );
+        const order = await pool.query<{ id: string }>(
+          `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency,
+           price_date, amount_krw, fee_krw, cash_after_krw, fill_source)
+         VALUES ($1, $2, gen_random_uuid(), 'buy', 1, 70100, 'KRW', '2026-11-24', 70100, 11, 1, 'book') RETURNING id`,
+          [first.id, security.rows[0]!.id],
+        );
+        const position = await pool.query<{ id: string }>(
+          `INSERT INTO mock_positions (account_id, security_id, buy_order_id, quantity)
+         VALUES ($1, $2, $3, 1) RETURNING id`,
+          [first.id, security.rows[0]!.id, order.rows[0]!.id],
+        );
+
+        const refused = await call(`/api/mock/accounts/${first.id}/reset`, {
+          method: 'POST',
+          body: {},
+        });
+        assert.equal(refused.status, 409);
+        assert.deepEqual(refused.data, {
+          error: 'Sell the open position before resetting this account',
+        });
+        const state = (await call('/api/mock/accounts')).data as State;
+        assert.equal(state.account?.id, first.id, 'the account stays open');
+        assert.equal(state.closedAccounts.length, 0);
+
+        // Closing the position (as a sale does) lets the reset through.
+        const sale = await pool.query<{ id: string }>(
+          `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency,
+           price_date, amount_krw, fee_krw, cash_after_krw, fill_source)
+         VALUES ($1, $2, gen_random_uuid(), 'sell', 1, 70000, 'KRW', '2026-11-24', 70000, 11, 1, 'book') RETURNING id`,
+          [first.id, security.rows[0]!.id],
+        );
+        await pool.query(
+          `UPDATE mock_positions SET sell_order_id = $2, closed_at = now(), exit_reason = 'manual',
+           net_gain_krw = 0, net_gain_pct = 0 WHERE id = $1`,
+          [position.rows[0]!.id, sale.rows[0]!.id],
+        );
+        const ok = await call(`/api/mock/accounts/${first.id}/reset`, { method: 'POST', body: {} });
+        assert.equal(ok.status, 200);
+      });
+    },
+  );
+
   await t.test('reset keeps the account fee rate (#196)', async () => {
     await reset();
     await withApi(pool, async (call) => {
