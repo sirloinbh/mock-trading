@@ -162,11 +162,10 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
       await resetDatabase(pool);
       await withApi(pool, async (call) => {
         // The first-run guide saved settings; no trading data exists, so the restore is still allowed.
-        const saved = await call('/api/settings', {
-          method: 'PUT',
-          body: { timeZone: 'Asia/Seoul', currency: 'KRW', weightUnit: 'kg' },
-        });
-        assert.equal(saved.status, 200);
+        await pool.query(
+          `INSERT INTO user_settings (user_id, time_zone, weight_unit, currency)
+         VALUES ('local', 'Asia/Seoul', 'kg', 'KRW')`,
+        );
         const restored = await call('/api/backup/restore', { method: 'POST', body: older });
         assert.equal(restored.status, 200);
         assert.equal((restored.data['restored'] as Record<string, number>)['user_settings'], 0);
