@@ -53,6 +53,12 @@ const IDENTITY_TABLES: readonly string[] = [
   'daily_picks',
 ];
 
+/**
+ * Tables added after format 1 (#115): an older file may lack them, and a row can already exist here before a restore
+ * (the first-run guide saves one), so they are restored with an upsert and do not count as "data already stored".
+ */
+const SETTINGS_TABLES: readonly string[] = ['user_settings'];
+
 const BACKUP_FORMAT = 1;
 /** The restore body can be larger than the 256 KB of the other routes. */
 const RESTORE_LIMIT = '30mb';
@@ -121,14 +127,13 @@ const backupFile = z.object(
     migration: z.string({ error: 'The backup has no migration marker' }),
     tables: z.object(
       Object.fromEntries(
-        BACKUP_TABLES.map((table) => [
-          table,
-          z.array(z.record(z.string(), z.unknown()), { error: `The backup has no ${table} list` }),
-        ]),
-      ) as Record<
-        (typeof BACKUP_TABLES)[number],
-        z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>
-      >,
+        BACKUP_TABLES.map((table) => {
+          const list = z.array(z.record(z.string(), z.unknown()), {
+            error: `The backup has no ${table} list`,
+          });
+          return [table, SETTINGS_TABLES.includes(table) ? list.default([]) : list];
+        }),
+      ) as unknown as Record<(typeof BACKUP_TABLES)[number], z.ZodType<Record<string, unknown>[]>>,
       { error: 'The backup has no tables' },
     ),
   },
@@ -154,6 +159,7 @@ async function restoreBackup(pool: Pool, input: unknown) {
     // Locked so two restores cannot both pass the empty check.
     await client.query('LOCK TABLE ' + BACKUP_TABLES.join(', ') + ' IN ACCESS EXCLUSIVE MODE');
     for (const table of BACKUP_TABLES) {
+      if (SETTINGS_TABLES.includes(table)) continue;
       const { rows } = await client.query(`SELECT 1 FROM ${table} LIMIT 1`);
       if (rows.length) {
         throw new HttpError(
@@ -174,7 +180,12 @@ async function restoreBackup(pool: Pool, input: unknown) {
       if (!rows.length) continue;
       await client.query(
         `INSERT INTO ${table} OVERRIDING SYSTEM VALUE
-         SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)`,
+         SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)${
+           table === 'user_settings'
+             ? ` ON CONFLICT (user_id) DO UPDATE SET time_zone = EXCLUDED.time_zone,
+                 weight_unit = EXCLUDED.weight_unit, currency = EXCLUDED.currency, updated_at = EXCLUDED.updated_at`
+             : ''
+         }`,
         [JSON.stringify(rows)],
       );
       if (IDENTITY_TABLES.includes(table)) {

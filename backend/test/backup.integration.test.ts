@@ -147,6 +147,60 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
   });
 
   await t.test(
+    'a restore works after the first-run settings are saved and with an older file (#115)',
+    async () => {
+      await seed();
+      let file: Record<string, unknown> = {};
+      await withApi(pool, async (call) => {
+        file = (await call('/api/backup')).data;
+      });
+      const tables = file['tables'] as Record<string, unknown[]>;
+      // A file made before user_settings existed has no list for it.
+      const older = { ...file, tables: { ...tables } };
+      delete (older.tables as Record<string, unknown>)['user_settings'];
+
+      await resetDatabase(pool);
+      await withApi(pool, async (call) => {
+        // The first-run guide saved settings; no trading data exists, so the restore is still allowed.
+        const saved = await call('/api/settings', {
+          method: 'PUT',
+          body: { timeZone: 'Asia/Seoul', currency: 'KRW', weightUnit: 'kg' },
+        });
+        assert.equal(saved.status, 200);
+        const restored = await call('/api/backup/restore', { method: 'POST', body: older });
+        assert.equal(restored.status, 200);
+        assert.equal((restored.data['restored'] as Record<string, number>)['user_settings'], 0);
+        assert.equal((await counts())['mock_accounts'], 1);
+        assert.equal((await counts())['user_settings'], 1, 'the saved settings stay');
+      });
+
+      // A file with settings replaces the saved row instead of colliding with it.
+      await resetDatabase(pool);
+      await pool.query(
+        `INSERT INTO user_settings (user_id, time_zone, weight_unit, currency)
+       VALUES ('local', 'Asia/Seoul', 'kg', 'KRW')`,
+      );
+      const withSettings = {
+        ...file,
+        tables: {
+          ...tables,
+          user_settings: [
+            { user_id: 'local', time_zone: 'America/New_York', weight_unit: 'lb', currency: 'USD' },
+          ],
+        },
+      };
+      await withApi(pool, async (call) => {
+        const restored = await call('/api/backup/restore', { method: 'POST', body: withSettings });
+        assert.equal(restored.status, 200);
+      });
+      const row = await pool.query<{ currency: string; time_zone: string }>(
+        'SELECT currency, time_zone FROM user_settings',
+      );
+      assert.deepEqual(row.rows, [{ currency: 'USD', time_zone: 'America/New_York' }]);
+    },
+  );
+
+  await t.test(
     'a restore is refused when data exists, the file is newer or not a backup',
     async () => {
       await seed();
