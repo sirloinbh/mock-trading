@@ -7,6 +7,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { Pool, PoolClient } from 'pg';
 
+import { HttpError } from './standard/http.js';
+
 /** The setting the row-level security policies read. */
 const USER_SETTING = 'app.user_id';
 /** The user of a local run with no sign-in (NODE_ENV=development or test). */
@@ -164,16 +166,22 @@ function runAsUser<T>(userId: string, work: () => T): T {
  * The AI tools run for the user the signed call names (`caller.owner`) (#26, stage 3). A read tool queries the pool,
  * so it runs inside `runAsUser`; a write tool gets a transaction client opened before the call, so the user is set
  * for that transaction only (`set_config(..., true)`).
+ *
+ * With `access` given and the role skipping row-level security (`isolated` false), only the owner's calls run (#116):
+ * the tool routes sit outside `/api`, so `userScope` never sees them and nothing else keeps another user out.
  */
 export function toolsAsCaller<
   T extends { access: 'read' | 'write'; run: (...args: never[]) => Promise<unknown> },
->(list: readonly T[]): T[] {
+>(list: readonly T[], access?: Access): T[] {
   return list.map((tool) => ({
     ...tool,
     run: async (
       input: unknown,
       context: { db: { query: Pool['query'] }; caller: { owner: string } },
     ) => {
+      if (access && !access.isolated && context.caller.owner !== access.ownerUserId) {
+        throw new HttpError(403, 'This account has no access to this yet');
+      }
       const run = tool.run as unknown as (i: unknown, c: unknown) => Promise<unknown>;
       if (tool.access === 'read') return runAsUser(context.caller.owner, () => run(input, context));
       await context.db.query('SELECT set_config($1, $2, true)', [

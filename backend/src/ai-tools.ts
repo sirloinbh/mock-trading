@@ -22,7 +22,8 @@ async function listHeldSecurities(db: Db, limit: number): Promise<Holding[]> {
     `SELECT s.symbol, s.name, s.market, s.currency
        FROM securities s
       WHERE EXISTS (SELECT 1 FROM mock_holdings h JOIN mock_accounts a ON a.id = h.account_id
-                     WHERE h.security_id = s.id AND h.quantity > 0 AND a.closed_at IS NULL)
+                     WHERE h.security_id = s.id AND h.quantity > 0 AND a.closed_at IS NULL
+                       AND a.user_id = coalesce(nullif(current_setting('app.user_id', true), ''), 'local'))
       ORDER BY s.symbol, s.market
       LIMIT $1`,
     [limit],
