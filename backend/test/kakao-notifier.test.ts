@@ -8,6 +8,7 @@ import {
   dayTradeSoldMessage,
   longHoldQuestionMessage,
   pickBoughtMessages,
+  testMessage,
 } from '../src/kakao/messages.js';
 import { createNotifier, type KakaoEvent } from '../src/kakao/notifier.js';
 
@@ -58,15 +59,6 @@ const events: Record<KakaoEvent['type'], KakaoEvent> = {
     },
     comparison: { depositPct: '0.12', buffettPct: '0.50', renaissancePct: '1.20' },
   },
-  'budget-alert': {
-    type: 'budget-alert',
-    month: '2026-11',
-    categoryName: 'Food',
-    status: 'over',
-    spentKrw: 112_500,
-    budgetKrw: 100_000,
-    percent: '112.5',
-  },
 };
 
 const pick = events['pick-bought'] as Extract<KakaoEvent, { type: 'pick-bought' }>;
@@ -80,6 +72,15 @@ const quiet = () => {
   const lines: Record<string, unknown>[] = [];
   return { lines, log: (line: Record<string, unknown>) => void lines.push(line) };
 };
+
+test('the messages carry the Mock Trading name, not another app (#117)', () => {
+  const messages = [testMessage('https://app'), dayTradeSoldMessage(sale, 'https://app')];
+  assert.match(String(messages[0]!['text']), /^Mock Trading test message/);
+  for (const message of messages) {
+    assert.match(JSON.stringify(message), /Open Mock Trading/);
+    assert.equal(JSON.stringify(message).includes('Money Ledger'), false);
+  }
+});
 
 test('a pick is sent as the news story, then the buy and the day trade or long hold question', () => {
   const [story, why, buy] = pickBoughtMessages(pick, 'https://app');
@@ -145,7 +146,7 @@ test('each event type is sent through the messenger', async () => {
     retryDelayMs: 0,
   });
   for (const event of Object.values(events)) await notifier.notify(event);
-  assert.equal(messenger.sent.length, 7, 'the pick is three messages');
+  assert.equal(messenger.sent.length, 6, 'the pick is three messages');
 });
 
 test('a failed send is retried once and then succeeds without a log line', async () => {

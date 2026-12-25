@@ -31,7 +31,7 @@ function text(lines: string[], link: string): Template {
     object_type: 'text',
     text: body,
     link: { web_url: link, mobile_web_url: link },
-    button_title: 'Open Money Ledger',
+    button_title: 'Open Mock Trading',
   };
 }
 
@@ -99,7 +99,7 @@ export const newsReasonMessage = (news: NewsReason, link: string) =>
   );
 
 export const testMessage = (link: string) =>
-  text(['Money Ledger test message', 'KakaoTalk is connected.'], link);
+  text(['Mock Trading test message', 'KakaoTalk is connected.'], link);
 
 // #313 Event messages. A story needs more than Kakao's 200 characters, so an event can be several messages, sent in order.
 
@@ -225,29 +225,3 @@ export function dailySummaryMessage({ summary, comparison, prices }: DailySummar
     link,
   );
 }
-
-// #299 A category spent up to or past its monthly budget.
-export type BudgetAlert = {
-  /** The month in `YYYY-MM`. */
-  month: string;
-  categoryName: string;
-  status: 'reached' | 'over';
-  spentKrw: number;
-  budgetKrw: number;
-  /** Spending as a percent of the budget with one decimal, already rounded in SQL. */
-  percent: string;
-};
-
-export const budgetAlertMessage = (alert: BudgetAlert, link: string) =>
-  text(
-    [
-      alert.status === 'over'
-        ? `Budget exceeded: ${alert.categoryName}`
-        : `Budget reached: ${alert.categoryName}`,
-      `${alert.month}: spent ${formatWon(alert.spentKrw)} of ${formatWon(alert.budgetKrw)} (${alert.percent}%)`,
-      ...(alert.status === 'over'
-        ? [`Over by ${formatWon(alert.spentKrw - alert.budgetKrw)}`]
-        : []),
-    ],
-    link,
-  );

@@ -89,6 +89,16 @@ test('the morning keep-or-sell question against the real database', { skip: !url
     return runLongHoldTick(pool, source, clock);
   };
 
+  await t.test('a long hold of a reset account is never asked about (#114)', async () => {
+    await reset();
+    await position('2026-11-24', 'long_hold');
+    await pool.query('UPDATE mock_accounts SET closed_at = now() WHERE id = $1', [accountId]);
+    const asked = await tick('2026-11-25 08:30');
+    assert.equal(asked.opened, 0);
+    assert.deepEqual(asked.openedPositionIds, []);
+    assert.equal((await questions()).length, 0);
+  });
+
   await t.test(
     'asks once at 08:30 for each long hold bought before today, and only those',
     async () => {

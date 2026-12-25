@@ -177,6 +177,30 @@ function runAsAccess(access: { ownerUserId: string; isolated: boolean }, req: ob
 }
 
 // #26 stage 3: the AI tools have no request, so they run as the user their signed call names.
+test('while the role skips row-level security only the owner may call a tool (#116)', async () => {
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => ({ result: 'ok' }),
+  });
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  const db = {
+    async query() {
+      return { rows: [] };
+    },
+  };
+  const as = (owner: string) => ({ db, caller: { owner } });
+  for (const access of ['read', 'write'] as const) {
+    const [open] = toolsAsCaller([make(access)], { ownerUserId: 'owner-1', isolated: false });
+    await assert.rejects((open?.run as unknown as Run)({}, as('someone-else')), /no access/);
+    assert.deepEqual(await (open?.run as unknown as Run)({}, as('owner-1')), { result: 'ok' });
+    // With the database keeping users apart, every caller runs as itself.
+    const [apart] = toolsAsCaller([make(access)], { ownerUserId: 'owner-1', isolated: true });
+    assert.deepEqual(await (apart?.run as unknown as Run)({}, as('someone-else')), {
+      result: 'ok',
+    });
+  }
+});
+
 test('a read tool runs as the caller, a write tool sets the caller for its transaction', async () => {
   const seen: Array<string | undefined> = [];
   const make = (access: 'read' | 'write') => ({

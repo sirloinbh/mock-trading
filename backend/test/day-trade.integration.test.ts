@@ -113,6 +113,19 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
   const check = (kis: KisSource, time: string, options = {}) =>
     runDayTradeCheck(pool, kis, at(time), today, options);
 
+  await t.test('a day trade of a reset account is neither priced nor sold (#114)', async () => {
+    await reset();
+    const { state, source } = scriptedKis();
+    const id = await open(source);
+    await pool.query('UPDATE mock_accounts SET closed_at = now() WHERE id = $1', [accountId]);
+    const calls = state.calls;
+    state.price = '80000';
+    await check(source, '10:00');
+    assert.equal(state.calls, calls, 'no price call for the closed account');
+    assert.equal(await sells(), 0);
+    assert.equal((await row(id))!.closed_at, null);
+  });
+
   await t.test('sells at +5% exactly: the boundary counts, one tick below does not', async () => {
     await reset();
     const { state, source } = scriptedKis();

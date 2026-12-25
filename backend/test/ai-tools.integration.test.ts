@@ -98,6 +98,20 @@ test(
       { symbol: 'AAPL', name: 'Apple Inc', market: 'NASDAQ', currency: 'USD' },
     ]);
     assert.ok(!JSON.stringify(held.data).includes('210000'));
+    // #116 An open account of another user is not listed, whether or not row-level security applies.
+    await pool.query(
+      `INSERT INTO mock_accounts (initial_cash_krw, cash_krw, user_id) VALUES (1000000, 1000000, 'other-user')`,
+    );
+    await pool.query(
+      `INSERT INTO mock_holdings (account_id, security_id, quantity, cost_krw, user_id)
+       SELECT id, $1, 1, 1000, 'other-user' FROM mock_accounts WHERE user_id = 'other-user'`,
+      [id('000660')],
+    );
+    const same = await call('/internal/tools/list_holdings', 'list_holdings', { limit: 200 });
+    assert.deepEqual(
+      (same.data['result'] as { symbol: string }[]).map((row) => row.symbol),
+      ['005930', 'AAPL'],
+    );
     // The scope is required, and a closed account holds nothing for the tool.
     assert.equal(
       (await call('/internal/tools/list_holdings', 'list_holdings', {}, 'mock-trading:write'))
