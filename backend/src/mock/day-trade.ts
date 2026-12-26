@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 
 import type { KisSource } from '../prices/kis.js';
+import { isBusinessDay } from '../prices/krx-calendar.js';
 import { requireRow } from '../rows.js';
 import { HttpError } from '../standard/http.js';
 import type { JobQueue } from '../standard/jobs.js';
@@ -19,8 +20,8 @@ import { livePrice } from './quotes.js';
 //   turned into a long hold (strategy_source 'auto', carried_over_at set), so the morning keep-or-sell question
 //   of #310 asks the user. The same happens at the first run of a later day to a day trade left over from an
 //   earlier day (for example the 15:20 run was missed), before any trigger is looked at.
-// - Trading days: weekdays by default. #321 plugs the KRX holiday calendar in through `isTradingDay`; until then
-//   a holiday is caught by KIS answering with an empty order book (market closed), which ends the run quietly.
+// - Trading days: the queue asks the KRX holiday calendar (#321, #134). `runDayTradeCheck` on its own takes weekdays.
+//   A closed day missing from the calendar is caught when KIS answers with an empty order book, which ends the run quietly.
 
 const TAKE_PROFIT_RATE = '1.05';
 const STOP_LOSS_RATE = '0.97';
@@ -47,7 +48,7 @@ export type DayTradeRun = {
 
 type Options = {
   /** `YYYY-MM-DD` in the service time zone: false on a market holiday. Default: Monday to Friday. */
-  isTradingDay?: (date: string) => boolean;
+  isTradingDay?: (date: string) => boolean | Promise<boolean>;
   log?: (event: Record<string, unknown>) => void;
   /** Called with the sales of a run after they are saved (#313: the KakaoTalk message). It must not throw. */
   onSold?: (sold: DayTradeRun['sold']) => Promise<void>;
@@ -93,7 +94,8 @@ export async function runDayTradeCheck(
   const log = options.log ?? (() => undefined);
   const day = today();
   const minute = seoulMinute(now);
-  if (!(options.isTradingDay ?? weekday)(day)) return { ...run, skipped: 'not_trading_day' };
+  if (!(await (options.isTradingDay ?? weekday)(day)))
+    return { ...run, skipped: 'not_trading_day' };
   if (minute < openMinute || minute > closeMinute) return { ...run, skipped: 'outside_hours' };
 
   // A day trade left over from an earlier day is not a day trade any more: it is asked about like a long hold.
@@ -193,7 +195,10 @@ export function dayTradeQueue(
     retryLimit: 0,
     schedule: '* 9-15 * * 1-5',
     handler: async () => {
-      const run = await runDayTradeCheck(pool, kis, now(), today, options);
+      const run = await runDayTradeCheck(pool, kis, now(), today, {
+        isTradingDay: (date) => isBusinessDay(pool, date),
+        ...options,
+      });
       // Awaited: a failing send is retried once after 2 s, so a run with sales can end a few seconds late, and the next
       // minute's check waits for it (singleton). The sales are already saved, so only the next check is delayed.
       if (run.sold.length > 0) await options.onSold?.(run.sold);

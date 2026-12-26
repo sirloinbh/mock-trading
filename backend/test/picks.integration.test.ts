@@ -261,6 +261,34 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     },
   );
 
+  await t.test('the job does nothing on a day the market is closed (#134)', async () => {
+    await reset();
+    const { client, prompts } = scripted([answerFor(await newsIds(), '005930')]);
+    const logged: Record<string, unknown>[] = [];
+    const { value, buys } = deps(client, { log: (event) => logged.push(event) });
+    const job = { id: '1', queue: 'daily-pick', attempt: 1, requestId: null };
+    const queue = pickQueue(pool, value, () => now);
+    await pool.query(
+      "INSERT INTO krx_holidays (holiday_date, name) VALUES ($1, 'Test holiday') ON CONFLICT DO NOTHING",
+      [day],
+    );
+    try {
+      await queue.handler({}, job);
+      assert.deepEqual(logged, [{ event: 'pick_run', status: 'skipped_market_closed', day }]);
+      assert.equal(prompts.length, 0, 'no Claude call');
+      assert.equal(buys.length, 0);
+      assert.equal((await pool.query('SELECT 1 FROM daily_picks')).rowCount, 0);
+    } finally {
+      await pool.query(
+        "DELETE FROM krx_holidays WHERE holiday_date = $1 AND name = 'Test holiday'",
+        [day],
+      );
+    }
+    // The same day without the holiday runs.
+    await queue.handler({}, job);
+    assert.equal(buys.length, 1);
+  });
+
   await t.test(
     'GET /api/picks shows the pick with its news; POST /api/picks/run runs by hand',
     async () => {

@@ -7,8 +7,8 @@ import { addDays, isWeekend } from './dates.js';
 import type { PriceLog } from './fetch.js';
 import { type CalendarDay, KisError, type KisSource } from './kis.js';
 
-// #321 The KRX trading calendar. `isBusinessDay` is the one function every v2 job asks (morning keep-or-sell,
-// day trade checks, news, pick). A business day is a weekday that is not in `krx_holidays`. The table is filled from
+// #321 The KRX trading calendar. `isBusinessDay` is the one function the trading jobs ask (morning keep-or-sell,
+// day trade checks, pick). A business day is a weekday that is not in `krx_holidays`. The table is filled from
 // three places (docs/price-source.md, "KRX holidays"): KIS 국내휴장일조회 (source 'kis'), two KRX-only closures the
 // app computes itself so they hold even without a key (source 'rule'), and rows added by hand (source 'manual'),
 // which the sync never changes or removes.
