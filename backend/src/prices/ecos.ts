@@ -3,7 +3,7 @@ import { compactDate, getOk, readJson, SourceError } from './sources.js';
 
 // Bank of Korea ECOS Open API, StatisticSearch (docs/price-source.md, "Base rate (ECOS)"). The key is part of the
 // URL path, so getOk never puts the URL in an error. Table 722Y001, item 0101000, daily cycle: the Bank of Korea
-// base rate. Not verified with a real key yet (#304); the parser accepts one row per day or only change days.
+// base rate. Checked with a real key on 2026-12-26 (#5): one row per calendar day. The parser also accepts only change days.
 const base = 'https://ecos.bok.or.kr/api/StatisticSearch';
 const table = '722Y001';
 const item = '0101000';
