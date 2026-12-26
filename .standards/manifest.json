@@ -1,5 +1,5 @@
 {
-  "centralSha": "abb29ed654fc8cca2cd279201633dfe27398d1da",
+  "centralSha": "9d93baf2219f2568ce36f11dc2897a65378524e4",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -476,7 +476,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "03e6ba19c6702cadf35b1674ed7d9a597bbc9b0bc5754ab3beaa69b3ec2f4e33",
+      "sha256": "30b5cf1175d6fe5c5a923491206d9bab3346544f9683de4b650a934964d145bf",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
