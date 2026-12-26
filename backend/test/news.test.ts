@@ -67,10 +67,19 @@ test('the Naver source sends the keys as headers and never leaks them in an erro
   });
   const source = naverNewsSource('the-id', 'the-secret');
   assert.equal((await source.search('증시')).length, 1);
-  assert.equal(seen?.headers['X-Naver-Client-Id'], 'the-id');
-  assert.equal(seen?.headers['X-Naver-Client-Secret'], 'the-secret');
-  assert.ok(seen?.url.includes('sort=date'));
-  assert.ok(!seen?.url.includes('the-secret'));
+  assert.ok(seen);
+  assert.deepEqual(seen.headers, {
+    'X-NCP-APIGW-API-KEY-ID': 'the-id',
+    'X-NCP-APIGW-API-KEY': 'the-secret',
+  });
+  const url = new URL(seen.url);
+  assert.equal(url.origin + url.pathname, 'https://naverapihub.apigw.ntruss.com/search/v1/news');
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    query: '증시',
+    display: '30',
+    sort: 'date',
+    format: 'json',
+  });
 
   t.mock.method(globalThis, 'fetch', () =>
     Promise.resolve(new Response('denied', { status: 401 })),
