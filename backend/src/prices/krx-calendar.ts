@@ -5,7 +5,7 @@ import { serviceDate } from '../standard/http.js';
 import type { JobQueue } from '../standard/jobs.js';
 import { addDays, isWeekend } from './dates.js';
 import type { PriceLog } from './fetch.js';
-import type { CalendarDay, KisSource } from './kis.js';
+import { type CalendarDay, KisError, type KisSource } from './kis.js';
 
 // #321 The KRX trading calendar. `isBusinessDay` is the one function every v2 job asks (morning keep-or-sell,
 // day trade checks, news, pick). A business day is a weekday that is not in `krx_holidays`. The table is filled from
@@ -41,6 +41,47 @@ const maxPages = 40;
 /** The calendar is read again when the last read is older than this many days. */
 const freshDays = 25;
 
+/** KIS refuses calls that come too fast (EGW00201), so pages are read about one a second (#132). */
+const pagePauseMs = 1_100;
+/** A page refused for its rate is asked again after this long, at most `rateRetries` times. */
+const ratePauseMs = 5_000;
+const rateRetries = 3;
+
+type Sleep = (ms: number) => Promise<void>;
+const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The KIS calendar days from `from` to `horizon`, page by page with a pause between calls. */
+export async function readCalendar(
+  calendar: (from: string) => Promise<CalendarDay[]>,
+  from: string,
+  horizon: string,
+  sleep: Sleep = realSleep,
+): Promise<Map<string, boolean>> {
+  const page = async (cursor: string) => {
+    for (let retry = 0; ; retry += 1) {
+      try {
+        return await calendar(cursor);
+      } catch (error) {
+        const limited = error instanceof KisError && error.code === 'rate_limit';
+        if (!limited || retry >= rateRetries) throw error;
+        await sleep(ratePauseMs);
+      }
+    }
+  };
+  const days = new Map<string, boolean>();
+  let cursor = from;
+  for (let count = 0; count < maxPages && cursor <= horizon; count += 1) {
+    if (count > 0) await sleep(pagePauseMs);
+    const start = cursor;
+    const fresh = (await page(start)).filter((day) => day.date >= start && day.date <= horizon);
+    if (fresh.length === 0) break;
+    for (const day of fresh) days.set(day.date, day.open);
+    const last = fresh.reduce((latest, day) => (day.date > latest ? day.date : latest), start);
+    cursor = addDays(last, 1);
+  }
+  return days;
+}
+
 type SyncResult = { rules: number; kisDays: number; closed: number; skipped: boolean };
 
 /**
@@ -54,6 +95,7 @@ export async function syncHolidays(
   kis: KisSource | undefined,
   now: Date,
   log: PriceLog = () => undefined,
+  sleep: Sleep = realSleep,
 ): Promise<SyncResult> {
   const today = serviceDate(now);
   const year = Number(today.slice(0, 4));
@@ -78,16 +120,8 @@ export async function syncHolidays(
     return result;
   }
 
-  const days = new Map<string, boolean>();
-  let cursor = today;
-  for (let page = 0; page < maxPages && cursor <= horizon; page += 1) {
-    const rows: CalendarDay[] = await kis.calendar(cursor);
-    const fresh = rows.filter((day) => day.date >= cursor && day.date <= horizon);
-    if (fresh.length === 0) break;
-    for (const day of fresh) days.set(day.date, day.open);
-    const last = fresh.reduce((latest, day) => (day.date > latest ? day.date : latest), cursor);
-    cursor = addDays(last, 1);
-  }
+  const calendar = kis.calendar.bind(kis);
+  const days = await readCalendar(calendar, today, horizon, sleep);
   if (days.size === 0) throw new Error('KIS returned no calendar days');
 
   const first = [...days.keys()].sort()[0];
