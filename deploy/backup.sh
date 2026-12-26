@@ -112,7 +112,14 @@ upload() {
       return 1
     fi
     encrypted_file=$dir/.upload-$name.age
-    age -r "$recipient" -o "$encrypted_file" "$file"
+    # `set -e` is off here too (see the upload below), so check age itself: it can fail after writing part of its
+    # output (a full disk), and that part must never be uploaded as a good backup (#1764).
+    if ! age -r "$recipient" -o "$encrypted_file" "$file"; then
+      echo "S3 upload failed: age could not encrypt $name; nothing was uploaded for it" >&2
+      rm -f "$encrypted_file"
+      encrypted_file=""
+      return 1
+    fi
     file=$encrypted_file
     name=$name.age
   else
