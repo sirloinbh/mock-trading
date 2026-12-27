@@ -28,7 +28,7 @@ The app is private (owner-only sign-in), so there is no public demo. To try it, 
 
 - Mock account with buy and sell orders, positions, holdings, a trade history and a journal note per trade.
 - Security search with quotes from KIS (Korea) and other price sources; day-trade and long-hold modes.
-- A daily pick from Claude (08:00 on weekdays) with an all-in mock buy, and a keep-or-sell prompt.
+- A daily pick from Claude (08:00 on trading days) with an all-in mock buy after the 09:00 open, and a keep-or-sell prompt.
 - Economy news from Naver (07:30 on weekdays) next to the picks.
 - Return chart and comparison of the mock return with the Bank of Korea base rate.
 - KakaoTalk alerts and a chatbot skill (daily summary, pick and trade events, commands).

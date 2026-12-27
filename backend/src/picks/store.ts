@@ -85,6 +85,15 @@ export async function pickOfDay(pool: Pool, day: string) {
   return (await pool.query<PickRow>(`${selectPick} WHERE p.pick_date = $1`, [day])).rows.at(0);
 }
 
+/** The order placed with a request key, or undefined. */
+export async function orderIdOfKey(pool: Pool, requestKey: string) {
+  const { rows } = await pool.query<{ id: number }>(
+    'SELECT id FROM mock_orders WHERE request_key = $1',
+    [requestKey],
+  );
+  return rows.at(0)?.id;
+}
+
 /** Links the order to the pick. True only for the run that did it; a run that finds it already linked gets false. */
 export async function setPickOrder(pool: Pool, pickId: number, orderId: number) {
   const { rowCount } = await pool.query(

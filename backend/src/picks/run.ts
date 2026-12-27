@@ -1,11 +1,21 @@
 import type { Pool } from 'pg';
 
 import { serviceDate } from '../standard/http.js';
+import { buyKeyOf } from './buy.js';
 import type { ClaudeClient } from './claude.js';
 import { answerSchema, buildPrompt, parseAnswer, systemPrompt } from './prompt.js';
-import { activeKoreanSecurity, newsForPick, pickOfDay, savePick, setPickOrder } from './store.js';
+import {
+  activeKoreanSecurity,
+  newsForPick,
+  orderIdOfKey,
+  pickOfDay,
+  type PickRow,
+  savePick,
+  setPickOrder,
+} from './store.js';
 
-// #308 One run of the daily pick: read the headlines, ask Claude, check its answer, store the pick, then buy.
+// #308 The daily pick in two steps (#138). `makePick`: read the headlines, ask Claude, check its answer, store the pick.
+// `buyTodaysPick`: buy the stored pick, once the market is open. The manual run (`runDailyPick`) does both at once.
 
 type PickLog = (event: Record<string, unknown>) => void;
 
@@ -21,20 +31,36 @@ export type PickDeps = {
   log: PickLog;
 };
 
-export type PickResult =
+type NoPick =
   | { status: 'skipped_open_position' }
   | { status: 'no_news' }
-  | { status: 'no_valid_pick'; problem: string }
-  | { status: 'picked'; pickId: number; orderId: number | null; buyError: string | null }
-  | { status: 'already_picked'; pickId: number; orderId: number | null; buyError: string | null };
+  | { status: 'no_valid_pick'; problem: string };
+
+type BuyOutcome = { orderId: number | null; buyError: string | null };
+
+export type PickResult =
+  NoPick | ({ status: 'picked' | 'already_picked'; pickId: number } & BuyOutcome);
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-async function buyFor(pool: Pool, deps: PickDeps, pickId: number, securityId: number, day: string) {
+/**
+ * Buys a stored pick and links the order; null when another position is open. The buy and the link are two writes, so
+ * an earlier run may have bought without linking: that order is looked up first, before its own open position would
+ * make this run skip.
+ */
+async function buyStored(
+  pool: Pool,
+  deps: PickDeps,
+  pick: Pick<PickRow, 'id' | 'security_id' | 'pick_date'>,
+): Promise<BuyOutcome | null> {
+  const pickId = pick.id;
+  const placed = await orderIdOfKey(pool, buyKeyOf(pickId));
+  if (placed === undefined && (await deps.hasOpenPosition())) return null;
   let orderId: number;
   let linked: boolean;
   try {
-    orderId = await deps.buy({ pickId, securityId, day });
+    orderId =
+      placed ?? (await deps.buy({ pickId, securityId: pick.security_id, day: pick.pick_date }));
     linked = await setPickOrder(pool, pickId, orderId);
   } catch (error) {
     deps.log({ event: 'pick_buy_failed', pickId, message: messageOf(error) });
@@ -53,26 +79,18 @@ async function buyFor(pool: Pool, deps: PickDeps, pickId: number, securityId: nu
 }
 
 /**
- * Runs the pick for the service date of `now`. Claude's answer must name headlines that exist and an active
- * Korean security; otherwise it is asked once more with the reason. A pick that is stored but not bought (the buy
- * failed) is bought on the next run, so a retry never makes a second pick.
+ * Makes and stores the pick for the service date of `now`; it buys nothing. Claude's answer must name headlines that
+ * exist and an active Korean security; otherwise it is asked once more with the reason. A day that already has a pick
+ * keeps it, so a retry never makes a second one.
  */
-export async function runDailyPick(pool: Pool, deps: PickDeps, now: Date): Promise<PickResult> {
+export async function makePick(
+  pool: Pool,
+  deps: PickDeps,
+  now: Date,
+): Promise<NoPick | { status: 'picked' | 'already_picked'; pickId: number }> {
   const day = serviceDate(now);
   const existing = await pickOfDay(pool, day);
-  if (existing) {
-    if (existing.order_id !== null) {
-      return {
-        status: 'already_picked',
-        pickId: existing.id,
-        orderId: existing.order_id,
-        buyError: null,
-      };
-    }
-    if (await deps.hasOpenPosition()) return { status: 'skipped_open_position' };
-    const bought = await buyFor(pool, deps, existing.id, existing.security_id, day);
-    return { status: 'already_picked', pickId: existing.id, ...bought };
-  }
+  if (existing) return { status: 'already_picked', pickId: existing.id };
   if (await deps.hasOpenPosition()) return { status: 'skipped_open_position' };
   const news = await newsForPick(pool, day);
   if (news.length === 0) return { status: 'no_news' };
@@ -108,19 +126,42 @@ export async function runDailyPick(pool: Pool, deps: PickDeps, now: Date): Promi
         if (pickId === null) {
           // Another run stored the day's pick between the check above and now.
           const stored = await pickOfDay(pool, day);
-          return {
-            status: 'already_picked',
-            pickId: stored?.id ?? 0,
-            orderId: stored?.order_id ?? null,
-            buyError: null,
-          };
+          return { status: 'already_picked', pickId: stored?.id ?? 0 };
         }
         deps.log({ event: 'pick_saved', day, pickId, symbol: security.symbol, attempt });
-        const bought = await buyFor(pool, deps, pickId, security.id, day);
-        return { status: 'picked', pickId, ...bought };
+        return { status: 'picked', pickId };
       }
     }
     deps.log({ event: 'pick_rejected', day, attempt, problem });
   }
   return { status: 'no_valid_pick', problem };
+}
+
+export type BuyResult =
+  | { status: 'no_pick' | 'already_bought' | 'skipped_open_position' }
+  | { status: 'bought'; pickId: number; orderId: number }
+  | { status: 'failed'; pickId: number; buyError: string };
+
+/** Buys the pick of the service date of `now` when it has no order yet. Safe to call again: a pick is bought once. */
+export async function buyTodaysPick(pool: Pool, deps: PickDeps, now: Date): Promise<BuyResult> {
+  const pick = await pickOfDay(pool, serviceDate(now));
+  if (!pick) return { status: 'no_pick' };
+  if (pick.order_id !== null) return { status: 'already_bought' };
+  const outcome = await buyStored(pool, deps, pick);
+  if (!outcome) return { status: 'skipped_open_position' };
+  return outcome.orderId === null
+    ? { status: 'failed', pickId: pick.id, buyError: outcome.buyError ?? 'Unknown error' }
+    : { status: 'bought', pickId: pick.id, orderId: outcome.orderId };
+}
+
+/** The manual run: makes the pick when the day has none, then buys it. Outside market hours only the buy fails. */
+export async function runDailyPick(pool: Pool, deps: PickDeps, now: Date): Promise<PickResult> {
+  const made = await makePick(pool, deps, now);
+  if (!('pickId' in made)) return made;
+  const pick = await pickOfDay(pool, serviceDate(now));
+  if (!pick) throw new Error('The stored pick no longer exists');
+  const base = { status: made.status, pickId: pick.id };
+  if (pick.order_id !== null) return { ...base, orderId: pick.order_id, buyError: null };
+  const outcome = await buyStored(pool, deps, pick);
+  return outcome ? { ...base, ...outcome } : { status: 'skipped_open_position' };
 }
