@@ -144,7 +144,7 @@ test('while the database role skips row-level security only the owner is let in 
 });
 
 // #140: the guard sits on the routes themselves, so any spelling Express routes there is checked.
-test('the KakaoTalk routes and the pick run are the owner’s alone, in any letter case', async () => {
+test('the KakaoTalk routes, the pick run and the restore are the owner’s alone, in any letter case', async () => {
   const queries: string[] = [];
   const pool = {
     query: async (text: string) => {
@@ -164,6 +164,8 @@ test('the KakaoTalk routes and the pick run are the owner’s alone, in any lett
         ['/api/KAKAO/connection', 'DELETE'],
         ['/api/picks/run', 'POST'],
         ['/api/Picks/RUN/', 'POST'],
+        ['/api/backup/restore', 'POST'],
+        ['/api/Backup/RESTORE/', 'POST'],
       ] as const) {
         const other = await call(path, { method, headers: { 'x-test-user': 'user-b' } });
         assert.equal(other.status, 403, `${method} ${path}`);
