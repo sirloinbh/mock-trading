@@ -9,6 +9,7 @@ import { Button } from './components/ui/button';
 import { Spinner } from './components/ui/spinner';
 import { onUnauthorized } from './lib/api';
 import { ROOT_DOMAIN } from './lib/auth-config';
+import { stopPushBeforeSignOut } from './push-sign-out';
 import { browserStorage, clearRedirectMark, createUnauthorizedHandler } from './session-watch';
 
 // The shared sign-in (sirloinbh/shared-auth, ADR-0015, #550, #551). The API answers 401
@@ -98,7 +99,11 @@ export function AccountActions() {
       plan={plan}
       image={user.image ?? undefined}
       accountHref={accountUrl(origin, window.location.href)}
-      onSignOut={() => window.location.assign(signOutUrl(origin, window.location.origin))}
+      onSignOut={() =>
+        void stopPushBeforeSignOut().then(() =>
+          window.location.assign(signOutUrl(origin, window.location.origin)),
+        )
+      }
     />
   );
 }

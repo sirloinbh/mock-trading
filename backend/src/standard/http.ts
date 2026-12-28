@@ -56,12 +56,48 @@ export function requestIdOf(res: Response): string | undefined {
 }
 
 /**
+ * The path as it is logged: without the query, and with the secret segment of a path that matches one of `mask`
+ * (`/api/share/:token` logs `/api/share/[token]`, whatever the case and whatever follows).
+ */
+export function loggedPath(url: string, mask: readonly string[] = []): string {
+  const path = url.split('?')[0] ?? '';
+  const segments = path.split('/');
+  for (const pattern of mask) {
+    const wanted = pattern.split('/');
+    const matches = wanted.every((part, i) => {
+      const segment = segments[i];
+      if (segment === undefined) return false;
+      return part.startsWith(':') ? segment !== '' : segment.toLowerCase() === part.toLowerCase();
+    });
+    if (!matches) continue;
+    wanted.forEach((part, i) => {
+      if (part.startsWith(':')) segments[i] = `[${part.slice(1)}]`;
+    });
+    return segments.join('/');
+  }
+  return path;
+}
+
+/**
  * Keeps a valid incoming X-Request-Id or creates one, returns it in the X-Request-Id response header, and
  * logs one JSON line when the response ends: time, level, requestId, method, path (no query), status, ms.
  * A request whose connection closed before the response was written is logged as `status: 499, aborted: true` at
  * level warn, not with the 200 that `res.statusCode` still holds (#869).
  */
 export function requestLog(req: Request, res: Response, next: NextFunction) {
+  logRequest([], req, res, next);
+}
+
+/**
+ * `requestLog` for an app with secrets in its paths: `app.use(createRequestLog({ mask: ['/api/share/:token'] }))`.
+ * The same patterns go into the registry as `service.secretPaths`, for the nginx logs.
+ */
+export function createRequestLog(options: { mask: readonly string[] }) {
+  return (req: Request, res: Response, next: NextFunction) =>
+    logRequest(options.mask, req, res, next);
+}
+
+function logRequest(mask: readonly string[], req: Request, res: Response, next: NextFunction) {
   const incoming = req.get('x-request-id');
   const requestId = incoming && REQUEST_ID_PATTERN.test(incoming) ? incoming : randomUUID();
   const started = performance.now();
@@ -76,7 +112,7 @@ export function requestLog(req: Request, res: Response, next: NextFunction) {
       level: status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info',
       requestId,
       method: req.method,
-      path: req.originalUrl.split('?')[0],
+      path: loggedPath(req.originalUrl, mask),
       status,
       ...(aborted ? { aborted: true } : {}),
       ms: Math.round(performance.now() - started),
