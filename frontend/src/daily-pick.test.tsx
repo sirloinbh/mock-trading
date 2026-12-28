@@ -60,7 +60,9 @@ test('says Bought once the order is linked', async () => {
 test('without a pick it says when Claude picks', async () => {
   answer = { status: 200, body: { date: '2026-11-24', pick: null } };
   renderWithQuery(<DailyPick />);
-  expect(await screen.findByText(/No pick yet today/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/No pick yet today.*bought after the market opens at 09:00/),
+  ).toBeInTheDocument();
 });
 
 test('a failed load shows the reason', async () => {

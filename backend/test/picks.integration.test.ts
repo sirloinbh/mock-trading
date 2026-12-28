@@ -243,13 +243,6 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
       const first = await runDailyPick(pool, value, now);
       assert.deepEqual(first.status === 'picked' && first.buyError, 'not enough cash');
       assert.equal((await pool.query('SELECT order_id FROM daily_picks')).rows[0].order_id, null);
-      // The job fails so pg-boss retries it.
-      const queue = pickQueue(pool, value, () => now);
-      fail = true;
-      await assert.rejects(
-        queue.handler({}, { id: '1', queue: 'daily-pick', attempt: 1, requestId: null }),
-        /buy failed/,
-      );
       fail = false;
       const again = await runDailyPick(pool, value, now);
       assert.equal(again.status === 'already_picked' && again.orderId, orders[0]);
@@ -286,7 +279,8 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     }
     // The same day without the holiday runs.
     await queue.handler({}, job);
-    assert.equal(buys.length, 1);
+    assert.equal((await pool.query('SELECT 1 FROM daily_picks')).rowCount, 1);
+    assert.equal(buys.length, 0, 'the 08:00 job only picks (#138)');
   });
 
   await t.test(

@@ -3,7 +3,14 @@ import { test } from 'node:test';
 
 import { answerOf, anthropicClient, ClaudeError, fakeClaude } from '../src/picks/claude.js';
 import { claudeFromEnv } from '../src/picks/index.js';
-import { PICK_QUEUE, PICK_SCHEDULE, pickQueue } from '../src/picks/jobs.js';
+import {
+  PICK_BUY_QUEUE,
+  PICK_BUY_SCHEDULE,
+  PICK_QUEUE,
+  PICK_SCHEDULE,
+  pickBuyQueue,
+  pickQueue,
+} from '../src/picks/jobs.js';
 import { buildPrompt, parseAnswer, systemPrompt } from '../src/picks/prompt.js';
 
 const good = {
@@ -129,4 +136,13 @@ test('the job runs at 08:00 Seoul time on weekdays and does nothing without a cl
   assert.equal(queue.name, PICK_QUEUE);
   assert.equal(queue.schedule, PICK_SCHEDULE);
   await queue.handler({}, { id: '1', queue: PICK_QUEUE, attempt: 1, requestId: null });
+});
+
+test('the buy job runs every minute from 09:00 Seoul time and does nothing without a client', async () => {
+  assert.equal(PICK_BUY_SCHEDULE, '* 9-15 * * 1-5');
+  const queue = pickBuyQueue({} as never, undefined);
+  assert.equal(queue.name, PICK_BUY_QUEUE);
+  assert.equal(queue.schedule, PICK_BUY_SCHEDULE);
+  assert.equal(queue.retryLimit, 0);
+  await queue.handler({}, { id: '1', queue: PICK_BUY_QUEUE, attempt: 1, requestId: null });
 });

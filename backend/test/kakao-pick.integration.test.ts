@@ -13,10 +13,10 @@ import { fakeKis } from '../src/prices/kis-fake.js';
 import { resetDatabase } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
-// #313 The pick message, through the real pick run and the all-in buy. 08:00 on 2026-11-24 in Seoul.
+// #313 The pick message, through the real pick run and the all-in buy. 10:00 on 2026-11-24 in Seoul.
 const url = await testDatabase();
 const day = '2026-11-24';
-const now = new Date('2026-11-23T23:00:00Z');
+const now = new Date('2026-11-24T01:00:00Z');
 const kis = fakeKis(() => new Date('2026-11-24T01:00:00.000Z'));
 
 test('the pick message against the real database', { skip: !url }, async (t) => {
@@ -48,7 +48,7 @@ test('the pick message against the real database', { skip: !url }, async (t) => 
     });
     const deps: PickDeps = {
       claude: fakeClaude('005930', [1]),
-      ...pickBuyDeps(pool, kis, () => day),
+      ...pickBuyDeps(pool, kis, () => now),
       onBought: (pickId) =>
         notifyPickBought(pool, notifier, pickId, (line) => void lines.push(line)),
       log: () => undefined,
