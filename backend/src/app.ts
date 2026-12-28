@@ -122,6 +122,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
     ],
     serviceToken: options.meSummaryToken,
   });
+  // A restore is an operation on the whole database, so it is the owner's alone.
+  app.use('/api/backup/restore', requireOwner(options.access));
   app.use('/api/backup', backupRouter(pool, now));
   if (options.jobsStatus) app.get('/api/jobs/status', options.jobsStatus);
   registerHealthRoutes(app, pool);
