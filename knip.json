@@ -99,6 +99,7 @@
     "frontend/src/lib/user-settings.ts",
     "frontend/src/lib/utils.test.ts",
     "frontend/src/lib/utils.ts",
+    "frontend/src/push-sign-out.ts",
     "frontend/src/service-worker.test.tsx",
     "frontend/src/service-worker.ts",
     "frontend/src/session-watch.test.ts",

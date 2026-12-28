@@ -64,9 +64,11 @@ frontend/src/lib/use-notice.ts
 frontend/src/lib/ai-chat.ts
 frontend/src/lib/ai-chat.test.ts
 frontend/src/lib/use-ai-chat.ts
+frontend/src/lib/web-push.ts
 frontend/src/health.ts
 frontend/src/health.test.ts
 frontend/src/sign-in.tsx
+frontend/src/push-sign-out.ts
 frontend/src/auth-origin.ts
 frontend/src/auth-origin.test.ts
 frontend/src/session-watch.ts

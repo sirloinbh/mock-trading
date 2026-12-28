@@ -120,14 +120,14 @@ export function checkUpload(bytes: Uint8Array, rule: UploadRule): UploadCheck {
 }
 
 /**
- * A file name that is safe to store or to put in Content-Disposition: no path, no control characters, no characters
- * that act in a shell, URL or header, no leading dots, at most 100 characters, and a lowercase extension.
+ * A file name that is safe to store or to put in Content-Disposition: no path, no control characters, no text-direction
+ * characters (they can make a name read differently from what it is), no characters that act in a shell, URL or header, no leading dots, at most 100 characters, and a lowercase extension.
  * An empty result becomes `file`.
  */
 export function cleanFileName(name: string): string {
   const base = name.replace(/\\/g, '/').split('/').pop() ?? '';
   // eslint-disable-next-line no-control-regex
-  let clean = base.normalize('NFC').replace(/[\u0000-\u001f\u007f<>:"|?*;&`$'%\\]/g, '').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
+  let clean = base.normalize('NFC').replace(/[\u0000-\u001f\u007f<>:"|?*;&`$'%\\]/g, '').replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().replace(/^\.+/, '');
   const dot = clean.lastIndexOf('.');
   const stem = dot > 0 ? clean.slice(0, dot) : clean;
   const ext = dot > 0 ? clean.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10) : '';
