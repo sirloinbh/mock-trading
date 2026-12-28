@@ -28,13 +28,7 @@ import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { settingsHandlers } from './standard/user-settings.js';
-import {
-  type Access,
-  requireOwner,
-  scopedPool,
-  toolsAsCaller,
-  userScope,
-} from './user-scope.js';
+import { type Access, requireOwner, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
 setInt8Parser(types);
