@@ -23,8 +23,20 @@ const current = new AsyncLocalStorage<{ userId: string }>();
  */
 export type Access = { ownerUserId: string | undefined; isolated: boolean };
 
-// Paths that still hold single-owner data (no user_id yet): the one KakaoTalk connection.
-const ownerOnlyPaths = ['/kakao'];
+/**
+ * For a route that acts on single-owner data: the one KakaoTalk connection and the daily pick run, which buys for the
+ * owner (#140). Mounted on the route itself, so the check and the route match the same requests. Register it after
+ * `userScope`.
+ */
+export function requireOwner(access?: Access): RequestHandler {
+  return (_req, res, next) => {
+    if (access && currentUserId() !== access.ownerUserId) {
+      res.status(403).json({ error: 'This account has no access to this yet' });
+      return;
+    }
+    next();
+  };
+}
 
 /** Whether the connection's role is subject to row-level security: not a superuser and without BYPASSRLS. */
 export async function dbIsolated(pool: Pick<Pool, 'query'>): Promise<boolean> {
@@ -85,12 +97,8 @@ export function userScope(authEnabled: boolean, access?: Access): RequestHandler
       res.status(401).json({ error: 'Sign in required' });
       return;
     }
-    // While the role skips row-level security only the owner is let in; the single-owner paths are the owner's always.
-    if (
-      access &&
-      userId !== access.ownerUserId &&
-      (!access.isolated || ownerOnlyPaths.some((path) => req.path.startsWith(path)))
-    ) {
+    // While the role skips row-level security only the owner is let in; the single-owner routes use `requireOwner`.
+    if (access && userId !== access.ownerUserId && !access.isolated) {
       res.status(403).json({ error: 'This account has no access to this yet' });
       return;
     }
