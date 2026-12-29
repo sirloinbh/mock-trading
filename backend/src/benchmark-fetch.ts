@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 
 import { type BaseRateSource, fakeBaseRateSource } from './prices/benchmark-sources.js';
-import { addDays } from './prices/dates.js';
+import { addDays, fetchFailureLevel } from './prices/dates.js';
 import { ecosBaseRateSource } from './prices/ecos.js';
 import { SourceError } from './prices/sources.js';
 import { getState, markChecked, markFailed } from './prices/store.js';
@@ -78,7 +78,12 @@ export async function runBaseRateFetch(
   } catch (error) {
     const message =
       error instanceof SourceError ? error.message : 'Could not get or save the base rate';
-    log({ event: 'benchmark_fetch_failed', source: baseRateState.source, message });
+    log({
+      level: fetchFailureLevel(now),
+      event: 'benchmark_fetch_failed',
+      source: baseRateState.source,
+      message,
+    });
     await markFailed(pool, baseRateState.source, baseRateState.scope, message, now).catch(
       () => undefined,
     );

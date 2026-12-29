@@ -4,8 +4,8 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { runLongHoldTick, seoulClock } from '../src/mock/long-hold.js';
-import type { KisSource } from '../src/prices/kis.js';
+import { longHoldQueue, runLongHoldTick, seoulClock } from '../src/mock/long-hold.js';
+import { KisError, type KisSource } from '../src/prices/kis.js';
 import { fakeKis } from '../src/prices/kis-fake.js';
 import { resetDatabase, withApi } from './helpers.js';
 import { testDatabase } from './test-database.js';
@@ -84,9 +84,11 @@ test('the morning keep-or-sell question against the real database', { skip: !url
         ])
       ).rows[0]!.c,
     );
+  let lines: Record<string, unknown>[] = [];
   const tick = (at: string, source: KisSource | undefined = kis) => {
     clock = kst(at);
-    return runLongHoldTick(pool, source, clock);
+    lines = [];
+    return runLongHoldTick(pool, source, clock, (line) => void lines.push(line));
   };
 
   await t.test('a long hold of a reset account is never asked about (#114)', async () => {
@@ -112,6 +114,8 @@ test('the morning keep-or-sell question against the real database', { skip: !url
         sold: 0,
         closed: 0,
         openedPositionIds: [],
+        expiredPositionIds: [],
+        failures: [],
       });
       assert.equal((await questions()).length, 0);
       const asked = await tick('2026-11-25 08:30');
@@ -264,11 +268,84 @@ test('the morning keep-or-sell question against the real database', { skip: !url
     );
     assert.equal((await tick('2026-11-25 10:00', closedKis)).sold, 0);
     assert.equal(await cashOf(), 10_000_000);
-    assert.equal((await tick('2026-11-25 15:30', closedKis)).closed, 1);
+    const last = await tick('2026-11-25 15:30', closedKis);
+    assert.equal(last.closed, 1);
+    assert.deepEqual(last.expiredPositionIds, [hold]);
+    assert.deepEqual(
+      lines.map((line) => [line['level'], line['event'], line['positionId']]),
+      [['error', 'long_hold_sale_expired', hold]],
+    );
     assert.equal((await questions())[0]!.status, 'expired');
     const open = await pool.query('SELECT 1 FROM mock_positions WHERE closed_at IS NULL');
     assert.equal(open.rowCount, 1, 'the position is kept');
   });
+
+  await t.test(
+    'a queued sale that fails is logged with its reason and stays queued (#159)',
+    async () => {
+      await reset();
+      const first = await position('2026-11-24', 'long_hold');
+      const second = await position('2026-11-24', 'long_hold');
+      await tick('2026-11-25 08:30');
+      await pool.query(
+        "UPDATE mock_position_questions SET status = 'sell_queued', answered_at = now(), answer_source = 'web'",
+      );
+      const failing = (error: Error): KisSource => ({ ...kis, quote: () => Promise.reject(error) });
+
+      // The market not being open is the ordinary wait: no line.
+      await tick(
+        '2026-11-25 09:00',
+        failing(new KisError('market_closed', 'The market is closed, so there is no order book')),
+      );
+      assert.deepEqual(lines, []);
+
+      const rejected = await tick(
+        '2026-11-25 09:01',
+        failing(new KisError('bad_key', 'KIS rejected the app key or secret')),
+      );
+      assert.deepEqual([rejected.sold, rejected.failures], [0, []]);
+      assert.deepEqual(
+        lines,
+        [first, second].map((positionId) => ({
+          level: 'warn',
+          event: 'long_hold_sell_failed',
+          positionId,
+          status: 502,
+          message: 'The live price service key is not valid',
+        })),
+      );
+
+      // An error that is no answer of the app does not stop the second sale, and fails the job.
+      let calls = 0;
+      const broken: KisSource = {
+        ...kis,
+        quote: (symbol) =>
+          (calls += 1) === 1 ? Promise.reject(new Error('boom')) : kis.quote(symbol),
+      };
+      const run = await tick('2026-11-25 09:02', broken);
+      assert.equal(run.sold, 1);
+      assert.equal(run.failures.length, 1);
+      assert.deepEqual(
+        [lines[0]!['level'], lines[0]!['positionId'], lines[0]!['message']],
+        ['error', first, 'boom'],
+      );
+      await assert.rejects(
+        async () =>
+          longHoldQueue(
+            pool,
+            failing(new Error('boom')),
+            () => kst('2026-11-25 09:03'),
+            undefined,
+            { log: () => undefined },
+          ).handler({}, {} as never),
+        /boom/,
+      );
+      assert.deepEqual(
+        (await questions()).map((row) => row.status),
+        ['sell_queued', 'sold'],
+      );
+    },
+  );
 
   await t.test('no answer by 15:00 keeps the position and closes the question', async () => {
     await reset();

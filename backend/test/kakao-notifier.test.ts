@@ -8,6 +8,7 @@ import {
   dayTradeSoldMessage,
   longHoldQuestionMessage,
   pickBoughtMessages,
+  queuedSaleExpiredMessage,
   testMessage,
 } from '../src/kakao/messages.js';
 import { createNotifier, type KakaoEvent } from '../src/kakao/notifier.js';
@@ -47,6 +48,12 @@ const events: Record<KakaoEvent['type'], KakaoEvent> = {
     quantity: '12.00000000',
     priceKrw: 81_000,
     returnPct: '1.25',
+  },
+  'queued-sale-expired': {
+    type: 'queued-sale-expired',
+    stockName: 'Samsung Electronics',
+    symbol: '005930',
+    quantity: '12.00000000',
   },
   'daily-summary': {
     type: 'daily-summary',
@@ -113,6 +120,17 @@ test('the long hold question asks keep or sell and says what no answer means', (
   );
 });
 
+test('an expired queued sale says that nothing was sold (#159)', () => {
+  const event = events['queued-sale-expired'] as Extract<
+    KakaoEvent,
+    { type: 'queued-sale-expired' }
+  >;
+  assert.equal(
+    queuedSaleExpiredMessage(event, 'https://app')['text'],
+    'Not sold: Samsung Electronics (005930)\nThe queued sale of 12 sh did not fill before the market closed.\nYou still hold it. I ask again on the next trading morning.',
+  );
+});
+
 test('the daily summary adds the deposit, Buffett and Renaissance line only when given', () => {
   const event = events['daily-summary'] as Extract<KakaoEvent, { type: 'daily-summary' }>;
   assert.equal(
@@ -146,7 +164,7 @@ test('each event type is sent through the messenger', async () => {
     retryDelayMs: 0,
   });
   for (const event of Object.values(events)) await notifier.notify(event);
-  assert.equal(messenger.sent.length, 6, 'the pick is three messages');
+  assert.equal(messenger.sent.length, 7, 'the pick is three messages');
 });
 
 test('a failed send is retried once and then succeeds without a log line', async () => {

@@ -347,6 +347,39 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
     },
   );
 
+  await t.test('a failure is a warning once and an error when it repeats (#159)', async () => {
+    await reset();
+    const { state, source } = scriptedKis();
+    const id = await open(source);
+    const lines: Record<string, unknown>[] = [];
+    let clock = at('10:00');
+    const queue = dayTradeQueue(
+      pool,
+      source,
+      today,
+      { log: (line) => void lines.push(line), isTradingDay: () => true },
+      () => clock,
+    );
+    const minute = async (time: string, fail?: Error) => {
+      clock = at(time);
+      state.fail = fail;
+      await queue.handler({}, {} as never);
+    };
+    const down = new KisError('bad_key', 'KIS rejected the app key or secret');
+    await minute('10:00', down);
+    await minute('10:01', down);
+    await minute('10:02');
+    await minute('10:03', down);
+    assert.deepEqual(
+      lines.map((line) => [line['level'], line['event'], line['positionId']]),
+      [
+        ['warn', 'day_trade_failed', id],
+        ['error', 'day_trade_failed', id],
+        ['warn', 'day_trade_failed', id],
+      ],
+    );
+  });
+
   await t.test('a KIS failure leaves the position open for the next minute', async () => {
     await reset();
     const { state, source } = scriptedKis();

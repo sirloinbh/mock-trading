@@ -4,7 +4,13 @@ import { deflateRawSync } from 'node:zlib';
 
 import type { Pool } from 'pg';
 
-import { addDays, datesToFetch, latestUsDate, seoulHour } from '../src/prices/dates.js';
+import {
+  addDays,
+  datesToFetch,
+  fetchFailureLevel,
+  latestUsDate,
+  seoulHour,
+} from '../src/prices/dates.js';
 import { sourcesFromEnv } from '../src/prices/index.js';
 import { koreaEximSource, parseEximUsd } from '../src/prices/koreaexim.js';
 import { parseKrxDaily } from '../src/prices/krx.js';
@@ -27,6 +33,14 @@ test('dates to fetch start the day after the checked date and stay within the la
   assert.deepEqual(datesToFetch('2026-09-01', '2026-11-08'), first);
   assert.equal(addDays('2026-02-28', 1), '2026-03-01');
   assert.equal(addDays('2026-01-01', -1), '2025-12-31');
+});
+
+test('a failed daily fetch is an error only from the last hourly try on (#159)', () => {
+  // 12:00, 17:59, 18:00 and 20:00 in Seoul.
+  const levels = ['03:00', '08:59', '09:00', '11:00'].map((time) =>
+    fetchFailureLevel(new Date(`2026-11-10T${time}:00Z`)),
+  );
+  assert.deepEqual(levels, ['warn', 'warn', 'error', 'error']);
 });
 
 test('the latest US date is the New York date after 18:00 there, whatever daylight saving does', () => {
