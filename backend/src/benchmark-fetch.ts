@@ -9,9 +9,9 @@ import { serviceDate } from './standard/http.js';
 import type { JobQueue } from './standard/jobs.js';
 
 // #294 The daily fetch of the Bank of Korea base rate for the deposit comparison. It is a separate job from the
-// price fetch so the shared price code stays as it is. It asks from the day after the last checked date to today and
-// stores every row it gets; an answer with no rows (the rate did not change) still counts as checked. Running it twice
-// in a row does nothing the second time.
+// price fetch so the shared price code stays as it is. It asks once a day and stores every row it gets.
+// #142 ECOS publishes a day about three days late, so an answer without a day does not mean the day has no rate: the
+// request starts after the newest stored rate, not after the last day asked for, and at least `overlapDays` back.
 
 const BENCHMARK_QUEUE = 'benchmarks';
 export type BenchmarkLog = (event: Record<string, unknown>) => void;
@@ -19,6 +19,20 @@ export type BenchmarkLog = (event: Record<string, unknown>) => void;
 const baseRateState = { source: 'ECOS', scope: 'BASE_RATE' } as const;
 /** The first run asks from here, so the rate in effect at any account start is known. */
 const firstDate = '2020-01-01';
+/** Every run asks for at least this many days again, so a day published late behind a newer one is stored too. */
+const overlapDays = 14;
+
+/** The first day to ask for: after the newest stored rate, but no later than `overlapDays` before today. */
+async function startDate(pool: Pool, today: string) {
+  const { rows } = await pool.query<{ newest: string | null }>(
+    'SELECT max(effective_date)::text AS newest FROM base_rates',
+  );
+  const newest = rows[0]?.newest;
+  if (!newest) return firstDate;
+  const next = addDays(newest, 1);
+  const overlap = addDays(today, -overlapDays);
+  return next < overlap ? next : overlap;
+}
 
 const key = (value: string | undefined) => (value?.trim() ? value.trim() : undefined);
 
@@ -47,9 +61,9 @@ export async function runBaseRateFetch(
   const today = serviceDate(now);
   try {
     const state = await getState(pool, baseRateState.source, baseRateState.scope);
-    const start = state.checkedThrough === null ? firstDate : addDays(state.checkedThrough, 1);
-    if (start > today) return { complete: true };
-    const rows = await source.rates(start, today);
+    // `checked_through` is only the last day a request succeeded, so the hourly runs ask once a day.
+    if (state.checkedThrough !== null && state.checkedThrough >= today) return { complete: true };
+    const rows = await source.rates(await startDate(pool, today), today);
     for (const row of rows) {
       await pool.query(
         `INSERT INTO base_rates (effective_date, rate_pct, source, fetched_at) VALUES ($1, $2, $3, $4)
