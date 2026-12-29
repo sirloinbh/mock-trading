@@ -6,6 +6,9 @@ test('the overview page loads, reaches the API and has no accessibility violatio
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  // #157 The interface is English, and each page has its own title.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page).toHaveTitle('Overview · Mock Trading');
   await expect(page.getByRole('region', { name: 'Mock trading' })).toBeVisible();
   await expect(page.getByText('Server connected')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Mock trading' }).getByRole('status')).toHaveCount(

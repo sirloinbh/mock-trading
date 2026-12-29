@@ -7,7 +7,7 @@ import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { Skeleton } from './components/ui/skeleton';
-import { formatDecimal, formatWon, sharesOf, signedPercent } from './format';
+import { formatDecimal, formatWon, langOf, sharesOf, signedPercent } from './format';
 import { useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { MockOrder } from './mock-order';
@@ -79,7 +79,9 @@ const columns = (order: (target: { id: number; title: string }) => void): Column
     value: (held) => heldTitle(held),
     cell: (held) => (
       <span className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{heldTitle(held)}</span>
+        <span lang={langOf(heldTitle(held))} className="font-medium">
+          {heldTitle(held)}
+        </span>
         <span className="text-body-sm text-muted-foreground">{held.security.symbol}</span>
         {held.security.active ? null : <Badge variant="warning">Trading halted</Badge>}
       </span>

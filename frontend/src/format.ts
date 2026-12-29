@@ -58,3 +58,10 @@ export function signedPercent(text: string) {
   if (digits === '0') return '0%';
   return `${negative ? '-' : '+'}${digits}%`;
 }
+
+/**
+ * The `lang` of a text the server sent (security names, news, the pick), on an English page (#157): `ko` when it has
+ * Korean letters, so a screen reader reads it with a Korean voice; otherwise nothing, and it reads as the page.
+ */
+export const langOf = (text: string) =>
+  /[\u3131-\u318e\uac00-\ud7a3]/.test(text) ? 'ko' : undefined;
