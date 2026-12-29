@@ -50,6 +50,8 @@ type Options = {
   /** `YYYY-MM-DD` in the service time zone: false on a market holiday. Default: Monday to Friday. */
   isTradingDay?: (date: string) => boolean | Promise<boolean>;
   log?: (event: Record<string, unknown>) => void;
+  /** Positions that also failed in the run before: failing again is an `error` line, the first time a `warn` (#159). */
+  failedBefore?: ReadonlySet<number>;
   /** Called with the sales of a run after they are saved (#313: the KakaoTalk message). It must not throw. */
   onSold?: (sold: DayTradeRun['sold']) => Promise<void>;
 };
@@ -154,7 +156,12 @@ export async function runDayTradeCheck(
       }
       const message = error instanceof Error ? error.message : String(error);
       run.failed.push({ positionId: position.id, message });
-      log({ event: 'day_trade_failed', positionId: position.id, message });
+      log({
+        level: options.failedBefore?.has(position.id) ? 'error' : 'warn',
+        event: 'day_trade_failed',
+        positionId: position.id,
+        message,
+      });
     }
   }
 
@@ -189,6 +196,7 @@ export function dayTradeQueue(
   options: Options = {},
   now: () => Date = () => new Date(),
 ): JobQueue {
+  let failedBefore: ReadonlySet<number> = new Set();
   return {
     name: DAY_TRADE_QUEUE,
     policy: 'singleton',
@@ -197,8 +205,10 @@ export function dayTradeQueue(
     handler: async () => {
       const run = await runDayTradeCheck(pool, kis, now(), today, {
         isTradingDay: (date) => isBusinessDay(pool, date),
+        failedBefore,
         ...options,
       });
+      failedBefore = new Set(run.failed.map((item) => item.positionId));
       // Awaited: a failing send is retried once after 2 s, so a run with sales can end a few seconds late, and the next
       // minute's check waits for it (singleton). The sales are already saved, so only the next check is delayed.
       if (run.sold.length > 0) await options.onSold?.(run.sold);

@@ -188,8 +188,20 @@ test('shared price store against the real database', { skip: !url }, async (t) =
     assert.equal((await state('KRX', 'KOSPI'))?.checked_through, '2026-11-07');
     assert.ok(
       logged.some(
-        (event) => event['event'] === 'price_fetch_failed' && event['scope'] === 'KOSDAQ',
+        (event) =>
+          event['event'] === 'price_fetch_failed' &&
+          event['scope'] === 'KOSDAQ' &&
+          event['level'] === 'warn',
       ),
+    );
+    // The 18:00 run is the last try of the day: still failing then is an error the daily report counts (#159).
+    logged.length = 0;
+    await runDailyFetch(pool, broken, at('2026-11-09T09:00:00Z'), (event) => logged.push(event));
+    assert.deepEqual(
+      logged
+        .filter((event) => event['event'] === 'price_fetch_failed')
+        .map((event) => [event['level'], event['scope']]),
+      [['error', 'KOSDAQ']],
     );
 
     const retry = counted();

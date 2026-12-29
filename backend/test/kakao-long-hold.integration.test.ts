@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { fakeMessenger } from '../src/kakao/fake.js';
-import { notifyLongHoldQuestions } from '../src/kakao/long-hold-events.js';
+import { notifyExpiredSales, notifyLongHoldQuestions } from '../src/kakao/long-hold-events.js';
 import { createNotifier } from '../src/kakao/notifier.js';
 import { longHoldQueue } from '../src/mock/long-hold.js';
 import { resetDatabase } from './helpers.js';
@@ -117,6 +117,28 @@ test('the long hold question message against the real database', { skip: !url },
       assert.match(String(bare.sent[0]!['text']), /20 sh, last ₩70,100, 0\.00%/);
     },
   );
+
+  await t.test('a queued sale that expires unsold is told once (#159)', async () => {
+    await reset();
+    await longHold();
+    const messenger = fakeMessenger();
+    const notifier = createNotifier(messenger, { link: 'https://app', log: () => undefined });
+    const at = (time: string) =>
+      longHoldQueue(pool, undefined, () => kst(time), undefined, {
+        log: () => undefined,
+        onExpired: (ids) => notifyExpiredSales(pool, notifier, ids, () => undefined),
+      }).handler({}, {} as never);
+    await at('2026-11-25 08:30');
+    await pool.query(
+      "UPDATE mock_position_questions SET status = 'sell_queued', answered_at = now(), answer_source = 'kakao'",
+    );
+    await at('2026-11-25 15:29');
+    assert.equal(messenger.sent.length, 0);
+    await at('2026-11-25 15:30');
+    await at('2026-11-25 15:31');
+    assert.equal(messenger.sent.length, 1);
+    assert.match(String(messenger.sent[0]!['text']), /^Not sold: Samsung Electronics \(005930\)\n/);
+  });
 
   await t.test('failing sends leave the question open', async () => {
     await reset();

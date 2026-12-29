@@ -83,3 +83,35 @@ export async function notifyLongHoldQuestions(
     }
   }
 }
+
+/** #159 One `queued-sale-expired` message per position whose queued sale never filled. Like the questions, it never throws. */
+export async function notifyExpiredSales(
+  pool: Pool,
+  notifier: Notifier,
+  positionIds: number[],
+  log: (line: Record<string, unknown>) => void,
+) {
+  for (const positionId of positionIds) {
+    try {
+      const { rows } = await pool.query<{ symbol: string; name: string | null; quantity: string }>(
+        `SELECT s.symbol, s.name, p.quantity::text AS quantity
+         FROM mock_positions p JOIN securities s ON s.id = p.security_id WHERE p.id = $1`,
+        [positionId],
+      );
+      const position = requireRow(rows);
+      await notifier.notify({
+        type: 'queued-sale-expired',
+        stockName: position.name ?? position.symbol,
+        symbol: position.symbol,
+        quantity: position.quantity,
+      });
+    } catch (error) {
+      log({
+        level: 'error',
+        event: 'kakao_expired_sale_notify_failed',
+        positionId,
+        message: error instanceof Error ? error.message : 'unknown error',
+      });
+    }
+  }
+}

@@ -7,7 +7,7 @@ import type { KisSource } from '../prices/kis.js';
 import { isBusinessDay } from '../prices/krx-calendar.js';
 import { requireRow } from '../rows.js';
 import { HttpError, parseId } from '../standard/http.js';
-import type { JobQueue } from '../standard/jobs.js';
+import { type JobLog, type JobQueue, logJob } from '../standard/jobs.js';
 import { sellPosition } from './positions.js';
 
 // #310 Each trading morning the app asks, for every long hold bought before today, "keep or sell?".
@@ -88,49 +88,96 @@ const toQuestion = (row: QuestionRow) => ({
   buy: { price: row.buy_price, amountKrw: won(row.buy_amount) },
 });
 
-/** Sells the position of a queued question; the question becomes `sold`. Returns whether it sold. */
+/** The market is not open yet or nobody bids: the ordinary reasons a queued sale waits for the next tick. */
+const waitsForMarket = (error: HttpError) =>
+  error.status === 409 && /market is closed|no bid in the order book/i.test(error.message);
+
+/**
+ * Sells the position of a queued question; the question becomes `sold`. Returns whether it sold. A sale that fails
+ * for another reason than the market is logged with its position (#159) and stays queued. `failure` is an error that
+ * is not an answer of the app (a database error, a bug), for the caller to throw.
+ */
 async function sellQueued(
   pool: Pool,
   kis: KisSource | undefined,
   now: Date,
   question: { id: number; position_id: number },
-) {
+  log: JobLog,
+): Promise<{ sold: boolean; failure?: unknown }> {
   try {
     await sellPosition(pool, kis, () => seoulClock(now).date, question.position_id);
   } catch (error) {
-    // Market not open yet or no quote: the question stays queued for the next tick. A position that was
-    // already sold (another path) also ends the question.
-    if (!(
-      error instanceof HttpError &&
-      error.status === 409 &&
-      /already sold/.test(error.message)
-    )) {
-      return false;
+    const known = error instanceof HttpError;
+    // A position that was already sold (another path) also ends the question.
+    if (!(known && error.status === 409 && /already sold/.test(error.message))) {
+      if (known && waitsForMarket(error)) return { sold: false };
+      // The next tick tries again, so one bad minute is a `warn`; a sale that never fills is an `error` when it expires.
+      log({
+        level: known ? 'warn' : 'error',
+        event: 'long_hold_sell_failed',
+        positionId: question.position_id,
+        ...(known && { status: error.status }),
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return known ? { sold: false } : { sold: false, failure: error };
     }
   }
   await pool.query("UPDATE mock_position_questions SET status = 'sold' WHERE id = $1", [
     question.id,
   ]);
-  return true;
+  return { sold: true };
 }
 
 /**
  * One pass of the morning job, run every minute from 08:00 to 15:59 on weekdays. Idempotent: it opens a question
  * once per position and day, sells each queued answer once, and closes what is past its time.
  */
-export async function runLongHoldTick(pool: Pool, kis: KisSource | undefined, now: Date) {
+export async function runLongHoldTick(
+  pool: Pool,
+  kis: KisSource | undefined,
+  now: Date,
+  log: JobLog = logJob,
+) {
   const { date, minute } = seoulClock(now);
-  const result = { opened: 0, sold: 0, closed: 0, openedPositionIds: [] as number[] };
+  const result = {
+    opened: 0,
+    sold: 0,
+    closed: 0,
+    openedPositionIds: [] as number[],
+    /** Positions still held whose queued sale never filled, for the user's message (#159). */
+    expiredPositionIds: [] as number[],
+    /** Unexpected errors of single sales. The tick finishes its other work first; the queue handler throws them. */
+    failures: [] as unknown[],
+  };
+  const expired = async (questionIds: number[]) => {
+    if (questionIds.length === 0) return;
+    const { rows } = await pool.query<{ position_id: number }>(
+      `SELECT q.position_id FROM mock_position_questions q JOIN mock_positions p ON p.id = q.position_id
+       WHERE q.id = ANY($1::bigint[]) AND p.closed_at IS NULL ORDER BY q.id`,
+      [questionIds],
+    );
+    for (const { position_id: positionId } of rows) {
+      result.expiredPositionIds.push(positionId);
+      log({
+        level: 'error',
+        event: 'long_hold_sale_expired',
+        positionId,
+        message: 'A queued sale did not fill before the market closed',
+      });
+    }
+  };
   // Questions of earlier days that are still waiting end, whatever the clock says today.
-  const stale = await pool.query(
+  const stale = await pool.query<{ id: number; status: string }>(
     `UPDATE mock_position_questions SET
        status = CASE WHEN status = 'open' THEN 'kept' ELSE 'expired' END,
        answered_at = CASE WHEN status = 'open' THEN now() ELSE answered_at END,
        answer_source = CASE WHEN status = 'open' THEN 'auto' ELSE answer_source END
-     WHERE question_date < $1 AND status IN ('open', 'sell_queued')`,
+     WHERE question_date < $1 AND status IN ('open', 'sell_queued')
+     RETURNING id, status`,
     [date],
   );
   result.closed += stale.rowCount ?? 0;
+  await expired(stale.rows.filter((row) => row.status === 'expired').map((row) => row.id));
   if (!(await isBusinessDay(pool, date))) return result;
 
   if (minute >= askMinute && minute < closeQuestionMinute) {
@@ -154,7 +201,9 @@ export async function runLongHoldTick(pool: Pool, kis: KisSource | undefined, no
       [date],
     );
     for (const question of queued.rows) {
-      if (await sellQueued(pool, kis, now, question)) result.sold += 1;
+      const outcome = await sellQueued(pool, kis, now, question, log);
+      if (outcome.sold) result.sold += 1;
+      if (outcome.failure !== undefined) result.failures.push(outcome.failure);
     }
   }
   if (minute >= closeQuestionMinute) {
@@ -166,11 +215,12 @@ export async function runLongHoldTick(pool: Pool, kis: KisSource | undefined, no
     result.closed += closed.rowCount ?? 0;
   }
   if (minute >= closeMarketMinute) {
-    const expired = await pool.query(
-      "UPDATE mock_position_questions SET status = 'expired' WHERE question_date = $1 AND status = 'sell_queued'",
+    const unsold = await pool.query<{ id: number }>(
+      "UPDATE mock_position_questions SET status = 'expired' WHERE question_date = $1 AND status = 'sell_queued' RETURNING id",
       [date],
     );
-    result.closed += expired.rowCount ?? 0;
+    result.closed += unsold.rowCount ?? 0;
+    await expired(unsold.rows.map((row) => row.id));
   }
   return result;
 }
@@ -186,6 +236,7 @@ export async function answerQuestion(
   positionId: number,
   answer: 'keep' | 'sell',
   source: 'web' | 'kakao',
+  log: JobLog = logJob,
 ) {
   const { date, minute } = seoulClock(now);
   const found = await pool.query<{ id: number; position_id: number; status: string }>(
@@ -208,7 +259,8 @@ export async function answerQuestion(
   if (!claimed.rowCount)
     throw new HttpError(409, 'This question was already answered or has closed');
   // Asked after the open, the sale is tried now; before it, or when the market cannot fill it yet, the next tick sells it.
-  if (answer === 'sell' && minute >= openMinute) await sellQueued(pool, kis, now, question);
+  // The answer is saved either way, so a sale that fails here is logged and stays queued instead of failing the answer.
+  if (answer === 'sell' && minute >= openMinute) await sellQueued(pool, kis, now, question, log);
   const { rows } = await pool.query<QuestionRow>(`${questionSelect} WHERE q.id = $1`, [
     question.id,
   ]);
@@ -260,6 +312,11 @@ export function longHoldQueue(
   now: () => Date = () => new Date(),
   /** Called with the positions whose question this tick opened (#313: the KakaoTalk message). It must not throw. */
   onOpened?: (positionIds: number[]) => Promise<void>,
+  options: {
+    log?: JobLog;
+    /** Called with the positions whose queued sale expired unsold (#159: the KakaoTalk message). It must not throw. */
+    onExpired?: (positionIds: number[]) => Promise<void>;
+  } = {},
 ): JobQueue {
   return {
     name: LONG_HOLD_QUEUE,
@@ -267,8 +324,11 @@ export function longHoldQueue(
     retryLimit: 0,
     schedule: '* 8-15 * * 1-5',
     handler: async () => {
-      const result = await runLongHoldTick(pool, kis, now());
+      const result = await runLongHoldTick(pool, kis, now(), options.log);
       if (result.openedPositionIds.length > 0) await onOpened?.(result.openedPositionIds);
+      if (result.expiredPositionIds.length > 0)
+        await options.onExpired?.(result.expiredPositionIds);
+      if (result.failures.length > 0) throw result.failures[0];
     },
   };
 }

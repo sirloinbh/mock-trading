@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 
 import { requireRow } from '../rows.js';
 import { serviceDate } from '../standard/http.js';
-import { seoulHour } from './dates.js';
+import { lastRetryHour, seoulHour } from './dates.js';
 import { type PriceLog, runDailyFetch } from './fetch.js';
 import type { PriceSources } from './sources.js';
 import { getState, markAttempt, markChecked, stateSources } from './store.js';
@@ -12,7 +12,6 @@ import { getState, markAttempt, markChecked, stateSources } from './store.js';
 // call tries again. A server that was off at 12:00 fetches once when it starts (ADR-0018, #556).
 
 const firstHour = 12;
-const lastRetryHour = 18;
 
 /** Called after each run of the daily fetch, with the run's time (#54: the mock account's daily value). */
 export type AfterFetch = (now: Date) => Promise<void>;
@@ -79,6 +78,7 @@ async function runLocked(
   // A failure here is logged on its own and does not count as a failed fetch.
   await afterFetch?.(now).catch((error: unknown) =>
     log({
+      level: 'error',
       event: 'price_after_fetch_error',
       message: error instanceof Error ? error.message : String(error),
     }),

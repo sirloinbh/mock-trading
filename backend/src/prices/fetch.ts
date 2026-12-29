@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 
 import { serviceDate } from '../standard/http.js';
-import { addDays, datesToFetch, isWeekend, latestUsDate } from './dates.js';
+import { addDays, datesToFetch, fetchFailureLevel, isWeekend, latestUsDate } from './dates.js';
 import { krxMarkets, type PriceSources, SourceError, type TiingoSource } from './sources.js';
 import {
   getState,
@@ -53,15 +53,16 @@ export async function runDailyFetch(pool: Pool, sources: PriceSources, now: Date
   const started = performance.now();
   const clock = () => new Date(now.getTime() + (performance.now() - started));
   let complete = true;
+  const level = fetchFailureLevel(now);
   // #193 A failure, including a DB error while reading or saving a source's state, stays with that source:
   // it is logged and the run goes on with the next one. Recording it is best effort, since the DB may be
   // what failed.
   const failed = async (source: string, scope: string, error: unknown) => {
     const message = messageOf(error);
     complete = false;
-    log({ event: 'price_fetch_failed', source, scope, message });
+    log({ level, event: 'price_fetch_failed', source, scope, message });
     await markFailed(pool, source, scope, message, now).catch((cause: unknown) =>
-      log({ event: 'price_state_error', source, scope, message: errorText(cause) }),
+      log({ level, event: 'price_state_error', source, scope, message: errorText(cause) }),
     );
   };
 
@@ -146,6 +147,8 @@ export async function runDailyFetch(pool: Pool, sources: PriceSources, now: Date
     // 'known_missing' (asked within the last 7 days, still unknown) is skipped without a log line each day.
     if (result === 'fetch_failed' || result === 'not_found') {
       log({
+        // An unknown ticker is not an outage and no retry would fix it.
+        level: result === 'not_found' ? 'warn' : level,
         event: 'price_fetch_failed',
         source: stateSources.tiingo,
         scope: security.symbol,

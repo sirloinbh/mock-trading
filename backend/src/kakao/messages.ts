@@ -176,6 +176,18 @@ export const longHoldQuestionMessage = (event: LongHoldQuestion, link: string) =
     link,
   );
 
+export type QueuedSaleExpired = { stockName: string; symbol: string; quantity: string };
+
+export const queuedSaleExpiredMessage = (event: QueuedSaleExpired, link: string) =>
+  text(
+    [
+      `Not sold: ${event.stockName} (${event.symbol})`,
+      `The queued sale of ${decimal(event.quantity)} sh did not fill before the market closed.`,
+      'You still hold it. I ask again on the next trading morning.',
+    ],
+    link,
+  );
+
 /** Returns in percent since the account started, for the same period as the account's own return. */
 export type Comparison = {
   depositPct: string | null;

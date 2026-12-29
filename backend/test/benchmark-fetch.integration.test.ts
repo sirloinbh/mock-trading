@@ -100,6 +100,11 @@ test('base rate fetch against the real database', { skip: !url }, async (t) => {
         complete: false,
       });
       assert.equal(events[0]!['event'], 'benchmark_fetch_failed');
+      assert.equal(events[0]!['level'], 'warn');
+      // 18:30 in Seoul is the last try of the day (#159).
+      const evening = new Date('2026-11-24T09:30:00Z');
+      await runBaseRateFetch(pool, failing, evening, (event) => events.push(event));
+      assert.equal(events[1]!['level'], 'error');
       const state = await pool.query(
         "SELECT checked_through, last_error FROM price_fetch_state WHERE source = 'ECOS'",
       );

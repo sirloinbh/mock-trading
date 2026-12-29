@@ -7,7 +7,7 @@ import { kakaoConfigFromEnv } from './kakao/api.js';
 import { comparisonFor } from './kakao/comparison.js';
 import { kakaoDailySummaryQueue } from './kakao/daily-summary.js';
 import { notifyDayTradeSales } from './kakao/day-trade-events.js';
-import { notifyLongHoldQuestions } from './kakao/long-hold-events.js';
+import { notifyExpiredSales, notifyLongHoldQuestions } from './kakao/long-hold-events.js';
 import { createNotifier } from './kakao/notifier.js';
 import { notifyPickBought } from './kakao/pick-events.js';
 import { createKakaoService } from './kakao/service.js';
@@ -133,18 +133,31 @@ void jobs.start(
         }),
         // #310 The morning keep-or-sell question of each long hold.
         // #313 Each morning question also goes to KakaoTalk, with the live price when KIS answers.
-        longHoldQueue(ownerPool, kis, undefined, (positionIds) => {
-          // Not awaited: one live quote and one send per position can take many seconds each, and the next minute's
-          // tick (the 09:00 sales) must not wait for them. The notify function never throws.
-          void notifyLongHoldQuestions(
-            ownerPool,
-            notifier,
-            positionIds,
-            kis ? async (symbol) => (await kis.lastPrice(symbol)).price : undefined,
-            logPriceEvent,
-          );
-          return Promise.resolve();
-        }),
+        longHoldQueue(
+          ownerPool,
+          kis,
+          undefined,
+          (positionIds) => {
+            // Not awaited: one live quote and one send per position can take many seconds each, and the next minute's
+            // tick (the 09:00 sales) must not wait for them. The notify function never throws.
+            void notifyLongHoldQuestions(
+              ownerPool,
+              notifier,
+              positionIds,
+              kis ? async (symbol) => (await kis.lastPrice(symbol)).price : undefined,
+              logPriceEvent,
+            );
+            return Promise.resolve();
+          },
+          {
+            log: logPriceEvent,
+            // #159 A queued sale that never filled goes to KakaoTalk; not awaited, for the same reason.
+            onExpired: (positionIds) => {
+              void notifyExpiredSales(ownerPool, notifier, positionIds, logPriceEvent);
+              return Promise.resolve();
+            },
+          },
+        ),
         // #321 The KRX holiday calendar, read from KIS about monthly.
         holidayQueue(ownerPool, kis, logPriceEvent),
       ],

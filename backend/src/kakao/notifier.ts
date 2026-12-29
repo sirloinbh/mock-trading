@@ -9,6 +9,8 @@ import {
   longHoldQuestionMessage,
   type PickBought,
   pickBoughtMessages,
+  type QueuedSaleExpired,
+  queuedSaleExpiredMessage,
 } from './messages.js';
 import type { Messenger } from './service.js';
 
@@ -19,6 +21,7 @@ export type KakaoEvent =
   | ({ type: 'pick-bought' } & PickBought)
   | ({ type: 'day-trade-sold' } & DayTradeSold)
   | ({ type: 'long-hold-question' } & LongHoldQuestion)
+  | ({ type: 'queued-sale-expired' } & QueuedSaleExpired)
   | ({ type: 'daily-summary' } & DailySummary);
 
 export type Notifier = { notify(event: KakaoEvent): Promise<void> };
@@ -31,6 +34,8 @@ const messagesFor = (event: KakaoEvent, link: string): Template[] => {
       return [dayTradeSoldMessage(event, link)];
     case 'long-hold-question':
       return [longHoldQuestionMessage(event, link)];
+    case 'queued-sale-expired':
+      return [queuedSaleExpiredMessage(event, link)];
     case 'daily-summary':
       return [dailySummaryMessage(event, link)];
   }
