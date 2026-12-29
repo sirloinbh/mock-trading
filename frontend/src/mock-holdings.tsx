@@ -263,6 +263,7 @@ export function MockHoldings({ accountId }: { accountId: number }) {
                 title={ordering.title}
                 currency={ordered.security.currency}
                 heldQuantity={ordered.quantity}
+                inSheet
                 {...(ordered.reservedQuantity !== undefined && {
                   reservedQuantity: ordered.reservedQuantity,
                 })}

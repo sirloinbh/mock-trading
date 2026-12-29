@@ -131,3 +131,55 @@ test('without the link the card leaves the focus alone (#152)', async () => {
   renderWithQuery(<MockKeepOrSell />);
   expect(await screen.findByRole('heading', { name: 'Keep or sell' })).not.toHaveFocus();
 });
+
+/** Two open questions; an answer closes the one that was asked about and moves it to the end, like the server. */
+function serveTwo() {
+  const second = question({
+    id: 6,
+    positionId: 8,
+    security: { id: 1, symbol: '000660', name: 'SK hynix' },
+  });
+  questions = [question(), second];
+  const { fetch: original } = globalThis;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return original(url, init);
+      const id = url.includes('/7/') ? 5 : 6;
+      const { answer } = JSON.parse(String(init.body)) as { answer: string };
+      const status = answer === 'keep' ? 'kept' : 'sold';
+      const all = questions as ReturnType<typeof question>[];
+      const done = { ...all.find((entry) => entry.id === id)!, status };
+      questions = [...all.filter((entry) => entry.id !== id), done];
+      return Promise.resolve(new Response(JSON.stringify({ question: done })));
+    }),
+  );
+}
+const row = (name: string) => within(screen.getByRole('listitem', { name }));
+
+test('after Keep the focus goes to the next open question, then to the heading (#156)', async () => {
+  serveTwo();
+  renderWithQuery(<MockKeepOrSell />);
+  await screen.findByRole('listitem', { name: 'SK hynix' });
+  const first = row('Samsung Electronics').getByRole('button', { name: 'Keep' });
+  first.focus();
+  fireEvent.click(first);
+  await row('Samsung Electronics').findByText('Kept');
+  const next = row('SK hynix').getByRole('button', { name: 'Keep' });
+  await waitFor(() => expect(next).toHaveFocus());
+  fireEvent.click(next);
+  await row('SK hynix').findByText('Kept');
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Keep or sell' })).toHaveFocus());
+});
+
+test('after Sell the focus goes to the next open question (#156)', async () => {
+  serveTwo();
+  renderWithQuery(<MockKeepOrSell />);
+  await screen.findByRole('listitem', { name: 'SK hynix' });
+  fireEvent.click(row('Samsung Electronics').getByRole('button', { name: 'Sell' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sell' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await row('Samsung Electronics').findByText('Sold');
+  expect(row('SK hynix').getByRole('button', { name: 'Keep' })).toHaveFocus();
+});

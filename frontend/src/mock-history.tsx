@@ -4,7 +4,7 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type FormEvent, Fragment, useCallback, useState } from 'react';
+import { type FormEvent, Fragment, useCallback, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
@@ -19,6 +19,7 @@ import { useNotice } from './lib/use-notice';
 import { mockKeys } from './mock-query';
 import { useLoadError } from './query-reads';
 import { formatMonthDay, formatPrice } from './quote-format';
+import { useRefocus } from './use-refocus';
 
 // #40 Quick date chips (Today, 7 days, This month), the applied filters as removable chips, and an empty state
 // with Clear all filters when nothing matches.
@@ -181,6 +182,22 @@ export function MockHistory({ accountId }: { accountId: number }) {
 
   const reset = () => applyNow(emptyFilter);
 
+  // #156 A removed chip is gone at once: the focus goes to the chip that took its place, else the last chip, else the
+  // first filter field.
+  const chips = useRef<HTMLDivElement>(null);
+  const firstField = useRef<HTMLInputElement>(null);
+  const removedAt = useRef(0);
+  const refocus = useRefocus(filter, () => {
+    const left = [...(chips.current?.querySelectorAll('button') ?? [])];
+    return left[removedAt.current] ?? left.at(-1) ?? firstField.current;
+  });
+  const removeChip = (button: HTMLButtonElement, next: Filter) => {
+    const shownChips = [...(chips.current?.querySelectorAll('button') ?? [])];
+    removedAt.current = Math.max(shownChips.indexOf(button), 0);
+    refocus.mark();
+    applyNow(next);
+  };
+
   const loadMore = () => {
     if (!page?.orders.length || loadingMore || old) return;
     void read.fetchNextPage();
@@ -212,6 +229,7 @@ export function MockHistory({ accountId }: { accountId: number }) {
             <Label htmlFor="mock-history-from">Start date</Label>
             <Input
               id="mock-history-from"
+              ref={firstField}
               type="date"
               value={draft.from}
               {...field}
@@ -269,7 +287,12 @@ export function MockHistory({ accountId }: { accountId: number }) {
           ))}
         </div>
         {filtered ? (
-          <div role="group" aria-label="Applied filters" className="flex flex-wrap gap-2">
+          <div
+            ref={chips}
+            role="group"
+            aria-label="Applied filters"
+            className="flex flex-wrap gap-2"
+          >
             {[
               filter.from ? { text: `From ${filter.from}`, next: { ...filter, from: '' } } : null,
               filter.to ? { text: `To ${filter.to}`, next: { ...filter, to: '' } } : null,
@@ -287,7 +310,7 @@ export function MockHistory({ accountId }: { accountId: number }) {
                     variant="secondary"
                     size="sm"
                     aria-label={`Remove filter: ${chip.text}`}
-                    onClick={() => applyNow(chip.next)}
+                    onClick={(event) => removeChip(event.currentTarget, chip.next)}
                   >
                     {chip.text} <span aria-hidden>×</span>
                   </Button>
@@ -321,7 +344,15 @@ export function MockHistory({ accountId }: { accountId: number }) {
             }
             action={
               filtered ? (
-                <Button type="button" variant="outline" onClick={reset}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    // This button goes away with the filters too.
+                    refocus.mark();
+                    reset();
+                  }}
+                >
                   Clear all filters
                 </Button>
               ) : undefined

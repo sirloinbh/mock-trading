@@ -53,7 +53,7 @@ function resultText(result: Entry['result'], side: Entry['side']) {
   }
   return result.kind === 'realized'
     ? `Realized ${signedWon(result.gainKrw)}`
-    : `If sold at the latest close ${signedWon(result.gainKrw)}`;
+    : `If sold at the latest price ${signedWon(result.gainKrw)}`;
 }
 
 type NoteField = 'note' | 'reviewNote';

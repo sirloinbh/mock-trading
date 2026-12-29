@@ -30,7 +30,7 @@ import { registerToolRoutes } from './standard/tools.js';
 import { settingsHandlers } from './standard/user-settings.js';
 import { type Access, requireOwner, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
-// BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md).
+// BIGINT ids come back as numbers, and a value above 2^53 throws (ADR-0025, docs/conventions/pg-ids-and-rows.md in project-standards).
 setInt8Parser(types);
 // DATE columns stay `YYYY-MM-DD` strings instead of being shifted through JS Date.
 types.setTypeParser(1082, (value) => value);
@@ -174,7 +174,8 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
     '/api/picks',
     picksRouter(pool, { deps: options.pick, today, now, runGuard: requireOwner(options.access) }),
   );
-  // The AI tools are called by shared-ai over the private network, outside /api and the sign-in (docs/ai-tools.md).
+  // The AI tools are called by shared-ai over the private network, outside /api and the sign-in (docs/ai-tools.md in
+  // project-standards).
   registerToolRoutes(app, {
     app: 'mock-trading',
     // With the sign-in on, a tool call runs as the user its signed token names (#26).

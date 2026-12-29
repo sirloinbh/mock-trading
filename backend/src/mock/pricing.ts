@@ -13,7 +13,8 @@ export const maxWon = BigInt(MAX_WON);
 /**
  * The securities transaction tax on a sale, a share of the sale amount (0.2%): KOSPI 0.05% tax + 0.15% rural
  * development special tax, KOSDAQ 0.20%, for sales from 2026-01-01. Taken from news reports of the 2026 tax law
- * revision; no official page was reachable when this was written (docs/changes/307-all-in-buy-strategy.md).
+ * revision; no official page was reachable when this was written
+ * (https://github.com/sirloinbh/money-ledger/blob/main/docs/changes/307-all-in-buy-strategy.md).
  */
 const STOCK_SALE_TAX_RATE = '0.0020';
 
@@ -146,6 +147,22 @@ export function cashChange(row: QuoteRow, side: Side) {
   const fee = BigInt(row.fee_krw!);
   return side === 'buy' ? -(amount + fee) : amount - fee;
 }
+
+/**
+ * SQL for the price a holding is valued at (#147): the newer of the latest stored close and the account's latest
+ * order-book fill; on the same day the close wins. Yields `close`, `trade_date` and `price_source` ('close' or 'fill'),
+ * or no row. The holdings, the journal and the keep-or-sell message share it (#186), for use in a LEFT JOIN LATERAL.
+ * `account` and `security` are column references of the outer query, never input.
+ */
+export const heldPriceSql = (account: string, security: string) => `
+  SELECT close, trade_date, price_source FROM (
+    (SELECT close, trade_date, 'close' AS price_source FROM security_prices WHERE security_id = ${security}
+     ORDER BY trade_date DESC LIMIT 1)
+    UNION ALL
+    (SELECT f.price, f.price_date, 'fill' FROM mock_orders f
+     WHERE f.account_id = ${account} AND f.security_id = ${security} AND f.fill_source = 'book'
+     ORDER BY f.id DESC LIMIT 1)
+  ) known ORDER BY trade_date DESC, price_source = 'close' DESC LIMIT 1`;
 
 /** 404 when the mock account does not exist: the one check the list reads share. */
 export async function requireAccount(db: Db, id: number) {

@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 
+import { heldPriceSql } from '../mock/pricing.js';
 import { requireRow } from '../rows.js';
 import type { LivePrice } from './daily-summary.js';
 import type { Notifier } from './notifier.js';
@@ -18,8 +19,8 @@ type Row = {
 };
 
 /**
- * One `long-hold-question` message per position. The price is the live price when it answers, else the last stored
- * close, else the buy price; the return is that price against the money spent on the buy, in SQL numeric.
+ * One `long-hold-question` message per position. The price is the live price when it answers, else the price the
+ * holding is valued at (`heldPriceSql`, #186), else the buy price; the return is that price against the money spent on the buy, in SQL numeric.
  */
 export async function notifyLongHoldQuestions(
   pool: Pool,
@@ -32,11 +33,11 @@ export async function notifyLongHoldQuestions(
     try {
       const { rows } = await pool.query<Row>(
         `SELECT s.symbol, s.name, p.quantity::text AS quantity, b.price::text AS buy_price,
-                (SELECT c.close::text FROM security_prices c WHERE c.security_id = p.security_id
-                 ORDER BY c.trade_date DESC LIMIT 1) AS close
+                held.close::text AS close
          FROM mock_positions p
          JOIN securities s ON s.id = p.security_id
          JOIN mock_orders b ON b.id = p.buy_order_id
+         LEFT JOIN LATERAL (${heldPriceSql('p.account_id', 'p.security_id')}) held ON true
          WHERE p.id = $1 AND s.currency = 'KRW'`,
         [positionId],
       );

@@ -264,3 +264,31 @@ test('a carried-over position says it was a day trade that was not filled (#153)
   expect(await screen.findByText(/A day trade that was not filled/)).toBeInTheDocument();
   expect(screen.queryByText(/\(auto\)/)).toBeNull();
 });
+
+test('after a strategy choice the focus goes to the next undecided position, then to the heading (#156)', async () => {
+  const other = position({ id: 8, security: { id: 2, symbol: '000660', name: 'SK hynix' } });
+  positions = [position(), other];
+  const { fetch: original } = globalThis;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return original(url, init);
+      const id = url.includes('/7/') ? 7 : 8;
+      positions = (positions as ReturnType<typeof position>[]).map((entry) =>
+        entry.id === id ? { ...entry, strategy: 'long_hold' } : entry,
+      );
+      return Promise.resolve(new Response(JSON.stringify({ position: positions[0] })));
+    }),
+  );
+  renderWithQuery(<MockPositions />);
+  const strategies = (name: string) => screen.findByRole('group', { name: `${name} strategy` });
+  const first = within(await strategies('Samsung Electronics')).getByRole('button', {
+    name: 'Long hold',
+  });
+  first.focus();
+  fireEvent.click(first);
+  const next = within(await strategies('SK hynix')).getByRole('button', { name: 'Day trade' });
+  await waitFor(() => expect(next).toHaveFocus());
+  fireEvent.click(next);
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Positions' })).toHaveFocus());
+});

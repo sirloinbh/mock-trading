@@ -139,7 +139,15 @@ The firewall is open only to allowed IPs, so an outside monitoring service canno
 
 ## 4-2. API rate limiting
 
-The nginx in the web container (`frontend/nginx.conf`, a centrally managed file) limits `/api/` requests to an average of 10 per second per client IP. Up to 40 at once pass immediately, and requests beyond that receive `429` (#291). The API server itself has no limit.
+The nginx in the web container (`frontend/nginx.conf`, a centrally managed file) limits `/api/` requests to an average of 10 per second per client IP. Up to 40 at once pass immediately, and requests beyond that receive `429` (#291). Behind it the API has two limits of its own, so a `429` can come from three places:
+
+| Limit         | Value                                                         | Set in                                                                                         | Its `429` answer                                                                                           |
+| ------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| nginx         | 10 per second per client IP, burst 40, on `/api/`             | `frontend/nginx.conf` (`limit_req`)                                                            | nginx's HTML page `429 Too Many Requests`. The request never reached the API, so the API log has no line   |
+| API           | 600 per minute per client IP on `/api`, without `/api/health` | `backend/src/standard/rate-limit.ts` (`API_LIMIT_PER_MINUTE`), mounted in `backend/src/app.ts` | JSON `{"error":"Too many requests. Try again in a minute."}` with `RateLimit` headers, and an API log line |
+| Kakao webhook | 60 per minute per client IP on the chatbot skill webhook      | `backend/src/kakao/skill.ts` (`requestsPerMinute`)                                             | JSON `{"error":"Too many requests"}` without `RateLimit` headers                                           |
+
+- `frontend/nginx.conf` and `backend/src/standard/rate-limit.ts` are centrally managed files: change them in project-standards.
 
 - Normal use (one screen calling several APIs at the same time) does not hit it. If you see a 429 on a screen, first check whether that screen calls the API repeatedly.
 - Behind the shared proxy, `frontend/nginx.conf` takes the client IP from `X-Forwarded-For` (`real_ip`, #254), so the limit still counts each client, not the proxy.

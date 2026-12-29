@@ -21,6 +21,7 @@ import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { mockKey, mockKeys } from './mock-query';
 import { refreshReads, useLoadError } from './query-reads';
+import { useRefocus } from './use-refocus';
 
 // #39 Open positions are grouped by strategy (undecided first, since those wait for a choice), then the sold ones.
 // #307 Positions bought all-in at the best ask. A new position is "undecided" until the strategy is chosen: day
@@ -130,6 +131,7 @@ function PositionRow({
           {position.strategy === 'undecided' ? (
             <div
               role="group"
+              data-undecided
               aria-label={`${title} strategy`}
               aria-describedby="mock-strategy-rules"
               className="flex gap-2"
@@ -188,6 +190,13 @@ export function MockPositions() {
   const title = useRef<HTMLHeadingElement>(null);
   // Back to the pressed button, or to the heading once the sale took the button away.
   const returnFocus = useRef<HTMLElement>(null);
+  // #156 A chosen strategy takes the pressed button away and moves the row to another group: the focus goes to the
+  // next undecided position, else to the heading.
+  const content = useRef<HTMLDivElement>(null);
+  const refocus = useRefocus(
+    read.data,
+    () => content.current?.querySelector<HTMLElement>('[data-undecided] button') ?? title.current,
+  );
 
   if (accountId === undefined) return null;
   const positions = read.data?.positions ?? [];
@@ -212,6 +221,7 @@ export function MockPositions() {
       showError(cause, 'Could not save the strategy');
     } finally {
       setBusy(false);
+      refocus.mark();
       void refreshReads(client, mockKey);
     }
   };
@@ -284,7 +294,7 @@ export function MockPositions() {
           All-in buys at the best ask. Choose day trade or long hold for each new position.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent ref={content} className="flex flex-col gap-3">
         <Notice id="mock-positions-notice" notice={notice.notice} />
         {read.isPending ? (
           <div role="status" aria-label="Loading positions" className="flex flex-col gap-2">

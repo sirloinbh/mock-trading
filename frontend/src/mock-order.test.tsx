@@ -376,3 +376,12 @@ test('typing fast asks for the last quantity only (#80)', async () => {
   expect(previews).toHaveLength(1);
   expect(previews[0]!.url).toContain('quantity=123');
 });
+
+test('the order bar clears the tab bar on the page and sits at the edge in the sheet (#158)', () => {
+  const { unmount } = renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" />);
+  expect(screen.getByTestId('order-bar').className).toContain('bottom-[calc(3.5rem+');
+  unmount();
+  renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" inSheet />);
+  expect(screen.getByTestId('order-bar')).toHaveClass('-bottom-6');
+  expect(screen.getByTestId('order-bar').className).not.toContain('bottom-[calc(3.5rem+');
+});

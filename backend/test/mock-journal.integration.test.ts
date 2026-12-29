@@ -153,6 +153,43 @@ test('mock trade journal against the real database', { skip: !url }, async (t) =
     );
   });
 
+  await t.test(
+    'a live-book buy uses its fill price until a newer close, like the holding (#186)',
+    async () => {
+      await reset();
+      // Bought at 77,000 on 2026-11-09, while the newest stored close is 70,000 of 2026-11-06.
+      await pool.query(
+        `WITH bought AS (
+         INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency, price_date,
+           amount_krw, fee_krw, cash_after_krw, fill_source)
+         VALUES ($1, $2, $3, 'buy', 10, 77000, 'KRW', '2026-11-09', 770000, 100, 9229900, 'book')
+       )
+       INSERT INTO mock_holdings (account_id, security_id, quantity, cost_krw) VALUES ($1, $2, 10, 770100)`,
+        [accountId, securityId, randomUUID()],
+      );
+      await withApi(
+        pool,
+        async (call) => {
+          const both = async () => {
+            const { entries } = (await call(`${orders()}/journal`)).data as { entries: Entry[] };
+            const { holdings } = (await call(`/api/mock/accounts/${accountId}/holdings`)).data as {
+              holdings: { profitKrw: number }[];
+            };
+            return [entries[0]!.result?.gainKrw, holdings[0]!.profitKrw];
+          };
+          assert.deepEqual(await both(), [-100, -100]);
+          await pool.query(
+            `INSERT INTO security_prices (security_id, trade_date, close, currency, source)
+           VALUES ($1, '2026-11-09', 78000, 'KRW', 'T')`,
+            [securityId],
+          );
+          assert.deepEqual(await both(), [9_900, 9_900]);
+        },
+        { today },
+      );
+    },
+  );
+
   await t.test('a closed position shows its realized gain on both orders', async () => {
     await reset();
     await withApi(

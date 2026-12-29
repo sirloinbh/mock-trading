@@ -9,7 +9,7 @@ import { Notice } from './components/ui/notice';
 import { parseAmount } from './form-rules';
 import { formatDateTime, formatWon } from './format';
 import { RequestError } from './lib/api';
-import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { MockHoldings } from './mock-holdings';
 import { mockKey, mockKeys } from './mock-query';
@@ -52,6 +52,17 @@ export function MockAccount() {
   const createInput = useRef<HTMLInputElement>(null);
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
+  // #154 Why a reset was refused, next to its button: the notice above the card is out of view there on a phone.
+  const resetNotice = useNotice();
+  // The same read as the Positions card (`MockPositions`). While it loads or fails Reset stays on: the server refuses.
+  const accountId = state?.account?.id;
+  const positions = useApiQuery<{ positions: { closedAt: string | null }[] }>(
+    apiKey('/api/mock', 'accounts', accountId, 'positions'),
+    `/api/mock/accounts/${accountId}/positions`,
+    { enabled: accountId !== undefined },
+  );
+  const holdsPosition =
+    positions.data?.positions.some((position) => position.closedAt === null) ?? false;
   const explained = useLoadError(read.error, notice, 'Could not load the mock trading account');
   const reloadMock = useReadsReload(mockKey);
   // Every mock read loads again; a failure of the account read is left to the caller to word.
@@ -117,14 +128,16 @@ export function MockAccount() {
       setConfirming(false);
       return;
     }
+    if (holdsPosition) return;
     const result = parseAmount(resetAmount);
     if ('message' in result) {
       setInvalid('reset');
-      showError(result.message);
+      resetNotice.error(result.message);
       return;
     }
     setInvalid(undefined);
     notice.clear();
+    resetNotice.clear();
     setConfirming(true);
   };
 
@@ -139,13 +152,15 @@ export function MockAccount() {
           body: { initialCashKrw: result.amount },
         });
       } catch (cause) {
-        showError(cause);
+        resetNotice.error(cause);
         // Already reset elsewhere (409) or gone (404): show the account the server has now.
         if (cause instanceof RequestError && (cause.status === 409 || cause.status === 404)) {
           // The dialog was about the old account; closing it keeps a second press from resetting the new one.
           setConfirming(false);
           refocus.mark();
-          await load();
+          const loaded = await load();
+          // The account is gone and its section with it, so the reason moves above the create form.
+          if (loaded.ok && !loaded.data?.account) showError(cause);
         }
         throw cause;
       }
@@ -157,7 +172,12 @@ export function MockAccount() {
 
   const fieldProps = (field: 'create' | 'reset') => ({
     'aria-invalid': invalid === field || undefined,
-    'aria-describedby': invalid === field ? 'mock-account-notice' : undefined,
+    'aria-describedby':
+      invalid === field
+        ? field === 'reset'
+          ? 'mock-reset-notice'
+          : 'mock-account-notice'
+        : undefined,
   });
 
   const account = state?.account;
@@ -223,12 +243,26 @@ export function MockAccount() {
                   // account is gone (404) the create form replaces the card and focus goes to its field.
                   returnFocusRef={createInput}
                   trigger={
-                    <Button type="button" variant="outline">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      // Not `disabled`: it can still take the focus, so its reason is read out.
+                      aria-disabled={holdsPosition || undefined}
+                      aria-describedby={
+                        holdsPosition ? 'mock-reset-blocked mock-reset-notice' : 'mock-reset-notice'
+                      }
+                    >
                       Reset
                     </Button>
                   }
                 />
               </div>
+              {holdsPosition ? (
+                <p id="mock-reset-blocked" className="text-body-sm text-muted-foreground">
+                  Sell the open position before starting over.
+                </p>
+              ) : null}
+              <Notice id="mock-reset-notice" notice={resetNotice.notice} />
             </section>
           </CardContent>
         </Card>
