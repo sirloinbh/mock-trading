@@ -39,5 +39,6 @@ Row counts on 2026-11-30, the same in both databases after the copy:
 
 ## What follows
 
-- money-ledger still runs its own mock jobs until its removal cards (money-ledger#383–#385). Rows it writes after 2026-11-30 are not here. Run the script again just before the cutover if anything changed, with the same steps.
-- `scripts/copy-from-money-ledger.sh` stays for that second run, and money-ledger#385 can use the same table list for its final export.
+- money-ledger still runs its own mock jobs until its removal cards (money-ledger#383–#385, open on 2026-12-30). Rows it writes after 2026-11-30 are not here, and they stay behind: this app has its own trades now, and a second copy would replace them.
+- **Do not run the copy into `trading` again.** Since #160 the script loads every row as the owner (`OWNER_USER_ID`), copies nothing without it, and refuses a database that already has mock orders.
+- `scripts/copy-from-money-ledger.sh` stays until money-ledger#385 is done: it can fill a scratch database, and its table list serves the final export. Delete it after that.

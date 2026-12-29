@@ -200,6 +200,33 @@ test('the latest result counts, a result on or after the end date is late, and d
   assert.equal(rows[1]?.late, true);
 });
 
+test('a level met on time stays on time after later items and later measurements (#1790)', () => {
+  const metrics = [lift, weight, books];
+  const plan = firstPlan(metrics, dates);
+  const onTime = [
+    result(1, 1, 1, 105, '2027-02-01'),
+    result(2, 1, 1, 112, '2027-06-01'),
+    result(3, 2, 1, 61, '2027-06-01'),
+    result(4, 3, 1, 1, '2027-02-01', 'a'),
+    result(5, 3, 1, 1, '2027-12-31', 'b'),
+  ];
+  const lv1 = (results: typeof onTime) => buildLadder(metrics, plan, results, dates)[1];
+  assert.equal(lv1(onTime)?.late, false);
+  // An Lv2 item, a second entry of an Lv1 item, and new curve and hold values, all after Lv1 ended.
+  const later = lv1([
+    ...onTime,
+    result(6, 3, 2, 1, '2028-03-01', 'c'),
+    result(7, 3, 2, 1, '2028-03-01', 'a'),
+    result(8, 1, 1, 115, '2028-03-01'),
+    result(9, 2, 1, 60, '2028-03-01'),
+  ]);
+  assert.equal(later?.rate, 1);
+  assert.equal(later?.late, false);
+  assert.equal(later?.metrics[2]?.measuredOn, '2027-12-31', 'the Lv2 item does not date Lv1');
+  // The last Lv1 item done after the end date still makes the level late.
+  assert.equal(lv1([...onTime.slice(0, 4), result(5, 3, 1, 1, '2028-01-01', 'b')])?.late, true);
+});
+
 test('a sub-goal with a target is rated from the previous level target of its metric', () => {
   const plan = firstPlan([lift], dates);
   const goal = {
@@ -234,6 +261,11 @@ test('the setup input names the field of each problem in English', () => {
     issues.includes('metrics.1.bandMin: Enter a band whose lowest value is not above its highest.'),
   );
   assert.ok(issues.includes('lv1Start: Lv1 must start after Lv0.'));
+  const february = levelSetupInput.safeParse({ lv1Start: '2027-02-01', metrics: [{ key: 'x', label: 'X', kind: 'curve', curve: 'linear', final: 2 }] });
+  assert.deepEqual(
+    february.error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+    ['lv1Start: Lv1 must start on January 1.'],
+  );
   assert.ok(issues.includes('metrics.1.key: Metric keys must be different.'));
 });
 
@@ -295,6 +327,13 @@ test(
           },
         ],
       };
+      // A start that is not January 1 is refused and nothing is stored, so the page still loads (#1788).
+      const refused = await call('/api/level/setup', { method: 'PUT', body: { ...setup, lv0Start: '2027-01-01', lv1Start: '2027-02-01' } });
+      assert.equal(refused.status, 400);
+      const after = await call('/api/level');
+      assert.equal(after.status, 200);
+      assert.deepEqual([after.data['metrics'], after.data['lv1Start']], [[], '2027-01-01']);
+
       assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
       const draft = (await call('/api/level')).data as { metrics: { id: number; key: string }[] };
       const liftId = draft.metrics.find((m) => m.key === 'lift')?.id ?? 0;
@@ -445,6 +484,56 @@ test(
       assert.equal(final.subGoals[0]?.done, true);
       assert.equal(final.links.length, 1);
       assert.equal((await call('/api/level/sub-goals/999999', { method: 'DELETE' })).status, 404);
+    });
+  },
+);
+
+test(
+  'a renamed metric keeps its results, and removing one with results needs a confirmation (#1786)',
+  { skip: !process.env['TEST_DATABASE_URL'] },
+  async (t) => {
+    const pool = await (await ownDatabase(t))('level_rename');
+    const app = express();
+    app.use(express.json());
+    registerLevelRoutes(app, pool);
+    app.use(errorHandler);
+
+    await withApi(app, async (call) => {
+      type View = { metrics: { id: number; key: string }[]; results: { metricId: number; value: number }[] };
+      const metric = (key: string, id?: number) => ({ ...(id ? { id } : {}), key, label: `Metric ${key}`, kind: 'curve', curve: 'linear', final: 210 });
+      const save = (metrics: object[], confirmRemoved?: number[]) =>
+        call('/api/level/setup', { method: 'PUT', body: { lv0Start: '2020-01-01', lv1Start: '2021-01-01', metrics, ...(confirmRemoved ? { confirmRemoved } : {}) } });
+      const ids = (data: unknown) => (data as View).metrics.map((m) => [m.key, m.id]);
+
+      const first = await save([metric('lift'), metric('run')]);
+      const [lift = 0, run = 0] = (first.data as View).metrics.map((m) => m.id);
+      for (const [metricId, value] of [
+        [lift, 100],
+        [lift, 105],
+        [run, 5],
+      ])
+        assert.equal((await call('/api/level/results', { method: 'POST', body: { metricId, level: 0, value, measuredOn: '2020-06-01' } })).status, 201);
+
+      const renamed = await save([metric('squat', lift), metric('run', run)]);
+      assert.equal(renamed.status, 200);
+      assert.deepEqual(ids(renamed.data), [['squat', lift], ['run', run]]);
+      assert.equal((renamed.data as View).results.filter((r) => r.metricId === lift).length, 2);
+      const swapped = await save([metric('run', lift), metric('squat', run)]);
+      assert.deepEqual(ids(swapped.data), [['run', lift], ['squat', run]], 'two metrics can swap keys');
+
+      // A form that knows no ids (an older tab) matches by key, and a key it changed is a removal.
+      assert.deepEqual(ids((await save([metric('run'), metric('squat')])).data), [['run', lift], ['squat', run]]);
+      const refused = await save([metric('other'), metric('squat')]);
+      assert.equal(refused.status, 409);
+      assert.equal(refused.data['error'], 'Saving would remove Metric run and its 2 recorded results. Confirm the removal first.');
+      assert.equal((await save([metric('squat', run)], [run])).status, 409, 'only the named metric is confirmed');
+      assert.equal(((await call('/api/level')).data as View).results.length, 3, 'a refused save changes nothing');
+
+      const removed = await save([metric('squat', run)], [lift]);
+      assert.deepEqual(ids(removed.data), [['squat', run]]);
+      assert.equal((removed.data as View).results.length, 1);
+      assert.equal((await save([metric('lift', lift)])).status, 409, 'an id that is gone is refused');
+      assert.equal((await save([metric('a', run), metric('b', run)])).status, 400);
     });
   },
 );
