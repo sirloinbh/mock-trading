@@ -129,6 +129,34 @@ test('bars set the account return against the benchmarks, with a text alternativ
   );
 });
 
+test('a loss is drawn to the left of the zero line and a gain to the right (#149)', async () => {
+  body = {
+    account: { ...result, returnPct: '-12.00' },
+    benchmarks: [
+      { ...benchmarks[0], returnPct: '0.20' },
+      { ...benchmarks[1], returnPct: '4.00' },
+    ],
+  };
+  renderWithQuery(<ReturnComparison accountId={7} />);
+  const chart = await screen.findByRole('img', {
+    name: 'Return over the period: your trades -12%; the best benchmark is Warren Buffett at +4%. The same values are in the table below.',
+  });
+  // The scale runs from -12 to +4, so zero sits at 75%: the loss ends there and the gains start there.
+  const [account, deposit, buffett] = within(chart).getAllByTestId('return-bar');
+  expect(account).toHaveStyle({ right: '25%', width: '75%' });
+  expect(account!.style.left).toBe('');
+  expect(deposit).toHaveStyle({ left: '75%', width: '1.25%' });
+  expect(buffett).toHaveStyle({ left: '75%', width: '25%' });
+});
+
+test('without a loss every bar starts at the left edge (#149)', async () => {
+  renderWithQuery(<ReturnComparison accountId={7} />);
+  const chart = await screen.findByRole('img', { name: /^Return over the period/ });
+  const bars = within(chart).getAllByTestId('return-bar');
+  expect(bars.map((bar) => bar.style.left)).toEqual(['0%', '0%', '0%', '0%']);
+  expect(bars[0]).toHaveStyle({ width: '100%' });
+});
+
 test('the period is kept in the address and shared with the return trend (#41)', async () => {
   renderWithQuery(<ReturnComparison accountId={7} />);
   await screen.findByRole('img', { name: /^Return over the period/ });
