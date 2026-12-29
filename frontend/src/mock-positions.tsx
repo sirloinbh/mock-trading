@@ -281,8 +281,8 @@ export function MockPositions() {
               <span className="flex flex-col gap-1">
                 <span>The best bid is ₩{formatDecimal(selling.bid)} now.</span>
                 <span>
-                  The whole position sells at the best bid of that moment, less the fee and the
-                  transaction tax.
+                  The whole position sells at the best bid of that moment, less the fee and, for a
+                  stock, the transaction tax.
                 </span>
               </span>
             ) : undefined

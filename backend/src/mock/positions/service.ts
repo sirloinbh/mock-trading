@@ -16,6 +16,7 @@ import {
   openAccount,
   requireAccount,
   sameDecimal,
+  type SecurityKind,
 } from '../pricing.js';
 import { liveQuote } from '../quotes.js';
 import { saveSnapshot } from '../snapshots.js';
@@ -25,7 +26,7 @@ import type { buyBody } from './schema.js';
 // - All-in quantity = the most whole shares whose amount plus buy fee fits the cash, found in SQL numeric:
 //   amount = round(quantity × ask), fee = round(amount × account fee rate).
 // - A sale takes the best bid and costs the commission (account fee rate) and the securities transaction tax:
-//   tax = round(amount × SALE_TAX_RATE). The cash gained is amount − fee − tax.
+//   tax = round(amount × 0.2%), or 0 for an ETF (#146). The cash gained is amount − fee − tax.
 // - A position starts `undecided`; the user (or a rule) chooses `day_trade` or `long_hold` once, and the time
 //   and the way it was chosen are kept. #309 sells day trades, #310 asks about long holds each morning.
 // - The close-price orders of #52 stay as they are: this file adds a second way to fill, marked 'book'.
@@ -51,6 +52,7 @@ type PositionRow = {
   security_id: number;
   symbol: string;
   name: string | null;
+  kind: SecurityKind;
   quantity: string;
   strategy: 'undecided' | 'day_trade' | 'long_hold';
   strategy_chosen_at: Date | null;
@@ -71,7 +73,7 @@ type PositionRow = {
 };
 
 const positionSelect = `
-  SELECT p.id, p.account_id, p.security_id, s.symbol, s.name, p.quantity, p.strategy, p.strategy_chosen_at,
+  SELECT p.id, p.account_id, p.security_id, s.symbol, s.name, s.kind, p.quantity, p.strategy, p.strategy_chosen_at,
          p.strategy_source, p.opened_at, p.closed_at, p.exit_reason, p.net_gain_krw, p.net_gain_pct,
          p.carried_over_at,
          b.price AS buy_price, b.amount_krw AS buy_amount, b.fee_krw AS buy_fee,
@@ -125,9 +127,10 @@ async function koreanSecurity(db: Db, id: number) {
   const { rows } = await db.query<{
     symbol: string;
     name: string | null;
+    kind: SecurityKind;
     active: boolean;
     currency: string;
-  }>('SELECT symbol, name, active, currency FROM securities WHERE id = $1', [id]);
+  }>('SELECT symbol, name, kind, active, currency FROM securities WHERE id = $1', [id]);
   const found = rows[0];
   if (!found) throw new HttpError(404, 'Security not found');
   if (found.currency !== 'KRW') {
@@ -156,7 +159,10 @@ export async function previewAllIn(
   const security = await koreanSecurity(pool, securityId);
   const { ask, readAt } = await bestAsk(kis, security.symbol);
   const quantity = await allInQuantity(pool, account.cash_krw, ask, account.fee_rate);
-  const amounts = quantity === null ? null : await amountsOf(pool, quantity, ask, account.fee_rate);
+  const amounts =
+    quantity === null
+      ? null
+      : await amountsOf(pool, quantity, ask, account.fee_rate, security.kind);
   const total = amounts === null ? null : BigInt(amounts.amount) + BigInt(amounts.fee);
   return {
     security: { id: securityId, symbol: security.symbol, name: security.name },
@@ -220,7 +226,7 @@ export async function buyAllIn(
     const quantity = await allInQuantity(client, account.cash_krw, ask, account.fee_rate);
     if (quantity === null)
       throw new HttpError(409, 'Not enough cash for one share at the best ask');
-    const amounts = await amountsOf(client, quantity, ask, account.fee_rate);
+    const amounts = await amountsOf(client, quantity, ask, account.fee_rate, security.kind);
     const total = BigInt(amounts.amount) + BigInt(amounts.fee);
     const held = await client.query<{ cost_krw: string }>(
       'SELECT cost_krw FROM mock_holdings WHERE account_id = $1 AND security_id = $2',
@@ -300,7 +306,7 @@ export async function sellPosition(
       throw new HttpError(409, 'This position is already sold');
     }
     const quantity = lockedRow.quantity;
-    const amounts = await amountsOf(client, quantity, bid, account.fee_rate);
+    const amounts = await amountsOf(client, quantity, bid, account.fee_rate, open.kind);
     const gain = BigInt(amounts.amount) - BigInt(amounts.fee) - BigInt(amounts.tax);
     if (BigInt(account.cash_krw) + gain > maxWon) {
       throw new HttpError(409, 'The account cash limit would be exceeded');
