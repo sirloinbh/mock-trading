@@ -1,14 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { Skeleton } from './components/ui/skeleton';
 import { formatDateTime, formatDecimal, formatWon, sharesOf } from './format';
-import { requestJson } from './lib/api';
+import { RequestError, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { mockKey, mockKeys } from './mock-query';
@@ -17,6 +18,7 @@ import { refreshReads, useLoadError } from './query-reads';
 // #39 Open positions are grouped by strategy (undecided first, since those wait for a choice), then the sold ones.
 // #307 Positions bought all-in at the best ask. A new position is "undecided" until the strategy is chosen: day
 // trade (sold by a rule, #309) or long hold (asked again each morning, #310). Amounts come from the server.
+// #143 "Sell now" sells any open position at the best bid; the dialog shows the bid read just before it opened.
 
 type Strategy = 'undecided' | 'day_trade' | 'long_hold';
 type Position = {
@@ -43,10 +45,12 @@ function PositionRow({
   position,
   busy,
   choose,
+  reviewSale,
 }: {
   position: Position;
   busy: boolean;
   choose: (position: Position, strategy: 'day_trade' | 'long_hold') => void;
+  reviewSale: (position: Position, button: HTMLButtonElement) => void;
 }) {
   const title = nameOf(position);
   return (
@@ -77,23 +81,36 @@ function PositionRow({
           </p>
         ) : null}
       </div>
-      {position.closedAt === null && position.strategy === 'undecided' ? (
-        <div role="group" aria-label={`${title} strategy`} className="flex gap-2">
+      {position.closedAt === null ? (
+        <div className="flex flex-wrap gap-2">
+          {position.strategy === 'undecided' ? (
+            <div role="group" aria-label={`${title} strategy`} className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                aria-disabled={busy || undefined}
+                onClick={() => choose(position, 'day_trade')}
+              >
+                Day trade
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                aria-disabled={busy || undefined}
+                onClick={() => choose(position, 'long_hold')}
+              >
+                Long hold
+              </Button>
+            </div>
+          ) : null}
           <Button
             type="button"
-            variant="outline"
+            variant="destructive"
+            aria-label={`Sell now: ${title}`}
             aria-disabled={busy || undefined}
-            onClick={() => choose(position, 'day_trade')}
+            onClick={(event) => reviewSale(position, event.currentTarget)}
           >
-            Day trade
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            aria-disabled={busy || undefined}
-            onClick={() => choose(position, 'long_hold')}
-          >
-            Long hold
+            Sell now
           </Button>
         </div>
       ) : null}
@@ -118,6 +135,10 @@ export function MockPositions() {
   const { error: showError, status: showStatus } = notice;
   useLoadError(read.error, showError, 'Could not load the positions');
   const [busy, setBusy] = useState(false);
+  const [selling, setSelling] = useState<{ position: Position; bid: string }>();
+  const title = useRef<HTMLHeadingElement>(null);
+  // Back to the pressed button, or to the heading once the sale took the button away.
+  const returnFocus = useRef<HTMLElement>(null);
 
   if (accountId === undefined) return null;
   const positions = read.data?.positions ?? [];
@@ -146,10 +167,68 @@ export function MockPositions() {
     }
   };
 
+  const reviewSale = async (position: Position, button: HTMLButtonElement) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const quote = await requestJson<{ bids: { price: string }[] }>(
+        `/api/mock/quotes/${position.security.id}`,
+      );
+      const bid = quote.bids[0]?.price;
+      if (!bid) {
+        showError('There is no bid in the order book right now');
+        return;
+      }
+      notice.clear();
+      returnFocus.current = button;
+      setSelling({ position, bid });
+    } catch (cause) {
+      showError(cause, 'Could not read the live price');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sell = async () => {
+    if (!selling) return;
+    const name = nameOf(selling.position);
+    try {
+      const { position: sold } = await requestJson<{ position: Position }>(
+        `/api/mock/positions/${selling.position.id}/sell`,
+        { method: 'POST' },
+      );
+      returnFocus.current = title.current;
+      setSelling(undefined);
+      showStatus(
+        `Sold ${sharesOf(sold.quantity)} of ${name}${sold.sell ? ` at ₩${formatDecimal(sold.sell.price)}` : ''}`,
+      );
+    } catch (cause) {
+      // A refusal (closed market, already sold) closes the dialog so the reason shows on the screen. After a lost
+      // answer it stays open: pressing again cannot sell twice, the server refuses a sold position.
+      if (cause instanceof RequestError && cause.status !== undefined && cause.status < 500) {
+        setSelling(undefined);
+        showError(cause, 'Could not sell the position');
+      } else {
+        showError(
+          `${cause instanceof Error ? cause.message : 'Could not sell the position'}. The sale may have gone through, so check the position`,
+        );
+      }
+      throw cause;
+    } finally {
+      void refreshReads(client, mockKey);
+    }
+  };
+
   return (
     <Card aria-labelledby="mock-positions-title">
       <CardHeader>
-        <CardTitle asHeading="h2" id="mock-positions-title">
+        <CardTitle
+          asHeading="h2"
+          id="mock-positions-title"
+          ref={title}
+          tabIndex={-1}
+          className="outline-none"
+        >
           Positions
         </CardTitle>
         <CardDescription>
@@ -183,6 +262,7 @@ export function MockPositions() {
                       position={position}
                       busy={busy}
                       choose={(p, s) => void choose(p, s)}
+                      reviewSale={(p, button) => void reviewSale(p, button)}
                     />
                   ))}
                 </ul>
@@ -190,6 +270,31 @@ export function MockPositions() {
             ))}
           </>
         )}
+        <ConfirmDialog
+          title={
+            selling
+              ? `Sell ${sharesOf(selling.position.quantity)} of ${nameOf(selling.position)}`
+              : 'Sell position'
+          }
+          description={
+            selling ? (
+              <span className="flex flex-col gap-1">
+                <span>The best bid is ₩{formatDecimal(selling.bid)} now.</span>
+                <span>
+                  The whole position sells at the best bid of that moment, less the fee and the
+                  transaction tax.
+                </span>
+              </span>
+            ) : undefined
+          }
+          confirmLabel="Sell now"
+          open={selling !== undefined}
+          onOpenChange={(next) => {
+            if (!next) setSelling(undefined);
+          }}
+          onConfirm={sell}
+          returnFocusRef={returnFocus}
+        />
       </CardContent>
     </Card>
   );

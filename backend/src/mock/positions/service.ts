@@ -269,7 +269,7 @@ export async function buyAllIn(
 
 /**
  * Sells a whole open position at the best bid, with commission and transaction tax. Used by the day trade
- * rule (#309) and the morning keep-or-sell answer (#310). A position that is already closed is a 409, so a
+ * rule (#309), the morning keep-or-sell answer (#310) and the user's "Sell now" (#143). A position that is already closed is a 409, so a
  * repeated call never sells twice.
  */
 export async function sellPosition(
@@ -353,6 +353,13 @@ export async function sellPosition(
              WHERE q.id = $1) x
        WHERE p.id = $1`,
       [positionId, requireRow(order.rows).id, reason],
+    );
+    // #143 A sale by hand also ends today's keep-or-sell question, so nobody is asked about a sold position.
+    await client.query(
+      `UPDATE mock_position_questions SET status = 'sold', answered_at = coalesce(answered_at, now()),
+         answer_source = coalesce(answer_source, 'web')
+       WHERE position_id = $1 AND status IN ('open', 'sell_queued')`,
+      [positionId],
     );
     await saveSnapshot(client, open.account_id, day, day);
     return toPosition(await requirePosition(client, positionId));

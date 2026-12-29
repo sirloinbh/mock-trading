@@ -298,6 +298,32 @@ test('Sell all fills in the whole shares held, and only a sale shows it (#36)', 
   expect(screen.getByLabelText('Quantity (shares)')).toHaveValue('12');
 });
 
+test('Sell all leaves out the shares of an open position and says where to sell them (#143)', () => {
+  const { rerender } = renderWithQuery(
+    <MockOrder
+      securityId={1}
+      title="Samsung Electronics"
+      heldQuantity="16.00000000"
+      reservedQuantity="14.00000000"
+    />,
+  );
+  fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sell all 2 available' }));
+  expect(screen.getByLabelText('Quantity (shares)')).toHaveValue('2');
+  expect(screen.getByText(/14 shares belong to an open position/)).toHaveTextContent('Sell now');
+  // Every share belongs to the position: nothing to sell here.
+  rerender(
+    <MockOrder
+      securityId={1}
+      title="Samsung Electronics"
+      heldQuantity="14.00000000"
+      reservedQuantity="14.00000000"
+    />,
+  );
+  expect(screen.queryByRole('button', { name: /Sell all/ })).toBeNull();
+  expect(screen.getByText(/14 shares belong to an open position/)).toBeInTheDocument();
+});
+
 test('nothing held shows no Sell all button (#36)', () => {
   renderWithQuery(<MockOrder securityId={1} title="Samsung Electronics" heldQuantity="0" />);
   fireEvent.click(screen.getByRole('radio', { name: 'Sell' }));

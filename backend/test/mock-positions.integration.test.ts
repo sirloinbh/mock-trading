@@ -5,9 +5,11 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { allInQuantity, sellPosition } from '../src/mock/positions.js';
+import { operations } from '../src/openapi.js';
 import type { KisSource } from '../src/prices/kis.js';
 import { fakeKis } from '../src/prices/kis-fake.js';
 import { resetDatabase, withApi } from './helpers.js';
+import { expectResponse } from './standard/response.js';
 import { testDatabase } from './test-database.js';
 
 // #307 All-in buy at the best ask, fees and tax on a sale, and the day trade or long hold strategy.
@@ -284,6 +286,88 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       { today, kis },
     );
   });
+
+  await t.test('the sell route sells an open position of any strategy (#143)', async () => {
+    const route = 'POST /api/mock/positions/:id/sell';
+    for (const strategy of ['undecided', 'day_trade', 'long_hold']) {
+      await reset(1_000_000);
+      await withApi(
+        pool,
+        async (call) => {
+          const placed = await call(base(), { method: 'POST', body: buy() });
+          const id = (placed.data['position'] as Position).id;
+          const path = `/api/mock/positions/${id}/sell`;
+          if (strategy !== 'undecided') {
+            await call(`/api/mock/positions/${id}/strategy`, {
+              method: 'POST',
+              body: { strategy },
+            });
+          }
+          // Today's question of a long hold is still open.
+          await pool.query(
+            'INSERT INTO mock_position_questions (position_id, question_date) VALUES ($1, $2)',
+            [id, today()],
+          );
+          const holdings = await call(`/api/mock/accounts/${accountId}/holdings`);
+          const [held] = holdings.data['holdings'] as Record<string, unknown>[];
+          assert.equal(held!['reservedQuantity'], '14.00000000');
+
+          const sold = await call(path, { method: 'POST' });
+          assert.equal(sold.status, 200, strategy);
+          expectResponse(operations, route, sold);
+          const position = sold.data['position'] as Position & { exitReason: string };
+          assert.deepEqual([position.exitReason, position.sell?.price], ['manual', '70000.0000']);
+          assert.equal(await cashOf(), 18_453 + 980_000 - 147 - 1_960);
+          const question = await pool.query(
+            'SELECT status, answer_source FROM mock_position_questions',
+          );
+          assert.deepEqual(question.rows, [{ status: 'sold', answer_source: 'web' }]);
+
+          const again = await call(path, { method: 'POST' });
+          assert.equal(again.status, 409);
+          expectResponse(operations, route, again);
+          assert.equal(await cashOf(), 18_453 + 980_000 - 147 - 1_960);
+          const reopened = await call(`/api/mock/accounts/${accountId}/reset`, {
+            method: 'POST',
+            body: {},
+          });
+          assert.equal(reopened.status, 200, 'the account can be reset after the sale');
+        },
+        { today, kis },
+      );
+    }
+  });
+
+  await t.test(
+    'the sell route refuses a closed market, an unknown and a bad id (#143)',
+    async () => {
+      await reset(1_000_000);
+      let id = 0;
+      await withApi(
+        pool,
+        async (call) => {
+          id = ((await call(base(), { method: 'POST', body: buy() })).data['position'] as Position)
+            .id;
+          const sell = (position: string) =>
+            call(`/api/mock/positions/${position}/sell`, { method: 'POST' });
+          assert.equal((await sell('999')).status, 404);
+          assert.equal((await sell('abc')).status, 400);
+        },
+        { today, kis },
+      );
+      const closedKis: KisSource = { ...kis, quote: () => kis.quote('999999') };
+      await withApi(
+        pool,
+        async (call) => {
+          const refused = await call(`/api/mock/positions/${id}/sell`, { method: 'POST' });
+          assert.equal(refused.status, 409);
+          assert.match(String(refused.data['error']), /market is closed/);
+          assert.equal(await cashOf(), 18_453);
+        },
+        { today, kis: closedKis },
+      );
+    },
+  );
 
   await t.test('a sale in a closed market is refused and changes nothing', async () => {
     await reset(1_000_000);

@@ -99,12 +99,15 @@ export function MockOrder({
   title,
   currency,
   heldQuantity,
+  reservedQuantity,
 }: {
   securityId: number;
   title: string;
   currency?: 'KRW' | 'USD';
   /** Shares of this security held now, when the caller knows them: it turns on the sell-all shortcut (#36). */
   heldQuantity?: string;
+  /** Of those, the shares of an open position: this form cannot sell them, "Sell now" in Positions does (#143). */
+  reservedQuantity?: string;
 }) {
   const client = useQueryClient();
   const ordered = () => void refreshReads(client, mockKey);
@@ -125,8 +128,9 @@ export function MockOrder({
   // Unique ids: a holding (#53) and the security detail can both show an order form on one page.
   const id = useId();
   const quantityInput = useRef<HTMLInputElement>(null);
-  // Whole shares held (the order takes whole shares), for the sell-all shortcut.
-  const sellAll = Math.floor(Number(heldQuantity ?? 0)) || 0;
+  // Whole shares this form can sell (the order takes whole shares), for the sell-all shortcut.
+  const reserved = Math.floor(Number(reservedQuantity ?? 0)) || 0;
+  const sellAll = Math.max((Math.floor(Number(heldQuantity ?? 0)) || 0) - reserved, 0);
   // One key per order: kept while the same order is retried (also after closing the dialog, in case the
   // answer to a filled order was lost), replaced once it filled, was refused or the order changed.
   const requestKey = useRef<{ order: string; key: string } | undefined>(undefined);
@@ -343,8 +347,13 @@ export function MockOrder({
                 setQuantity(String(sellAll));
               }}
             >
-              {`Sell all ${sellAll.toLocaleString('en-US')} held`}
+              {`Sell all ${sellAll.toLocaleString('en-US')} ${reserved > 0 ? 'available' : 'held'}`}
             </Button>
+          ) : null}
+          {side === 'sell' && reserved > 0 ? (
+            <p className="text-body-sm text-muted-foreground">
+              {`${sharesOf(String(reserved))} belong to an open position. Use Sell now in Positions for them.`}
+            </p>
           ) : null}
         </div>
         <div className="flex flex-col gap-2 sm:min-w-64 sm:flex-1">

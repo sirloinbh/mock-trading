@@ -93,6 +93,86 @@ test('lists a sold position with its fee and tax and no strategy buttons', async
   expect(sold.queryByRole('button')).not.toBeInTheDocument();
 });
 
+/** Serves a quote and a sale on top of the reads; `sale` answers the POST. */
+function serveSale(quote: () => Response, sale: () => Response) {
+  const { fetch: original } = globalThis;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/mock/quotes/1') return Promise.resolve(quote());
+      if (url === '/api/mock/positions/7/sell') {
+        posts.push({ url, body: init?.body });
+        return Promise.resolve(sale());
+      }
+      return original(url, init);
+    }),
+  );
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test.each(['undecided', 'day_trade', 'long_hold'])(
+  'an open %s position sells after a confirmation with the quantity and best bid (#143)',
+  async (strategy) => {
+    positions = [position({ strategy })];
+    const sold = position({
+      strategy,
+      closedAt: '2026-11-24T02:00:00.000Z',
+      sell: { price: '69900.0000', amountKrw: 978_600, feeKrw: 147, taxKrw: 1_957 },
+    });
+    serveSale(
+      () => json({ price: '70000', asks: [], bids: [{ price: '70000', quantity: '5' }] }),
+      () => {
+        positions = [sold];
+        return json({ position: sold });
+      },
+    );
+    renderWithQuery(<MockPositions />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sell now: Samsung Electronics' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Sell 14 shares of Samsung Electronics',
+    });
+    expect(dialog).toHaveTextContent('The best bid is ₩70,000 now');
+    expect(posts).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sell now' }));
+    // The message has the price it really sold at.
+    expect(
+      await screen.findByText('Sold 14 shares of Samsung Electronics at ₩69,900'),
+    ).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
+    await screen.findByRole('list', { name: 'Sold positions' });
+    expect(screen.queryByRole('button', { name: /Sell now/ })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Positions' })).toHaveFocus());
+  },
+);
+
+test('a closed market shows its reason and opens no confirmation (#143)', async () => {
+  serveSale(
+    () => json({ error: 'The market is closed, so there is no order book' }, 409),
+    () => json({ error: 'not expected' }, 500),
+  );
+  renderWithQuery(<MockPositions />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sell now: Samsung Electronics' }));
+  expect(
+    await screen.findByText('The market is closed, so there is no order book'),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(posts).toEqual([]);
+});
+
+test('a refused sale closes the dialog and shows the reason (#143)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  serveSale(
+    () => json({ price: '70000', asks: [], bids: [{ price: '70000', quantity: '5' }] }),
+    () => json({ error: 'This position is already sold' }, 409),
+  );
+  renderWithQuery(<MockPositions />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sell now: Samsung Electronics' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sell now' }));
+  expect(await screen.findByText('This position is already sold')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 test('says there are no positions yet', async () => {
   positions = [];
   renderWithQuery(<MockPositions />);
