@@ -128,9 +128,10 @@ upload() {
   # A bucket with Object Lock refuses a PUT without Content-MD5 or an x-amz-checksum header (400 InvalidRequest, #1754), so the
   # MD5 of the file goes along; a bucket without Object Lock accepts it too. `upload` runs inside `if !`, where `set -e` is off,
   # so the result of the pipeline is checked here: a refused upload must fail the copy (exit 3), never print "uploaded".
+  # A dump may take long to upload, so there is no total limit; a transfer under 1 KB/s for 60 seconds is given up (#1811).
   md5=$(openssl dgst -md5 -binary "$file" | base64)
   if ! printf 'user = "%s:%s"\n' "$id" "$secret" |
-    curl -fsS -K - --aws-sigv4 "aws:amz:$region:s3" \
+    curl -fsS --connect-timeout 10 --speed-limit 1024 --speed-time 60 --retry 2 -K - --aws-sigv4 "aws:amz:$region:s3" \
       -H 'x-amz-content-sha256: UNSIGNED-PAYLOAD' -H "Content-MD5: $md5" \
       --upload-file "$file" "https://$bucket.s3.$region.amazonaws.com/mock-trading/$name" > /dev/null; then
     echo "S3 upload failed: $name was refused by s3://$bucket" >&2
@@ -169,6 +170,8 @@ dump() {
   fi
   echo "dumped $file ($(du -h "$file" | cut -f1))"
   signal_message="$(basename "$file") $(du -h "$file" | cut -f1)"
+  # The upload needs little memory, so the next app may start its dump now instead of waiting for the network (#1811).
+  exec 8>&-
   # Exit 3: the local dump is fine but the S3 copy failed. The timer shows it as failed;
   # a deploy goes on (remote-deploy.sh accepts 3).
   if ! { upload "$file" && { [ ! -f "$dir/$name.counts" ] || upload "$dir/$name.counts"; }; }; then

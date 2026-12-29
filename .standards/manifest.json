@@ -1,5 +1,5 @@
 {
-  "centralSha": "76a33a7908df7bd128d1f86526e56deb86199c21",
+  "centralSha": "8a7ef6bd96b603e5a23da8d7bb4269a15bd54bd0",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -145,17 +145,17 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "f68f642443e495428a1e8fc2e8adfbd64371bf809a10b3d8df367d1864dbcfb7",
+      "sha256": "f107b666cf5a620cf1bdc889b19e4442e1b6c907531147540138c29f51ac0981",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".github/workflows/dependabot-auto-merge.yml": {
       "mode": "full",
-      "sha256": "0d4b0a2f41c355798a0a26a8fadde48abbb5190a437dfe3a23b7f508fd760216",
+      "sha256": "2b45685a99e6056f5492f2b0ce30bdec388685b62a7ff441e44bd07faaffd61f",
       "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "725efe63cb7a6ac938c072ab1a6d423a633413d7d9f7edaae8268cac68ab2a8d",
+      "sha256": "284a25e094e8c0573990478e203c55441118e9e5acd66d34b2e48a964c3a5760",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
@@ -195,7 +195,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "2419ac455d8db62d8cc33dd9b8a2e19f19619a3fb4f448c7d8651845d811a20b",
+      "sha256": "83853dfcd3d0ef560b3ee6d54591a81fe85543a508e4e75a0c2844cf4f6f88d1",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -217,6 +217,11 @@
       "mode": "full",
       "sha256": "41549001c629ee094d306f236be2995f3beb8e8c79498bd1cd4ab25513125aca",
       "source": "scripts/ioc-scan.mjs"
+    },
+    ".standards/lib/body-limits.mjs": {
+      "mode": "full",
+      "sha256": "389c5f8bee24c950c96dec92e55f9e8e54e6c063df55bbada233c912de9289ee",
+      "source": "scripts/lib/body-limits.mjs"
     },
     ".standards/lib/env-tags.mjs": {
       "mode": "full",
@@ -461,7 +466,7 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "b5ce9e2e3c6ec16ceed651067267505044bdfe07edfa6d760b218fe7dab526df",
+      "sha256": "efcea627d64a9e6b2368cead047518c97eef3253ddf6d683147cce5609abf010",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
@@ -476,7 +481,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "30b5cf1175d6fe5c5a923491206d9bab3346544f9683de4b650a934964d145bf",
+      "sha256": "bfff37c17c8dfef7a9c9343091b449170968e9918b5baf08328be37f5de5c08b",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
@@ -516,7 +521,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "80b034c1ce4f6b19de3a7349666b8d7414886cd14f1126b33fdf5bba42425a01",
+      "sha256": "699de8ac77a53c38b5a03b2661ef3927de88d13b2e7bef35a6da805a9027f39e",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -546,7 +551,7 @@
     },
     "deploy/ssm-get.sh": {
       "mode": "full",
-      "sha256": "f302850a3d036364ee12a6e297a71e4a32ae6986399225720f8fb65d39f0a2a1",
+      "sha256": "d435ecded3fe2f22f066cf862f2addc0bc6cf862fd5ad9e42fb7cd4b0feaf104",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
     },
     "e2e/readme-screenshots.spec.ts": {
@@ -591,7 +596,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "5b3d0fe76d3946b950f2b6f62ef10c1db655fc5b2fbe4e291d6fa792c430424d",
+      "sha256": "694b76f9ff6188b880fbcb973044e55de69f37251d1b72e54f3bc83e2e61da29",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
