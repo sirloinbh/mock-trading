@@ -48,7 +48,7 @@ type Bar = { name: string; pct: number; text: string; account: boolean };
 
 /**
  * The account's return and each benchmark's as bars from one zero line, gains to the right and losses to the left
- * (#149), each with its name and value written next to it (no legend to decode). A benchmark with no rate yet has no bar. The tables under the bars are the same numbers.
+ * (#149), each with its name and value written above it (no legend to decode). A benchmark with no rate yet has no bar. The tables under the bars are the same numbers.
  */
 function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benchmark[] }) {
   const accountBar: Bar = {
@@ -82,14 +82,16 @@ function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benc
     ? `Return over the period: your trades ${accountBar.text}; the best benchmark is ${best.name} at ${best.text}. The same values are in the table below.`
     : `Return over the period: your trades ${accountBar.text}. No benchmark has a rate yet.`;
   return (
-    <div role="img" aria-label={label} className="flex flex-col gap-2">
+    <div role="img" aria-label={label} className="flex flex-col gap-3">
       {bars.map((bar) => (
-        <div
-          key={bar.name}
-          aria-hidden
-          className="grid grid-cols-[minmax(6rem,10rem)_1fr_auto] items-center gap-3 text-body-sm"
-        >
-          <span className={bar.account ? 'font-medium' : 'text-muted-foreground'}>{bar.name}</span>
+        <div key={bar.name} aria-hidden className="flex flex-col gap-1.5 text-body-sm">
+          <span className="flex justify-between gap-3">
+            <span className={bar.account ? 'font-medium' : 'text-muted-foreground'}>
+              {bar.name}
+            </span>
+            <span className="tabular-nums">{bar.text}</span>
+          </span>
+          {/* Its own full-width line, so the zero of every bar is at the same place whatever the texts are. */}
           <span className="relative h-3">
             {low < 0 ? (
               <span
@@ -109,7 +111,6 @@ function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benc
               }}
             />
           </span>
-          <span className="tabular-nums">{bar.text}</span>
         </div>
       ))}
     </div>

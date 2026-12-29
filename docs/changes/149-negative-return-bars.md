@@ -11,6 +11,9 @@ The bars of "Return of your decisions" used the size of the return without its s
 - The direction and the signed number next to the bar tell a loss, not a colour. The text alternative and the table are unchanged.
 - A very small return is a 2px mark now, not 2% of the width, so it cannot look like a real gain next to a loss.
 
+- Each bar has a full-width line under its name and value. Before, every row sized its own columns, so on a phone the zero lines did not line up and the bars had about 30px.
+- `--chart-series-1` is now set in `frontend/src/index.css`, for light and dark. The variable came with the copy from money-ledger (#11) without its value, so the account's bar, the line of the return chart and the line of the price chart were never drawn.
+
 ## Check
 
-`return-comparison.test.tsx` with a negative account and positive benchmarks, and with no loss; ESLint, Prettier and typecheck.
+`return-comparison.test.tsx` with a negative account and positive benchmarks, and with no loss; ESLint, Prettier and typecheck. In Chrome (built app, mocked API answers) at 390×844 and 1440×900, light and dark: the loss goes left from one shared zero line, and the return chart draws its line.
