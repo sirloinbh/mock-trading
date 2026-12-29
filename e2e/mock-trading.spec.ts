@@ -16,13 +16,21 @@ test('open the mock account, see it on the Overview card, and find the Kakao car
 
   // A fresh database has no account; a re-run on the same database already has one.
   const create = page.getByRole('form', { name: 'Create a mock trading account' });
+  const cash = page.getByText('Cash balance', { exact: true });
+  // The page content loads after the heading, so wait until it is known which of the two it is (#152).
+  await expect(create.or(cash)).toBeVisible();
   if (await create.isVisible()) {
     await create.getByLabel('Starting amount (KRW)').fill('10000000');
     await create.getByRole('button', { name: 'Create account' }).click();
   }
   await expect(page.getByRole('heading', { level: 2, name: 'Mock trading account' })).toBeVisible();
-  await expect(page.getByText('Cash balance', { exact: true })).toBeVisible();
+  await expect(cash).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Find a security' })).toBeVisible();
+
+  // #152 The search to buy from comes before the records of what already happened.
+  await expect(page.getByRole('heading', { level: 2, name: 'Trade history' })).toBeVisible();
+  const titles = await page.getByRole('heading', { level: 2 }).allTextContents();
+  expect(titles.indexOf('Find a security')).toBeLessThan(titles.indexOf('Trade journal'));
 
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);

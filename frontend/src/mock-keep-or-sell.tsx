@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
@@ -9,7 +9,7 @@ import { formatDecimal, formatWon, sharesOf } from './format';
 import { requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
-import { mockKey, mockKeys } from './mock-query';
+import { keepOrSellAnchor, mockKey, mockKeys } from './mock-query';
 import { refreshReads, useLoadError } from './query-reads';
 
 // #310 The morning question for each long hold: keep it or sell it. The server opens the questions at 08:30, sells
@@ -33,6 +33,7 @@ const statusText: Record<Exclude<Status, 'open'>, string> = {
   sold: 'Sold',
   expired: 'Sale not filled, kept',
 };
+
 const nameOf = (question: Question) => question.security.name ?? question.security.symbol;
 
 export function MockKeepOrSell() {
@@ -53,6 +54,18 @@ export function MockKeepOrSell() {
   const [busy, setBusy] = useState(false);
 
   const questions = read.data?.questions ?? [];
+
+  // The card appears only after its questions load, so the browser cannot jump to it by itself. Once per visit.
+  const title = useRef<HTMLHeadingElement>(null);
+  const arrived = useRef(false);
+  const ready = questions.length > 0;
+  useEffect(() => {
+    if (!ready || arrived.current || window.location.hash !== `#${keepOrSellAnchor}`) return;
+    arrived.current = true;
+    title.current?.focus({ preventScroll: true });
+    document.getElementById(keepOrSellAnchor)?.scrollIntoView?.({ block: 'start' });
+  }, [ready]);
+
   if (accountId === undefined || (questions.length === 0 && !notice.notice)) return null;
 
   const answer = async (question: Question, choice: 'keep' | 'sell') => {
@@ -75,9 +88,20 @@ export function MockKeepOrSell() {
   };
 
   return (
-    <Card aria-labelledby="mock-keep-or-sell-title">
+    <Card
+      id={keepOrSellAnchor}
+      aria-labelledby="mock-keep-or-sell-title"
+      // Clear of the sticky top bar when the page opens at this card.
+      className="scroll-mt-20"
+    >
       <CardHeader>
-        <CardTitle asHeading="h2" id="mock-keep-or-sell-title">
+        <CardTitle
+          asHeading="h2"
+          id="mock-keep-or-sell-title"
+          ref={title}
+          tabIndex={-1}
+          className="outline-none"
+        >
           Keep or sell
         </CardTitle>
         <CardDescription>

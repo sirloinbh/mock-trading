@@ -3,13 +3,15 @@ import { Component, type ErrorInfo, type ReactNode, Suspense } from 'react';
 import { Button } from './components/ui/button';
 import { ChartLoadError, type LazyChart } from './lazy-chart';
 
-// #202 The one boundary every lazy chart (lazy-chart.ts) sits in.
+// #202 The one boundary every lazy chart (lazy-chart.ts) sits in; the sections of Mock trading use it too (#152).
 
 type BoundaryProps = {
   children: ReactNode;
   chart: Pick<LazyChart<never>, 'reload'>;
   /** Says where the same values are, e.g. "Check the values in the table below." */
   message: string;
+  /** Shown while the file loads; a line about the chart when not given. */
+  loading?: ReactNode;
   /** Shows "Try again"; the caller remounts the boundary (a new `key`). Without it, a new key still retries. */
   onRetry?: () => void;
 };
@@ -38,7 +40,11 @@ export class ChartBoundary extends Component<BoundaryProps, { failed: boolean }>
     if (!this.state.failed) {
       return (
         <Suspense
-          fallback={<p className="text-body-sm text-muted-foreground">Loading the chart</p>}
+          fallback={
+            this.props.loading ?? (
+              <p className="text-body-sm text-muted-foreground">Loading the chart</p>
+            )
+          }
         >
           {this.props.children}
         </Suspense>

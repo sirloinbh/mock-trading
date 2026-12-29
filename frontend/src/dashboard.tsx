@@ -12,7 +12,7 @@ import { StatCard } from './components/ui/stat-card';
 import { formatWon, signedPercent } from './format';
 import type { Health } from './health';
 import { type RequestError, requestJson } from './lib/api';
-import { mockKeys } from './mock-query';
+import { keepOrSellAnchor, mockKeys } from './mock-query';
 import type { ReturnPoint } from './mock-return-chart';
 import { Page } from './page';
 import { ReturnSparkline } from './return-sparkline';
@@ -198,7 +198,7 @@ function MockCard() {
             <AlertBanner
               action={
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/mock-trading">Answer now</Link>
+                  <Link to={`/mock-trading#${keepOrSellAnchor}`}>Answer now</Link>
                 </Button>
               }
             >
