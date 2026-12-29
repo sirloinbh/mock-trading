@@ -2,20 +2,25 @@
 // The Lv0 setup screen (ADR-0032 section 9, #1268): the owner enters each metric's baseline, final value, curve and
 // unit, records the Lv0 measurements, sees the computed targets, and then fixes the plan as version 1.
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { LevelResultEntry } from '../components/goal-level/level-result-entry';
+import { BusyButton } from '../components/busy-button/busy-button';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { DateField } from '../components/ui/date-field';
+import { FieldError } from '../components/ui/field';
+import { invalidProps } from '../components/ui/field-props';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
 import { Textarea } from '../components/ui/textarea';
 import { apiKey, useApiMutation } from '../lib/query';
+import { useNotice } from '../lib/use-notice';
 import { type CurveName, draftTargets, formatValue, latestResult, LEVEL_PATH, type LevelMetric, type LevelView, type MetricKind, plannedMetric } from './level-model';
+import { ResultForm } from './result-form';
+import { numberError } from './use-field-errors';
 
 /** One metric being edited: numbers stay text until they are saved. */
 type Draft = {
@@ -59,7 +64,44 @@ function draftOf(m: LevelMetric): Draft {
   };
 }
 
-/** The request body of one metric. Items are one per line: "level | key | title". */
+/** The items, one per line: "level | key | title". A title may contain "|". A line that is not an item gets a message with its number. */
+function parseItems(value: string) {
+  const items: { level: number; key: string; title: string }[] = [];
+  const problems: string[] = [];
+  for (const [index, line] of value.split('\n').entries()) {
+    if (!line.trim()) continue;
+    const [level = '', key = '', ...rest] = line.split('|').map((part) => part.trim());
+    const title = line.split('|').slice(2).join('|').trim();
+    if (!level || !key || !rest.length || !title) problems.push(`Line ${index + 1}: write level | key | title.`);
+    else if (!/^([1-9]|1[01])$/.test(level)) problems.push(`Line ${index + 1}: the level is a number from 1 to 11.`);
+    else if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(key)) problems.push(`Line ${index + 1}: the key uses lowercase letters, digits, - and _.`);
+    else items.push({ level: Number(level), key, title });
+  }
+  return { items, problems };
+}
+
+type Problems = Partial<Record<keyof Draft, string>>;
+
+/** What a save would lose without a word: text that is not a number or not an item, in the fields on the screen (#1789). */
+function draftProblems(d: Draft): Problems {
+  const found: Problems = {};
+  if (d.kind === 'milestone') {
+    const { problems } = parseItems(d.items);
+    if (problems.length) found.items = problems.join(' ');
+  } else if (d.kind === 'curve' && d.curve === 'table') {
+    const values = d.table.split(',');
+    if (values.length !== 12 || values.some(numberError)) found.table = 'Enter 12 numbers, separated by commas.';
+  } else {
+    for (const name of d.kind === 'hold' ? (['bandMin', 'bandMax'] as const) : (['baseline', 'final', 'roundingUnit'] as const)) {
+      // An empty field has a meaning of its own; the server says when it is needed.
+      const message = d[name].trim() ? numberError(d[name]) : undefined;
+      if (message) found[name] = message;
+    }
+  }
+  return found;
+}
+
+/** The request body of one metric. */
 function metricBody(d: Draft) {
   return {
     id: d.id,
@@ -75,11 +117,7 @@ function metricBody(d: Draft) {
     table: d.kind === 'curve' && d.curve === 'table' && d.table.trim() ? d.table.split(',').map((v) => Number(v.trim())) : null,
     bandMin: number(d.bandMin),
     bandMax: number(d.bandMax),
-    items: d.items
-      .split('\n')
-      .map((line) => line.split('|').map((part) => part.trim()))
-      .filter((parts) => parts.length === 3 && parts.every(Boolean))
-      .map(([lv, key, title]) => ({ level: Number(lv), key, title })),
+    items: parseItems(d.items).items,
   };
 }
 
@@ -100,14 +138,16 @@ function lv1Starts(lv0Start: string, chosen: string) {
   return [...new Set([...next, chosen])].sort();
 }
 
-function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onChange: (d: Draft) => void; onRemove: () => void; index: number }) {
+function MetricFields({ draft, problems, onChange, onRemove, index }: { draft: Draft; problems: Problems; onChange: (d: Draft) => void; onRemove: () => void; index: number }) {
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   const id = `metric-${index}`;
   const targets = draftTargets(metricBody(draft));
+  const message = (name: keyof Draft) => <FieldError name={`${id}-${name}`}>{problems[name]}</FieldError>;
   const field = (name: Exclude<keyof Draft, 'id'>, label: string, props: { inputMode?: 'decimal'; placeholder?: string } = {}) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={`${id}-${name}`}>{label}</Label>
-      <Input id={`${id}-${name}`} value={draft[name]} onChange={(e) => set({ [name]: e.target.value })} {...props} />
+      <Input id={`${id}-${name}`} value={draft[name]} onChange={(e) => set({ [name]: e.target.value })} {...props} {...invalidProps(`${id}-${name}`, problems[name])} />
+      {message(name)}
     </div>
   );
   return (
@@ -149,7 +189,8 @@ function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onCh
           {draft.curve === 'table' ? (
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor={`${id}-table`}>12 values, Lv0 to Lv11, separated by commas</Label>
-              <Input id={`${id}-table`} value={draft.table} onChange={(e) => set({ table: e.target.value })} />
+              <Input id={`${id}-table`} value={draft.table} onChange={(e) => set({ table: e.target.value })} {...invalidProps(`${id}-table`, problems.table)} />
+              {message('table')}
             </div>
           ) : (
             <>
@@ -169,7 +210,8 @@ function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onCh
       {draft.kind === 'milestone' && (
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-items`}>Items, one per line: level | key | title</Label>
-          <Textarea id={`${id}-items`} rows={5} value={draft.items} onChange={(e) => set({ items: e.target.value })} placeholder="1 | first_item | First item" />
+          <Textarea id={`${id}-items`} rows={5} value={draft.items} onChange={(e) => set({ items: e.target.value })} placeholder="1 | first_item | First item" {...invalidProps(`${id}-items`, problems.items)} />
+          {message('items')}
         </div>
       )}
       {targets && (
@@ -178,7 +220,7 @@ function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onCh
         </p>
       )}
       <div>
-        <Button type="button" variant="outline" onClick={onRemove}>
+        <Button id={`${id}-remove`} type="button" variant="outline" onClick={onRemove}>
           Remove {draft.label || 'this metric'}
         </Button>
       </div>
@@ -191,12 +233,26 @@ export function LevelSetup({ view }: { view: LevelView }) {
   const [lv0Start, setLv0Start] = useState(view.lv0Start);
   const [lv1Start, setLv1Start] = useState(view.lv1Start);
   const [drafts, setDrafts] = useState<Draft[]>(view.metrics.length ? view.metrics.map(draftOf) : [{ ...blank }]);
-  const [error, setError] = useState<string | null>(null);
+  // One message per card, beside the button it is about (#1794).
+  const saved = useNotice();
+  const fixed = useNotice();
+  // Removing a metric removes its button: focus goes to the next one, or to "Add a metric" (#1796).
+  const removedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (removedAt.current === null) return;
+    const next = Math.min(removedAt.current, drafts.length - 1);
+    removedAt.current = null;
+    document.getElementById(next < 0 ? 'metric-add' : `metric-${next}-remove`)?.focus();
+  }, [drafts]);
   const client = useQueryClient();
   const invalidate = [apiKey(LEVEL_PATH)];
+  // The messages appear with the first save that finds one, and each goes away as soon as its field is right.
+  const [checked, setChecked] = useState(false);
+  const problems = drafts.map(draftProblems);
+  const firstProblem = problems.flatMap((found, i) => Object.keys(found).map((name) => `metric-${i}-${name}`))[0];
   // Fixing uses the saved setup, so it waits until the form shows exactly that (#1787).
   const setupBody = (lv0: string, lv1: string, rows: Draft[]) => JSON.stringify([lv0, lv1, rows.map(metricBody)]);
-  const unsaved = setupBody(lv0Start, lv1Start, drafts) !== setupBody(view.lv0Start, view.lv1Start, view.metrics.map(draftOf));
+  const unsaved = firstProblem !== undefined || setupBody(lv0Start, lv1Start, drafts) !== setupBody(view.lv0Start, view.lv1Start, view.metrics.map(draftOf));
   const fixRef = useRef<HTMLButtonElement>(null);
   const [fixing, setFixing] = useState(false);
   const saveRef = useRef<HTMLButtonElement>(null);
@@ -208,22 +264,27 @@ export function LevelSetup({ view }: { view: LevelView }) {
     .filter((m) => m.count > 0);
   const save = useApiMutation<LevelView, number[]>((confirmRemoved) => ({ path: `${LEVEL_PATH}/setup`, method: 'PUT', body: { lv0Start, lv1Start, metrics: drafts.map(metricBody), confirmRemoved } }), {
     invalidate,
-    onSuccess: (saved) => {
-      setError(null);
+    onSuccess: (next) => {
+      saved.status('Setup saved.');
+      setChecked(false);
       // A new metric gets its id, so a later rename is not a removal. Edits made meanwhile stay.
-      setDrafts((current) => current.map((d) => (d.id === null ? { ...d, id: saved.metrics.find((m) => m.key === d.key.trim())?.id ?? null } : d)));
+      setDrafts((current) => current.map((d) => (d.id === null ? { ...d, id: next.metrics.find((m) => m.key === d.key.trim())?.id ?? null } : d)));
     },
     onError: (e) => {
-      setError(e.message);
+      saved.error(e);
       // The results may have changed on another device: read them again, so the next save can ask about them.
       if (e.status === 409) void client.invalidateQueries({ queryKey: apiKey(LEVEL_PATH) });
     },
   });
-  const fix = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/plan` }), { invalidate, onError: (e) => setError(e.message) });
-  const record = useApiMutation<unknown, { metricId: number; value: number; date: string }>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: r.metricId, level: 0, value: r.value, measuredOn: r.date } }), {
-    invalidate,
-    onError: (e) => setError(e.message),
-  });
+  const fix = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/plan` }), { invalidate, onSuccess: fixed.clear, onError: fixed.error });
+  const submit = () => {
+    saved.clear();
+    if (firstProblem !== undefined) {
+      setChecked(true);
+      document.getElementById(firstProblem)?.focus();
+    } else if (removed.length) setConfirming(true);
+    else save.mutate([]);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -258,17 +319,21 @@ export function LevelSetup({ view }: { view: LevelView }) {
               key={i}
               index={i}
               draft={d}
+              problems={(checked && problems[i]) || {}}
               onChange={(next) => setDrafts(drafts.map((old, j) => (j === i ? next : old)))}
-              onRemove={() => setDrafts(drafts.filter((_, j) => j !== i))}
+              onRemove={() => {
+                removedAt.current = i;
+                setDrafts(drafts.filter((_, j) => j !== i));
+              }}
             />
           ))}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setDrafts([...drafts, { ...blank }])}>
+            <Button id="metric-add" type="button" variant="outline" onClick={() => setDrafts([...drafts, { ...blank }])}>
               Add a metric
             </Button>
-            <Button ref={saveRef} type="button" onClick={() => (removed.length ? setConfirming(true) : save.mutate([]))} disabled={save.isPending}>
+            <BusyButton ref={saveRef} type="button" onClick={submit} busy={save.isPending}>
               Save setup
-            </Button>
+            </BusyButton>
             <ConfirmDialog
               open={confirming}
               onOpenChange={setConfirming}
@@ -279,7 +344,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
               onConfirm={() => save.mutate(removed.map((m) => m.id))}
             />
           </div>
-          <Notice notice={error ? { kind: 'error', text: error } : undefined} />
+          <Notice notice={saved.notice} />
         </CardContent>
       </Card>
       {view.metrics.some((m) => m.kind !== 'milestone') && (
@@ -297,7 +362,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
                     <p className="text-body-sm">
                       {m.label}: {last ? `latest ${formatValue(last.value, m.unit)} on ${last.measuredOn}` : 'nothing recorded yet'}
                     </p>
-                    <LevelResultEntry metric={m.label} level={0} unit={m.unit || 'value'} step={m.roundingUnit ?? 1} busy={record.isPending} today={view.today} onSubmit={({ value, date }) => record.mutate({ metricId: m.id, value, date })} />
+                    <ResultForm view={view} metric={m} level={0} />
                   </div>
                 );
               })}
@@ -313,10 +378,11 @@ export function LevelSetup({ view }: { view: LevelView }) {
             {unsaved ? 'The setup has changes that are not saved. Save the setup first.' : 'Fixing makes the targets above version 1 of the plan. The setup cannot be opened again.'}
           </p>
           <div>
-            <Button ref={fixRef} type="button" aria-describedby="level-fix-note" onClick={() => setFixing(true)} disabled={fix.isPending || unsaved || !view.metrics.length}>
+            <BusyButton ref={fixRef} type="button" aria-describedby="level-fix-note" onClick={() => setFixing(true)} busy={fix.isPending} disabled={unsaved || !view.metrics.length}>
               Fix the plan
-            </Button>
+            </BusyButton>
           </div>
+          <Notice notice={fixed.notice} />
           <ConfirmDialog
             open={fixing}
             onOpenChange={setFixing}

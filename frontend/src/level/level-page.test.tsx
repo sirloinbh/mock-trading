@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { createQueryClient } from '../lib/query';
-import { draftTargets, ladderRows, type LevelView, previewStatus } from './level-model';
+import { draftTargets, ladderRows, levelOn, type LevelView, previewStatus } from './level-model';
 import { LevelPage } from './level-page';
 
 // The Level menu page (project-standards #1268). Every number here is made up. Only @testing-library/react is used,
@@ -57,11 +57,12 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 function renderPage(fetch: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetch);
   const client = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <LevelPage goal="Strength" />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 afterEach(async () => {
@@ -99,11 +100,14 @@ test('a fixed plan shows the current level, the ladder, and saves a result for t
   expect(body).toEqual({ metricId: 1, level: 2, value: 118, measuredOn: '2028-03-01' });
 });
 
+/** The message linked to an input that is marked as wrong. */
+const fieldMessage = (input: HTMLElement) => (input.getAttribute('aria-invalid') === 'true' ? document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent : undefined);
+
 test('a re-plan needs a reason before it is sent', async () => {
   const fetch = vi.fn((_url: string) => Promise.resolve(json(fixed)));
   renderPage(fetch);
   fireEvent.click(await screen.findByRole('button', { name: 'Re-plan Lift total from the latest result' }));
-  expect(screen.getAllByRole('alert').find((el) => el.textContent)?.textContent).toBe('Enter a reason for the re-plan.');
+  expect(fieldMessage(screen.getByRole('textbox', { name: 'Reason for a re-plan of Lift total' }))).toBe('Enter a reason for the re-plan.');
   expect(fetch.mock.calls.some(([url]) => url === '/api/level/replan')).toBe(false);
 });
 
@@ -218,4 +222,315 @@ test('Lv1 can only start on a January 1 after Lv0 (#1788)', async () => {
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/level/setup')).toBe(true));
   const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/setup')?.[1]?.body));
   expect(body.lv1Start).toBe('2028-01-01');
+});
+
+test('a failed refresh keeps the setup form and what was typed, and a retry removes the message (#1791)', async () => {
+  let down = false;
+  const fetch = vi.fn((_url: string) => Promise.resolve(down ? json({ error: 'The server is restarting' }, 503) : json(draft)));
+  const client = renderPage(fetch);
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Final value (Lv11)' }), { target: { value: '300' } });
+  down = true;
+  await client.refetchQueries();
+  expect(await screen.findByText(/could not be refreshed.*The server is restarting/)).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Final value (Lv11)' }).value).toBe('300');
+  down = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByText(/could not be refreshed/)).toBeNull());
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Final value (Lv11)' }).value).toBe('300');
+});
+
+test('a first load that fails shows only the failure and a retry (#1791)', async () => {
+  const fetch = vi.fn((_url: string) => Promise.resolve(json({ error: 'The server is restarting' }, 503)));
+  renderPage(fetch);
+  expect(await screen.findByText('The server is restarting')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByText('Lv0 setup')).toBeNull();
+  expect(screen.queryByRole('status', { name: 'Loading the levels' })).toBeNull();
+});
+
+/** A server that holds `view` and answers a write through `write`, which returns the next view. */
+function server(view: LevelView, write: (view: LevelView, url: string, init: RequestInit) => LevelView) {
+  let current = view;
+  return vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method && init.method !== 'GET') current = write(current, url, init);
+    return Promise.resolve(json(init?.method && init.method !== 'GET' ? { ok: true } : current));
+  });
+}
+const sent = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method) as [string, RequestInit][];
+const typo = { id: 7, metricId: 1, level: 2, value: 1450, itemKey: null, measuredOn: '2028-02-01' };
+
+test('a wrong result is found and deleted after a confirmation, and focus goes to the list (#1792)', async () => {
+  const fetch = server({ ...fixed, results: [...fixed.results, typo] }, (view) => ({ ...view, results: fixed.results }));
+  renderPage(fetch);
+  const list = await screen.findByRole('region', { name: 'Recorded results' });
+  expect(within(list).getAllByRole('listitem').map((li) => li.textContent)[0]).toContain('Lv2 · 1,450 kg');
+  const open = within(list).getByRole('button', { name: /^Delete 1,450 kg of/ });
+  fireEvent.click(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(document.activeElement).toBe(open));
+  expect(sent(fetch, 'DELETE')).toHaveLength(0);
+  fireEvent.click(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(within(list).queryByText(/1,450 kg/)).toBeNull());
+  expect(sent(fetch, 'DELETE').map(([url]) => url)).toEqual(['/api/level/results/7']);
+  expect(await within(list).findByText('Result deleted.')).toBeTruthy();
+  expect(document.activeElement).toBe(within(list).getByRole('heading', { name: 'Recorded results' }));
+});
+
+test('a long result list starts with the latest five (#1792)', async () => {
+  const results = Array.from({ length: 8 }, (_, i) => ({ ...typo, id: i + 1, value: 100 + i, measuredOn: `2028-01-0${i + 1}` }));
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...fixed, results }))));
+  const list = await screen.findByRole('region', { name: 'Recorded results' });
+  expect(within(list).getAllByRole('listitem').map((li) => /(\d+) kg/.exec(li.textContent)?.[1])).toEqual(['107', '106', '105', '104', '103']);
+  fireEvent.click(within(list).getByRole('button', { name: 'Show all 8' }));
+  expect(within(list).getAllByRole('listitem')).toHaveLength(8);
+});
+
+const goal = { id: 3, level: 2, block: 1, title: 'Bench 80', startDate: '2028-01-01', deadline: '2028-03-20', metricId: null, target: 80, actual: 70, done: true, status: null };
+
+test('a sub-goal is renamed with its other values kept, and can be deleted (#1792)', async () => {
+  const fetch = server({ ...fixed, subGoals: [goal] }, (view, _url, init) => ({ ...view, subGoals: init.method === 'DELETE' ? [] : [{ ...goal, title: 'Bench 85' }] }));
+  renderPage(fetch);
+  const select = await screen.findByRole('combobox', { name: 'Change a sub-goal' });
+  fireEvent.change(select, { target: { value: '3' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Bench 85' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save sub-goal' }));
+  expect(await screen.findByText('Sub-goal saved.')).toBeTruthy();
+  const [url, init] = sent(fetch, 'PUT')[0] ?? [];
+  expect(url).toBe('/api/level/sub-goals/3');
+  expect(JSON.parse(String(init?.body))).toMatchObject({ title: 'Bench 85', done: true, block: 1, target: 80, actual: 70, deadline: '2028-03-20' });
+  expect(document.activeElement).toBe(select);
+
+  fireEvent.change(select, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete sub-goal' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Sub-goal deleted.')).toBeTruthy();
+  expect(sent(fetch, 'DELETE').map(([u]) => u)).toEqual(['/api/level/sub-goals/3']);
+  expect(screen.queryByText('Bench 85')).toBeNull();
+});
+
+const posted = (fetch: ReturnType<typeof vi.fn>) => sent(fetch, 'POST').map(([, init]) => JSON.parse(String(init.body ?? 'null')) as unknown);
+
+test('a result goes to the level of its measured date, and a past level can be completed late (#1793)', async () => {
+  const fetch = server({ ...fixed, today: '2028-01-01' }, (view) => view);
+  renderPage(fetch);
+  const level = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'For level' });
+  expect([...level.options].map((o) => o.text)).toEqual(['Lv0', 'Lv1', 'Lv2']);
+  expect(level.value).toBe('2');
+  // Measured on December 31, entered on January 1. 110 meets Lv1 but not Lv2, so the preview follows the level.
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lift total in kg' }), { target: { value: '110' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Measured on' }), { target: { value: '2027-12-31' } });
+  expect(level.value).toBe('1');
+  expect(screen.getByText('This result would be').textContent).toContain('Met');
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  await waitFor(() => expect(posted(fetch)).toEqual([{ metricId: 1, level: 1, value: 110, measuredOn: '2027-12-31' }]));
+
+  // Chosen by hand: Lv1 with today's date, and a change of the date keeps the choice.
+  expect(await screen.findByText('Result saved for Lv1.')).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lift total in kg' }), { target: { value: '110' } });
+  fireEvent.change(level, { target: { value: '1' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Measured on' }), { target: { value: '2028-01-01' } });
+  expect(level.value).toBe('1');
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save result' }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  await waitFor(() => expect(posted(fetch)[1]).toEqual({ metricId: 1, level: 1, value: 110, measuredOn: '2028-01-01' }));
+});
+
+test('levelOn stays between Lv0 and the current level (#1793)', () => {
+  expect(levelOn(fixed, '2020-01-01')).toBe(0);
+  expect(levelOn(fixed, '2027-12-31')).toBe(1);
+  expect(levelOn(fixed, '2028-01-01')).toBe(2);
+  expect(levelOn(fixed, '2035-01-01')).toBe(2);
+});
+
+/** The card with this title. */
+const card = (title: string) => screen.getByText(title, { selector: '[data-slot="card-title"]' }).closest<HTMLElement>('[data-slot="card"]') ?? document.body;
+
+test('each setup action has its message in its own card, and a retry that succeeds removes the error (#1794)', async () => {
+  let refuse = true;
+  const fetch = vi.fn((url: string, init?: RequestInit) => Promise.resolve(init?.method && url === '/api/level/plan' && refuse ? json({ error: 'Add a baseline first.' }, 400) : json(draft)));
+  renderPage(fetch);
+  fireEvent.click(await screen.findByRole('button', { name: 'Save setup' }));
+  expect((await within(card('Lv0 setup')).findByText('Setup saved.')).getAttribute('role')).toBe('status');
+  const fix = async () => {
+    fireEvent.click(within(card('Fix the plan')).getByRole('button', { name: 'Fix the plan' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Fix the plan' }));
+  };
+  await fix();
+  expect((await within(card('Fix the plan')).findByText('Add a baseline first.')).getAttribute('role')).toBe('alert');
+  refuse = false;
+  await fix();
+  await waitFor(() => expect(screen.queryByText('Add a baseline first.')).toBeNull());
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lift total in kg' }), { target: { value: '101' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  expect(await within(card('Lv0 measurements')).findByText('Result saved for Lv0.')).toBeTruthy();
+  expect(posted(fetch).at(-1)).toEqual({ metricId: 1, level: 0, value: 101, measuredOn: '2026-12-10' });
+});
+
+test('a failed sub-goal tick shows its error, and the next success removes it (#1794)', async () => {
+  let refuse = true;
+  const fetch = vi.fn((_url: string, init?: RequestInit) => Promise.resolve(init?.method === 'PUT' && refuse ? json({ error: 'Try again later.' }, 503) : json({ ...fixed, subGoals: [goal] })));
+  renderPage(fetch);
+  const box = await screen.findByRole('checkbox', { name: 'Bench 80' });
+  fireEvent.click(box);
+  expect(await screen.findByText('Try again later.')).toBeTruthy();
+  refuse = false;
+  fireEvent.click(box);
+  await waitFor(() => expect(screen.queryByText('Try again later.')).toBeNull());
+});
+
+test('each form marks the wrong input, links its message and focuses the first one on every submit (#1795)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json({ ...fixed, subGoals: [goal] })));
+  renderPage(fetch);
+  const box = (name: string | RegExp) => screen.getByRole('textbox', { name });
+  await screen.findByRole('button', { name: 'Change target' });
+  const submit = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  submit('Change target');
+  expect(fieldMessage(box('New target (kg)'))).toBe('Enter a number.');
+  expect(fieldMessage(box('Reason'))).toBe('Enter a reason.');
+  expect(document.activeElement).toBe(box('New target (kg)'));
+  fireEvent.change(box('New target (kg)'), { target: { value: '125' } });
+  submit('Change target');
+  expect(fieldMessage(box('New target (kg)'))).toBeUndefined();
+  expect(document.activeElement).toBe(box('Reason'));
+  // The same mistake again: focus comes back to the input, so its message is read again.
+  screen.getByRole('button', { name: 'Change target' }).focus();
+  submit('Change target');
+  expect(document.activeElement).toBe(box('Reason'));
+
+  submit('Add sub-goal');
+  expect(fieldMessage(box('Sub-goal'))).toBe('Enter a title.');
+  fireEvent.change(box('Sub-goal'), { target: { value: 'Squat 100' } });
+  fireEvent.change(box('Deadline'), { target: { value: '2020-01-01' } });
+  submit('Add sub-goal');
+  expect(fieldMessage(box('Deadline'))).toBe('The deadline must not be before the start date.');
+
+  submit('Add link');
+  expect(fieldMessage(box('Label'))).toBe('Enter a label.');
+  submit('Save result');
+  expect(fieldMessage(box('Lift total in kg'))).toBe('Enter a number.');
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Change a sub-goal' }), { target: { value: '3' } });
+  fireEvent.change(box('Title'), { target: { value: ' ' } });
+  submit('Save sub-goal');
+  expect(fieldMessage(box('Title'))).toBe('Enter a title.');
+  expect(document.activeElement).toBe(box('Title'));
+  expect(fetch.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
+});
+
+test('a control keeps focus while its save runs, and a second press sends nothing (#1796)', async () => {
+  const steps = { ...lift, id: 2, key: 'steps', label: 'First steps', kind: 'milestone' as const, curve: null, baseline: null, final: null, roundingUnit: null };
+  const view = { ...fixed, metrics: [steps], plan: [{ metricId: 2, level: 1, ...dates(1), target: 1, items: [{ key: 'one', title: 'Join a gym', level: 1 }] }], results: [] };
+  let release = () => {};
+  const fetch = vi.fn((_url: string, init?: RequestInit) => (init?.method === 'POST' ? new Promise<Response>((resolve) => (release = () => resolve(json({ id: 1 }, 201)))) : Promise.resolve(json(view))));
+  renderPage(fetch);
+  const box = await screen.findByRole('checkbox', { name: 'Lv1 · Join a gym' });
+  box.focus();
+  fireEvent.click(box);
+  await waitFor(() => expect(sent(fetch, 'POST')).toHaveLength(1));
+  expect(document.activeElement).toBe(box);
+  expect((box as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(box);
+  expect(sent(fetch, 'POST')).toHaveLength(1);
+  release();
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Label' }), { target: { value: 'Rest' } });
+  const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add link' });
+  add.focus();
+  fireEvent.click(add);
+  await waitFor(() => expect(add.getAttribute('aria-disabled')).toBe('true'));
+  expect(add.disabled).toBe(false);
+  expect(document.activeElement).toBe(add);
+  fireEvent.click(add);
+  expect(sent(fetch, 'POST')).toHaveLength(2);
+  release();
+});
+
+test('after a removal, focus goes to the next remove button and then to the add button (#1796)', async () => {
+  const links = [1, 2].map((id) => ({ id, level: 2, targetProject: 'home', targetLevel: 1, kind: 'related' as const, label: `Goal ${id}` }));
+  const fetch = server({ ...fixed, links }, (view, url) => ({ ...view, links: view.links.filter((l) => !url.endsWith(`/${l.id}`)) }));
+  renderPage(fetch);
+  const press = async (name: string) => {
+    const button = await screen.findByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+  };
+  await press('Remove Goal 1');
+  await waitFor(() => expect(document.activeElement?.id).toBe('link-remove-2'));
+  await waitFor(() => expect(document.activeElement?.getAttribute('aria-disabled')).toBeNull());
+  await press('Remove Goal 2');
+  await waitFor(() => expect(document.activeElement?.id).toBe('link-add'));
+});
+
+test('removing a metric in the setup moves focus to the next one, then to "Add a metric" (#1796)', async () => {
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...draft, metrics: [lift, { ...lift, id: 2, key: 'run', label: 'Run' }] }))));
+  const press = (name: string) => {
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+  };
+  await screen.findByRole('button', { name: 'Remove Run' });
+  press('Remove Run');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Lift total' }));
+  press('Remove Lift total');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a metric' }));
+});
+
+test('a number the setup cannot read is reported and nothing is saved (#1789)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(draft)));
+  renderPage(fetch);
+  const baseline = await screen.findByRole<HTMLInputElement>('textbox', { name: /^Baseline/ });
+  fireEvent.change(baseline, { target: { value: '1,200' } });
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fix the plan' }).disabled).toBe(true);
+  expect(fieldMessage(baseline)).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  expect(fieldMessage(baseline)).toBe('Enter a number.');
+  expect(document.activeElement).toBe(baseline);
+  expect(setupBodies(fetch)).toHaveLength(0);
+  // The message goes with the mistake, and an empty baseline is still allowed.
+  fireEvent.change(baseline, { target: { value: '' } });
+  expect(fieldMessage(baseline)).toBeUndefined();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Curve' }), { target: { value: 'table' } });
+  const table = screen.getByRole('textbox', { name: /^12 values/ });
+  fireEvent.change(table, { target: { value: '1, 2, , 4, 5, 6, 7, 8, 9, 10, 11, 12' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  expect(fieldMessage(table)).toBe('Enter 12 numbers, separated by commas.');
+  fireEvent.change(table, { target: { value: '1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
+  expect(setupBodies(fetch)[0]?.metrics[0]).toMatchObject({ baseline: null, table: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
+});
+
+test('each milestone line the setup cannot read is named, and a title may contain a bar (#1789)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(draft)));
+  renderPage(fetch);
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Kind' }), { target: { value: 'milestone' } });
+  const items = screen.getByRole('textbox', { name: /^Items/ });
+  fireEvent.change(items, { target: { value: '1 | first | First | with a bar\n\n2 | second\n12 | third | Third\n3 | Bad Key | Fourth' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  expect(fieldMessage(items)).toBe('Line 3: write level | key | title. Line 4: the level is a number from 1 to 11. Line 5: the key uses lowercase letters, digits, - and _.');
+  expect(document.activeElement).toBe(items);
+  expect(setupBodies(fetch)).toHaveLength(0);
+  fireEvent.change(items, { target: { value: '1 | first | First | with a bar\n2 | second | Second' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
+  expect(setupBodies(fetch)[0]?.metrics[0]).toMatchObject({
+    items: [
+      { level: 1, key: 'first', title: 'First | with a bar' },
+      { level: 2, key: 'second', title: 'Second' },
+    ],
+  });
+});
+
+test('another metric replaces the entry form and the result list of the first one (#1792)', async () => {
+  const run = { ...lift, id: 2, key: 'run', label: 'Run', unit: 'km' };
+  const ladder = fixed.ladder.map((row) => ({ ...row, metrics: [...row.metrics, ...row.metrics.map((m) => ({ ...m, metricId: 2 }))] }));
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...fixed, metrics: [lift, run], ladder }))));
+  await screen.findByRole('form', { name: 'Record a result of Lift total' });
+  fireEvent.click(screen.getByText('Run'));
+  expect(await screen.findByRole('form', { name: 'Record a result of Run' })).toBeTruthy();
+  expect(screen.queryByRole('form', { name: 'Record a result of Lift total' })).toBeNull();
+  expect(screen.getAllByRole('heading', { name: 'Recorded results' })).toHaveLength(1);
 });

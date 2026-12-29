@@ -1,13 +1,13 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/app/frontend/public/
-// Service worker: makes the app installable, shows an offline notice, and caches built files. Rules in docs/pwa.md (central repository).
+// Service worker: makes the app installable, and shows an offline notice. Rules in docs/pwa.md (central repository).
 // - Pages: always from the network; when offline, offline.html. Pages are not cached, so data is never stale.
-// - /assets/ (file names carry a content hash): cache first.
-// - /api/, other methods and other origins: not touched.
+// - Everything else, /assets/ included: not touched. The browser's own cache keeps the hashed files (nginx sends them as immutable)
+//   and drops old ones; a copy here would grow with every deploy (#1802).
 // - Web Push: `push` shows a notification from the JSON payload { title, body, url }; `notificationclick` focuses a window already on the
 //   url or opens it (same origin only, else '/'). Nothing happens unless an app subscribes to push.
 // A new version installs on the next visit, takes over at once, and deletes the caches of older versions.
 /* global self, caches */ // Service worker globals for ESLint.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `static-${VERSION}`;
 const OFFLINE = '/offline.html';
 
@@ -29,17 +29,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(CACHE);
-    await cache.put(request, response.clone());
-  }
-  return response;
-}
-
 async function networkOrOffline(request) {
   try {
     return await fetch(request);
@@ -53,7 +42,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') event.respondWith(networkOrOffline(request));
-  else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request));
 });
 
 // Web Push. The payload is JSON { title, body, url }; a missing or broken payload still shows a plain notification.
