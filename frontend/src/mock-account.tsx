@@ -11,18 +11,15 @@ import { formatDateTime, formatWon } from './format';
 import { RequestError } from './lib/api';
 import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
-import { MockHistory } from './mock-history';
 import { MockHoldings } from './mock-holdings';
-import { MockJournal } from './mock-journal';
 import { mockKey, mockKeys } from './mock-query';
-import { MockReturns } from './mock-returns';
 import { useLoadError, useReadsReload } from './query-reads';
-import { ReturnComparison } from './return-comparison';
 import { useRefocus } from './use-refocus';
 
 // #50 Mock trading account. Virtual won only, never added to the ledger or portfolio totals.
 // One open account; resetting keeps the old one as a closed record (2026-11-03 decision).
-// Holdings and returns (#53) show inside the account card; orders are placed from a security's detail (#52).
+// Holdings and returns (#53) show inside the account card; orders are placed from a security's detail (#52). The
+// returns over time, the journal, the history and the previous accounts are in mock-records.tsx (#152).
 
 type Account = {
   id: number;
@@ -272,37 +269,6 @@ export function MockAccount() {
           </CardContent>
         </Card>
       )}
-      {account ? (
-        // #54 Only the open account's return and orders are shown; keyed so a reset starts them over.
-        <>
-          <MockReturns key={`returns-${account.id}`} accountId={account.id} />
-          <ReturnComparison key={`comparison-${account.id}`} accountId={account.id} />
-          <MockJournal key={`journal-${account.id}`} accountId={account.id} />
-          <MockHistory key={`history-${account.id}`} accountId={account.id} />
-        </>
-      ) : null}
-      {state && state.closedAccounts.length > 0 ? (
-        <section aria-labelledby="mock-closed-title" className="flex flex-col gap-3">
-          <h2 id="mock-closed-title">Previous accounts</h2>
-          <ul
-            aria-labelledby="mock-closed-title"
-            className="flex flex-col divide-y rounded-xl border"
-          >
-            {state.closedAccounts.map((closed) => (
-              <li key={closed.id} className="flex flex-wrap justify-between gap-2 px-4 py-3">
-                <span className="text-body-sm text-muted-foreground">
-                  {formatDateTime(closed.createdAt)} ~{' '}
-                  {closed.closedAt ? formatDateTime(closed.closedAt) : ''}
-                </span>
-                <span className="text-body-sm tabular-nums">
-                  Started with {formatWon(closed.initialCashKrw)} · last cash{' '}
-                  {formatWon(closed.cashKrw)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </div>
   );
 }

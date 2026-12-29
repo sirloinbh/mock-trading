@@ -137,6 +137,10 @@ test('open keep-or-sell questions show an alert banner (#37)', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     '2 keep-or-sell questions are waiting for today.',
   );
+  expect(screen.getByRole('link', { name: 'Answer now' })).toHaveAttribute(
+    'href',
+    '/mock-trading#keep-or-sell',
+  );
 });
 
 test.each(['kept', 'sell_queued', 'sold', 'expired'])(

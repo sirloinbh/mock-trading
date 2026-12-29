@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { MockAccount } from './mock-account';
 import { mockKey } from './mock-query';
+import { MockRecords } from './mock-records';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery, testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
@@ -229,7 +230,12 @@ test('an account that is gone (404) closes the dialog and focuses the create for
 
 test('reset asks first, then keeps the old account and starts again', async () => {
   open = { ...account(1, 10_000_000), cashKrw: 4_000_000 };
-  renderWithQuery(<MockAccount />);
+  renderWithQuery(
+    <>
+      <MockAccount />
+      <MockRecords />
+    </>,
+  );
   const amount = await screen.findByLabelText('New starting amount (KRW)');
   expect(amount).toHaveValue('10,000,000');
   fireEvent.change(amount, { target: { value: '30,000,000' } });

@@ -77,3 +77,20 @@ test('shows nothing when there is no question today', async () => {
   await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2));
   expect(container).toBeEmptyDOMElement();
 });
+
+test('opened from "Answer now", the card takes the focus once its questions are there (#152)', async () => {
+  window.history.replaceState(null, '', '/mock-trading#keep-or-sell');
+  try {
+    renderWithQuery(<MockKeepOrSell />);
+    const heading = await screen.findByRole('heading', { name: 'Keep or sell' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading.closest('#keep-or-sell')).not.toBeNull();
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+});
+
+test('without the link the card leaves the focus alone (#152)', async () => {
+  renderWithQuery(<MockKeepOrSell />);
+  expect(await screen.findByRole('heading', { name: 'Keep or sell' })).not.toHaveFocus();
+});

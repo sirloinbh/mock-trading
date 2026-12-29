@@ -24,6 +24,11 @@ test('open the mock account, see it on the Overview card, and find the Kakao car
   await expect(page.getByText('Cash balance', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Find a security' })).toBeVisible();
 
+  // #152 The search to buy from comes before the records of what already happened.
+  await expect(page.getByRole('heading', { level: 2, name: 'Trade history' })).toBeVisible();
+  const titles = await page.getByRole('heading', { level: 2 }).allTextContents();
+  expect(titles.indexOf('Find a security')).toBeLessThan(titles.indexOf('Trade journal'));
+
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
 
