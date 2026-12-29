@@ -125,13 +125,32 @@ test('open keep-or-sell questions show an alert banner (#37)', async () => {
   serve({
     ...normal(),
     'GET /api/mock/accounts/7/next-day-questions': () =>
-      json({ questions: [{ id: 1 }, { id: 2 }] }),
+      json({
+        questions: [
+          { id: 1, status: 'open' },
+          { id: 2, status: 'open' },
+          { id: 3, status: 'kept' },
+        ],
+      }),
   });
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent(
     '2 keep-or-sell questions are waiting for today.',
   );
 });
+
+test.each(['kept', 'sell_queued', 'sold', 'expired'])(
+  'a question that is %s shows no banner (#145)',
+  async (status) => {
+    serve({
+      ...normal(),
+      'GET /api/mock/accounts/7/next-day-questions': () => json({ questions: [{ id: 1, status }] }),
+    });
+    show();
+    await screen.findByText('Total assets');
+    expect(screen.queryByRole('alert')).toBeNull();
+  },
+);
 
 test('no open questions show no banner, and the cards show a loading state first (#37)', async () => {
   serve(normal());

@@ -73,15 +73,19 @@ const loadMock = async (signal: AbortSignal): Promise<MockState> => {
     requestJson<Snapshots>(`/api/mock/accounts/${account.id}/snapshots`, { signal }).catch(
       () => undefined,
     ),
-    requestJson<{ questions: unknown[] }>(`/api/mock/accounts/${account.id}/next-day-questions`, {
-      signal,
-    }).catch(() => undefined),
+    requestJson<{ questions: { status: string }[] }>(
+      `/api/mock/accounts/${account.id}/next-day-questions`,
+      {
+        signal,
+      },
+    ).catch(() => undefined),
   ]);
   return {
     open: true,
     summary: data.summary,
     points: snapshots ? returnPoints(snapshots) : [],
-    questions: questions?.questions.length ?? 0,
+    // The endpoint sends every question of today; the answered and closed ones need nothing from the user (#145).
+    questions: questions?.questions.filter((question) => question.status === 'open').length ?? 0,
   };
 };
 
