@@ -4,7 +4,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { noteLimit } from '../../shared/contract';
 import { Badge } from './components/ui/badge';
@@ -58,7 +58,10 @@ function resultText(result: Entry['result'], side: Entry['side']) {
 
 type NoteField = 'note' | 'reviewNote';
 
-/** A note edited where it is read: it saves when the field loses focus and the text changed. */
+/**
+ * A note edited where it is read: it saves when the field loses focus and the text changed. Text typed while a save
+ * is running is saved right after it, and a newer note from the server replaces the text while nothing is unsaved (#148).
+ */
 function InlineNote({
   id,
   label,
@@ -70,23 +73,53 @@ function InlineNote({
   saved: string | null;
   onSave: (text: string) => Promise<unknown>;
 }) {
-  const [text, setText] = useState(saved ?? '');
+  const savedText = saved ?? '';
+  const [text, setText] = useState(savedText);
+  // The text the server is known to have: the last one loaded or sent. `text` differs from it while an edit is unsaved.
+  const [stored, setStored] = useState(savedText);
+  const [seen, setSeen] = useState(savedText);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | { error: string }>('idle');
+  const latest = useRef(text);
+  useEffect(() => {
+    latest.current = text;
+  }, [text]);
+
+  if (savedText !== seen && state !== 'saving') {
+    setSeen(savedText);
+    if (text === stored) {
+      setText(savedText);
+      setStored(savedText);
+    }
+  }
+
   const save = async () => {
-    if (text === (saved ?? '') || state === 'saving') return;
-    if (text.length > noteLimit) {
-      setState({
-        error: `Keep each note to ${noteLimit.toLocaleString('en-US')} characters or fewer`,
-      });
+    if (state === 'saving') return;
+    if (text === stored) {
+      // An edit was undone after a newer note arrived: show the newer one.
+      setText(savedText);
+      setStored(savedText);
       return;
     }
-    setState('saving');
-    try {
-      await onSave(text);
-      setState('saved');
-    } catch (cause) {
-      setState({ error: errorText(cause, 'Could not save the note') });
+    let sending = text;
+    for (;;) {
+      if (sending.length > noteLimit) {
+        setState({
+          error: `Keep each note to ${noteLimit.toLocaleString('en-US')} characters or fewer`,
+        });
+        return;
+      }
+      setState('saving');
+      try {
+        await onSave(sending);
+      } catch (cause) {
+        setState({ error: errorText(cause, 'Could not save the note') });
+        return;
+      }
+      setStored(sending);
+      if (latest.current === sending) break;
+      sending = latest.current;
     }
+    setState('saved');
   };
   return (
     <div className="flex flex-col gap-1">
@@ -181,11 +214,8 @@ export function MockJournal({ accountId }: { accountId: number }) {
     mutationFn: ({ entry, field, text }) =>
       requestJson(`/api/mock/accounts/${accountId}/orders/${entry.id}/notes`, {
         method: 'PATCH',
-        body: {
-          note: entry.note ?? '',
-          reviewNote: entry.reviewNote ?? '',
-          [field]: text,
-        },
+        // Only the edited note: the other one may be older here than on the server (#148).
+        body: { [field]: text },
       }),
     onSuccess: (_done, { entry, field, text }) => {
       client.setQueryData<InfiniteData<Page, number | undefined>>(

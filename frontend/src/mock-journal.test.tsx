@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { MockJournal } from './mock-journal';
-import { renderWithQuery } from './test/query';
+import { mockKey } from './mock-query';
+import { renderWithQuery, testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
 const entry = (id: number, extra: Record<string, unknown> = {}) => ({
@@ -97,12 +98,95 @@ test('a note edited in place saves once when the field loses focus and shows Sav
     {
       method: 'PATCH',
       url: '/api/mock/accounts/7/orders/1/notes',
-      body: { note: '', reviewNote: 'Worked out' },
+      body: { reviewNote: 'Worked out' },
     },
   ]);
   // Leaving the field again without a change sends nothing more.
   fireEvent.blur(field);
   expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
+});
+
+/** Holds every PATCH until it is released, and keeps the notes like the server: only the fields sent change. */
+function holdSaves() {
+  const { fetch: original } = globalThis;
+  const waiting: (() => void)[] = [];
+  const stored: Record<string, unknown> = entry(1);
+  page = { entries: [stored], hasMore: false };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (init.method === 'PATCH') {
+        await new Promise<void>((resolve) => waiting.push(resolve));
+        Object.assign(stored, JSON.parse(init.body as string));
+      }
+      return original(url, init);
+    }),
+  );
+  const release = async () => {
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+    act(() => waiting.shift()!());
+  };
+  return { stored, waiting, release };
+}
+
+const bodies = () => calls.filter((call) => call.method === 'PATCH').map((call) => call.body);
+
+test('a second note saved while the first is in flight does not erase it (#148)', async () => {
+  const { stored, waiting, release } = holdSaves();
+  renderWithQuery(<MockJournal accountId={7} />);
+  const why = await screen.findByLabelText('Why I placed this order');
+  const back = screen.getByLabelText('Looking back');
+  fireEvent.change(why, { target: { value: 'Earnings' } });
+  fireEvent.blur(why);
+  fireEvent.change(back, { target: { value: 'Worked out' } });
+  fireEvent.blur(back);
+  await waitFor(() => expect(waiting).toHaveLength(2));
+  await release();
+  await release();
+  await waitFor(() => expect(screen.getAllByText('Saved')).toHaveLength(2));
+  expect(bodies()).toEqual([{ note: 'Earnings' }, { reviewNote: 'Worked out' }]);
+  expect(stored).toMatchObject({ note: 'Earnings', reviewNote: 'Worked out' });
+  expect(why).toHaveValue('Earnings');
+  expect(back).toHaveValue('Worked out');
+});
+
+test('text typed during a running save is saved next, and Saved waits for it (#148)', async () => {
+  const { stored, waiting, release } = holdSaves();
+  renderWithQuery(<MockJournal accountId={7} />);
+  const field = await screen.findByLabelText('Looking back');
+  fireEvent.change(field, { target: { value: 'First' } });
+  fireEvent.blur(field);
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  fireEvent.change(field, { target: { value: 'First and second' } });
+  fireEvent.blur(field);
+  await release();
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(field).toHaveValue('First and second');
+  await release();
+  expect(await screen.findByText('Saved')).toBeInTheDocument();
+  expect(bodies()).toEqual([{ reviewNote: 'First' }, { reviewNote: 'First and second' }]);
+  expect(stored['reviewNote']).toBe('First and second');
+});
+
+test('a refetched note replaces the text only while there is no unsaved edit (#148)', async () => {
+  renderWithQuery(<MockJournal accountId={7} />);
+  const why = (await screen.findAllByLabelText('Why I placed this order'))[1]!;
+  const back = screen.getAllByLabelText('Looking back')[1]!;
+  fireEvent.change(back, { target: { value: 'My unsaved edit' } });
+  page = {
+    entries: [entry(3), entry(2, { note: 'Newer note', reviewNote: 'Newer review' }), entry(1)],
+    hasMore: false,
+  };
+  await act(() => testQueryClient().invalidateQueries({ queryKey: mockKey }));
+  await waitFor(() => expect(why).toHaveValue('Newer note'));
+  expect(back).toHaveValue('My unsaved edit');
+  // Undoing the edit and leaving the field shows the newer note and sends nothing over it.
+  fireEvent.change(back, { target: { value: 'Too early to judge' } });
+  fireEvent.blur(back);
+  expect(back).toHaveValue('Newer review');
+  fireEvent.blur(why);
+  expect(bodies()).toEqual([]);
 });
 
 test('a field left unchanged sends nothing on blur', async () => {
