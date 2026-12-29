@@ -1,5 +1,5 @@
 {
-  "centralSha": "8a7ef6bd96b603e5a23da8d7bb4269a15bd54bd0",
+  "centralSha": "c7a92b215fdaa16563ce1e82e304c094a8594b56",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -361,7 +361,7 @@
     },
     "backend/src/standard/level.ts": {
       "mode": "full",
-      "sha256": "0063f7355b852574a6aa7903ce5e60c92b7540425d1221e53d539458bc1a22b3",
+      "sha256": "e451ff2f9536bf0948b4cabd9dd9eabd298a308dc4be527b4ab602633f2c4353",
       "source": "templates/app/backend/src/standard/level.ts"
     },
     "backend/src/standard/me-summary.ts": {
@@ -416,7 +416,7 @@
     },
     "backend/test/standard-level.test.ts": {
       "mode": "full",
-      "sha256": "0595142ebaffbcafefe033cede5bcd04e54343a5234a9608fe99bc8a2d54f774",
+      "sha256": "6039eb15388058563a56ab1a4e54c76e7ce8184149532a7ddc34efd076315a26",
       "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
@@ -596,7 +596,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "694b76f9ff6188b880fbcb973044e55de69f37251d1b72e54f3bc83e2e61da29",
+      "sha256": "4cee4783432eb5fbb36d7f2d9fc2f2842d07ac092f4b60a7afbf72332a22f0dc",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -2220,12 +2220,12 @@
     },
     "frontend/src/level/level-model.ts": {
       "mode": "full",
-      "sha256": "acf0c85cb68541815283acff150d7a2ca5e5b27f5a9f1557654b482eecf75141",
+      "sha256": "f95393991f4c51ff3b598df112148915b4b9276e48d2b824ba23f2f5808dc536",
       "source": "templates/query/frontend/src/level/level-model.ts"
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "26f0d4b1291c9640a5cbca999ba249564e3dcb2141e441ccd2d39d48edfbd90c",
+      "sha256": "0c9e67772f9ad342eba1ade5ca71ae6346e5e21982abf918683ec0c2a6739d5a",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
@@ -2235,7 +2235,7 @@
     },
     "frontend/src/level/level-setup.tsx": {
       "mode": "full",
-      "sha256": "74b48e7b8703c39c6705c3c2d0f92a3f57b5a8a924ddfa38b018705848dc1598",
+      "sha256": "2a180aa3c2d40e89d329d35531afadd0f21aeeeed2d0815fe8965563ce057432",
       "source": "templates/query/frontend/src/level/level-setup.tsx"
     },
     "frontend/src/lib/ai-capture.ts": {

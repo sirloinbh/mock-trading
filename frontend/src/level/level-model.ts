@@ -128,6 +128,12 @@ export function draftTargets(metric: Pick<LevelMetric, 'kind' | 'curve' | 'direc
   }
 }
 
+/** A metric as fixing the plan would use it: a curve without a baseline starts from its latest Lv0 result. */
+export function plannedMetric(view: LevelView, metric: LevelMetric): LevelMetric {
+  if (metric.kind !== 'curve' || metric.curve === 'table' || metric.baseline !== null) return metric;
+  return { ...metric, baseline: latestResult(view, metric.id, 0)?.value ?? null };
+}
+
 /** The address of a linked level: the other app's Level menu, at the level's anchor. */
 export function linkHref(link: Pick<LevelLink, 'targetProject' | 'targetLevel'>) {
   const app = APPS.find((a) => a.name === link.targetProject);
