@@ -33,6 +33,8 @@ type Holding = {
   reservedQuantity?: string;
   price: string | null;
   priceDate: string | null;
+  /** 'fill': valued at the price of my own order-book trade until a newer close is stored (#147). */
+  priceSource?: 'close' | 'fill' | null;
   priceStale: boolean;
   fxRate: string | null;
   fxDate: string | null;
@@ -64,7 +66,7 @@ const heldTitle = (held: Holding) => held.security.name ?? held.security.symbol;
 const closeText = (held: Holding) =>
   `${
     held.price !== null && held.priceDate !== null
-      ? `${quoteBasis({ tradeDate: held.priceDate, stale: held.priceStale })} ${formatPrice(held.price, held.security.currency)}`
+      ? `${quoteBasis({ tradeDate: held.priceDate, stale: held.priceStale, source: held.priceSource })} ${formatPrice(held.price, held.security.currency)}`
       : 'No close'
   }${
     held.fxRate !== null && held.fxDate !== null
@@ -92,7 +94,7 @@ const columns = (order: (target: { id: number; title: string }) => void): Column
     value: (held) => Number(held.quantity),
     cell: (held) => sharesOf(held.quantity),
   },
-  { id: 'close', header: 'Latest close', cell: closeText },
+  { id: 'close', header: 'Latest price', cell: closeText },
   {
     id: 'value',
     header: 'Valuation',
