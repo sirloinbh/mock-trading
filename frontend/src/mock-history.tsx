@@ -130,7 +130,7 @@ export function MockHistory({ accountId }: { accountId: number }) {
   const moreFailed = read.isFetchNextPageError;
   useLoadError(
     read.error,
-    showError,
+    notice,
     moreFailed ? 'Could not load more trades' : 'Could not load the trades',
   );
   // The list last shown: it stays after the load for new filters failed, no longer "updating".
@@ -166,25 +166,20 @@ export function MockHistory({ accountId }: { accountId: number }) {
       showError(problem);
       return;
     }
-    setInvalid(false);
-    // The same filters after their load failed: Apply tries them again.
-    if (path(draft) === firstPath && read.isError) void read.refetch();
-    setFilter({ ...draft });
+    applyNow({ ...draft });
   };
 
   // A chip or a removed filter applies at once; the draft follows so the fields show what is applied.
   const applyNow = (next: Filter) => {
     setInvalid(false);
     clear();
+    // The same filters after their load failed: try them again.
+    if (path(next) === firstPath && read.isError) void read.refetch();
     setDraft(next);
     setFilter(next);
   };
 
-  const reset = () => {
-    setInvalid(false);
-    setDraft(emptyFilter);
-    setFilter(emptyFilter);
-  };
+  const reset = () => applyNow(emptyFilter);
 
   const loadMore = () => {
     if (!page?.orders.length || loadingMore || old) return;

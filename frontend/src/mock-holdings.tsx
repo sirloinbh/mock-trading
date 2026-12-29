@@ -156,8 +156,8 @@ export function MockHoldings({ accountId }: { accountId: number }) {
   const [ordering, setOrdering] = useState<{ id: number; title: string }>();
   const ordered = loaded?.holdings.find((held) => held.security.id === ordering?.id);
   const notice = useNotice();
-  const { error: showError, status: showStatus, clear } = notice;
-  useLoadError(read.error, showError, 'Could not load the holdings');
+  const { status: showStatus, clear } = notice;
+  useLoadError(read.error, notice, 'Could not load the holdings');
 
   // The heading takes the focus when the open form goes away with its sold-out holding (#279).
   const title = useRef<HTMLHeadingElement>(null);

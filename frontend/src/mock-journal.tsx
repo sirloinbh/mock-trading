@@ -179,7 +179,7 @@ function days(entries: Entry[]) {
 export function MockJournal({ accountId }: { accountId: number }) {
   const client = useQueryClient();
   const notice = useNotice();
-  const { error: showError, clear } = notice;
+  const { clear } = notice;
   const path = `/api/mock/accounts/${accountId}/orders/journal`;
   const read = useInfiniteQuery<
     Page,
@@ -196,7 +196,7 @@ export function MockJournal({ accountId }: { accountId: number }) {
   });
   useLoadError(
     read.error,
-    showError,
+    notice,
     read.isFetchNextPageError ? 'Could not load more of the journal' : 'Could not load the journal',
   );
   const page = read.data && {
