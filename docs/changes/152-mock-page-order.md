@@ -10,6 +10,8 @@ The question that closes at 15:00, the undecided positions and the search to buy
 - The records moved from `mock-account.tsx` to the new `mock-records.tsx`. They read the same cached account, so there is no extra request.
 - "Answer now" links to `/mock-trading#keep-or-sell`. The card appears only after its questions load, so it scrolls and takes the focus itself, once per visit.
 
+- The sections load in their own file (`mock-sections.tsx`) when the page is opened. With #147, #149 and #151 merged the first load was 192.1 KiB, over its 192 KiB budget, so CI on main failed. The heading shows at once; a failed download says so and offers "Try again" (the same boundary as the charts).
+
 The empty states that say "below" are still right: the search is below the holdings and the positions.
 
 ## Decisions

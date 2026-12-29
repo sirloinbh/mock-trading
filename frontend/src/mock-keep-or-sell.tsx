@@ -10,7 +10,7 @@ import { formatDecimal, formatWon, sharesOf } from './format';
 import { RequestError, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
-import { mockKey, mockKeys } from './mock-query';
+import { keepOrSellAnchor, mockKey, mockKeys } from './mock-query';
 import { refreshReads, useLoadError } from './query-reads';
 
 // #310 The morning question for each long hold: keep it or sell it. The server opens the questions at 08:30, sells
@@ -34,8 +34,6 @@ const statusText: Record<Exclude<Status, 'open'>, string> = {
   sold: 'Sold',
   expired: 'Sale not filled, kept',
 };
-/** The `#` part of the address that opens the page at this card: "Answer now" on Overview links to it (#152). */
-export const keepOrSellAnchor = 'keep-or-sell';
 
 const nameOf = (question: Question) => question.security.name ?? question.security.symbol;
 

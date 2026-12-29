@@ -198,8 +198,17 @@ export type Comparison = {
 /** A percent from SQL, or "n/a" when it is not known (the deposit has no stored base rate yet). */
 const pctOrNa = (pct: string | null) => (pct === null ? 'n/a' : formatPct(pct));
 
-/** How many holdings were valued at a live price, at the last stored close, or (no price at all) at cost. */
-export type PriceSources = { live: number; close: number; stale: number; cost: number };
+/**
+ * How many holdings were valued at a live price, at the price they were just traded at (#147), at the last stored
+ * close, or (no price at all) at cost.
+ */
+export type PriceSources = {
+  live: number;
+  fill?: number;
+  close: number;
+  stale: number;
+  cost: number;
+};
 
 export type DailySummary = {
   summary: AccountSummary;
@@ -207,11 +216,12 @@ export type DailySummary = {
   prices?: PriceSources;
 };
 
-const priceNote = ({ live, close, stale, cost }: PriceSources) =>
-  close + stale + cost === 0
+const priceNote = ({ live, fill = 0, close, stale, cost }: PriceSources) =>
+  fill + close + stale + cost === 0
     ? undefined
     : `Prices: ${[
         live > 0 ? `${live} live` : '',
+        fill > 0 ? `${fill} at the fill price` : '',
         close > 0 ? `${close} last close` : '',
         stale > 0 ? `${stale} old close (over 5 days)` : '',
         cost > 0 ? `${cost} at cost` : '',
