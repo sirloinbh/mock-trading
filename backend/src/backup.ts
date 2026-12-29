@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { inTransaction } from './db.js';
+import { requireRow } from './rows.js';
 import { HttpError } from './standard/http.js';
 import { currentUserId } from './user-scope.js';
 
@@ -44,7 +45,6 @@ export const EXCLUDED_TABLES = [
 
 /** Backed-up tables whose `id` is an identity column: its counter continues after the restored ids. */
 const IDENTITY_TABLES: readonly string[] = [
-  'securities',
   'mock_accounts',
   'mock_cash_flows',
   'mock_orders',
@@ -58,6 +58,12 @@ const IDENTITY_TABLES: readonly string[] = [
  * (the first-run guide saves one), so they are restored with an upsert and do not count as "data already stored".
  */
 const SETTINGS_TABLES: readonly string[] = ['user_settings'];
+
+/**
+ * Backed-up tables that point at a security (#139). `securities` is the shared catalogue the price job fills by
+ * itself, so only the ones these rows use are in a backup, and a restore matches them by currency and symbol.
+ */
+const SECURITY_TABLES = ['mock_holdings', 'mock_orders', 'mock_positions', 'daily_picks'] as const;
 
 const BACKUP_FORMAT = 1;
 /** The restore body can be larger than the 256 KB of the other routes. */
@@ -87,6 +93,10 @@ async function lastMigration(db: Db) {
   return rows[0]?.name ?? '';
 }
 
+const usedSecurities = `WHERE t.id IN (${SECURITY_TABLES.map(
+  (table) => `SELECT security_id FROM ${table}`,
+).join(' UNION ')})`;
+
 async function exportBackup(pool: Pool, now: () => Date) {
   const missing = await unlistedTables(pool);
   if (missing.length) {
@@ -99,7 +109,7 @@ async function exportBackup(pool: Pool, now: () => Date) {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     for (const table of BACKUP_TABLES) {
       const { rows } = await client.query<{ row: unknown }>(
-        `SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY 1`,
+        `SELECT to_jsonb(t) AS row FROM ${table} t ${table === 'securities' ? usedSecurities : ''} ORDER BY 1`,
       );
       tables[table] = rows.map((row) => row.row);
     }
@@ -140,6 +150,54 @@ const backupFile = z.object(
   { error: 'This file is not a mock-trading backup' },
 );
 
+type Row = Record<string, unknown>;
+
+/**
+ * Makes sure every security the backed-up rows use exists, and returns its id in this database by its id in the file.
+ * One the price job already stored is used as it is; a missing one is added under a new id. The rest of a full
+ * catalogue (files made before #139) is left to the price job.
+ */
+async function restoreSecurities(client: Db, tables: Record<string, Row[]>) {
+  const used = new Set(
+    SECURITY_TABLES.flatMap((table) =>
+      (tables[table] ?? []).map((row) => String(row['security_id'])),
+    ),
+  );
+  const wanted = (tables['securities'] ?? []).filter((row) => used.has(String(row['id'])));
+  const known = new Set(wanted.map((row) => String(row['id'])));
+  if ([...used].some((id) => !known.has(id))) {
+    throw new HttpError(400, 'The backup file has rows of a security that is not in it');
+  }
+  // LEFT JOIN: `id` is null for a security this database does not have yet.
+  const stored = await client.query<{ file_id: string; id: number | null }>(
+    `SELECT f.id AS file_id, s.id
+     FROM jsonb_to_recordset($1::jsonb) AS f(id text, currency text, symbol text)
+     LEFT JOIN securities s ON s.currency = f.currency AND s.symbol = f.symbol`,
+    [JSON.stringify(wanted)],
+  );
+  const ids = new Map<string, number>();
+  for (const row of stored.rows) if (row.id !== null) ids.set(row.file_id, row.id);
+  const missing: Row[] = [];
+  for (const row of wanted) {
+    const fileId = String(row['id']);
+    if (ids.has(fileId)) continue;
+    const next = await client.query<{ id: number }>(
+      "SELECT nextval(pg_get_serial_sequence('securities', 'id')) AS id",
+    );
+    const id = requireRow(next.rows).id;
+    ids.set(fileId, id);
+    missing.push({ ...row, id });
+  }
+  if (missing.length) {
+    await client.query(
+      `INSERT INTO securities OVERRIDING SYSTEM VALUE
+       SELECT * FROM jsonb_populate_recordset(NULL::securities, $1::jsonb)`,
+      [JSON.stringify(missing)],
+    );
+  }
+  return ids;
+}
+
 /**
  * Puts a backup into a database that holds none of its data. Refuses a file from a newer migration (this install
  * cannot know its columns) and a database that already has rows in a backed-up table. Counts per table come back.
@@ -159,7 +217,7 @@ async function restoreBackup(pool: Pool, input: unknown) {
     // Locked so two restores cannot both pass the empty check.
     await client.query('LOCK TABLE ' + BACKUP_TABLES.join(', ') + ' IN ACCESS EXCLUSIVE MODE');
     for (const table of BACKUP_TABLES) {
-      if (SETTINGS_TABLES.includes(table)) continue;
+      if (table === 'securities' || SETTINGS_TABLES.includes(table)) continue;
       const { rows } = await client.query(`SELECT 1 FROM ${table} LIMIT 1`);
       if (rows.length) {
         throw new HttpError(
@@ -168,14 +226,18 @@ async function restoreBackup(pool: Pool, input: unknown) {
         );
       }
     }
-    const counts: Record<string, number> = {};
+    const securityIds = await restoreSecurities(client, backup.tables);
+    const counts: Record<string, number> = { securities: securityIds.size };
+    // The backup may come from another user or install: its rows belong to whoever restores it (#26).
+    const userId = currentUserId();
     for (const table of BACKUP_TABLES) {
-      // The backup may come from another user or install: its rows belong to whoever restores it (#26). securities is shared.
-      const userId = currentUserId();
-      const rows =
-        table === 'securities' || userId === undefined
-          ? backup.tables[table]
-          : backup.tables[table].map((row) => ({ ...row, user_id: userId }));
+      if (table === 'securities') continue;
+      const pointsAtSecurity = (SECURITY_TABLES as readonly string[]).includes(table);
+      const rows = backup.tables[table].map((row) => ({
+        ...row,
+        ...(userId !== undefined && { user_id: userId }),
+        ...(pointsAtSecurity && { security_id: securityIds.get(String(row['security_id'])) }),
+      }));
       counts[table] = rows.length;
       if (!rows.length) continue;
       await client.query(
