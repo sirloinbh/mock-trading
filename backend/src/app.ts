@@ -145,7 +145,9 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   );
   app.use(
     '/api/mock/positions',
-    mockPositionsRouter(pool, (router) => addNextDayRoute(router, pool, options.kis, now)),
+    mockPositionsRouter(pool, today, options.kis, (router) =>
+      addNextDayRoute(router, pool, options.kis, now),
+    ),
   );
   app.use('/api/mock/accounts/:accountId/next-day-questions', mockQuestionsRouter(pool, now));
   // Security search and quotes, which the mock screens use to pick a security (#51).

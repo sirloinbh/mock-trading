@@ -123,6 +123,12 @@ const table: Record<string, Operation> = {
     body: ['MockStrategyBody', positions.strategyBody],
     status: [200, 400, 404, 409],
   },
+  'POST /api/mock/positions/:id/sell': {
+    summary:
+      'Sell a whole open position of any strategy at the best bid (409 when already sold, the market is closed or there is no bid)',
+    response: ['MockPosition', positions.positionResponse],
+    status: [200, 400, 404, 409, 429, 502, 503],
+  },
   [`GET ${accounts}/:accountId/next-day-questions`]: {
     summary: "List today's keep-or-sell questions of the long holds of a mock trading account",
     status: [200, 400, 404],

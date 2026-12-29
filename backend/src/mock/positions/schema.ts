@@ -19,6 +19,26 @@ export const previewQuery = z.object({
     .string({ error: 'Choose a security' })
     .regex(/^[1-9]\d{0,14}$/, 'The security ID is not valid'),
 });
+const won = z.number().int();
+/** One position as every positions route sends it (`toPosition`). Prices and quantities are decimal strings. */
+const positionSchema = z.object({
+  id: z.number().int(),
+  accountId: z.number().int(),
+  security: z.object({ id: z.number().int(), symbol: z.string(), name: z.string().nullable() }),
+  quantity: z.string(),
+  strategy: z.enum(['undecided', 'day_trade', 'long_hold']),
+  strategyChosenAt: z.string().nullable(),
+  strategySource: z.string().nullable(),
+  openedAt: z.string(),
+  closedAt: z.string().nullable(),
+  carriedOverAt: z.string().nullable(),
+  exitReason: z.enum(['take_profit', 'stop_loss', 'manual']).nullable(),
+  netGainKrw: won.nullable(),
+  netGainPct: z.string().nullable(),
+  buy: z.object({ price: z.string(), amountKrw: won, feeKrw: won }),
+  sell: z.object({ price: z.string(), amountKrw: won, feeKrw: won, taxKrw: won }).nullable(),
+});
+export const positionResponse = z.object({ position: positionSchema });
 export const strategyBody = z.object(
   {
     strategy: z.enum(['day_trade', 'long_hold'], { error: 'Choose day trade or long hold' }),

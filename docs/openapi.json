@@ -2488,6 +2488,104 @@
         }
       }
     },
+    "/api/mock/positions/{id}/sell": {
+      "post": {
+        "summary": "Sell a whole open position of any strategy at the best bid (409 when already sold, the market is closed or there is no bid)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockPosition"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in service unavailable (on /api/jobs/status also: background jobs not running)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/mock/positions/{id}/strategy": {
       "post": {
         "summary": "Choose day trade or long hold for an open position that is still undecided",
@@ -2964,6 +3062,205 @@
         "required": [
           "answer"
         ]
+      },
+      "MockPosition": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "accountId": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "security": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "symbol",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "quantity": {
+                "type": "string"
+              },
+              "strategy": {
+                "type": "string",
+                "enum": [
+                  "undecided",
+                  "day_trade",
+                  "long_hold"
+                ]
+              },
+              "strategyChosenAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "strategySource": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openedAt": {
+                "type": "string"
+              },
+              "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "carriedOverAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "exitReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "take_profit",
+                      "stop_loss",
+                      "manual"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "netGainKrw": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "netGainPct": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buy": {
+                "type": "object",
+                "properties": {
+                  "price": {
+                    "type": "string"
+                  },
+                  "amountKrw": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "feeKrw": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "price",
+                  "amountKrw",
+                  "feeKrw"
+                ],
+                "additionalProperties": false
+              },
+              "sell": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "price": {
+                        "type": "string"
+                      },
+                      "amountKrw": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "feeKrw": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "taxKrw": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "price",
+                      "amountKrw",
+                      "feeKrw",
+                      "taxKrw"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "accountId",
+              "security",
+              "quantity",
+              "strategy",
+              "strategyChosenAt",
+              "strategySource",
+              "openedAt",
+              "closedAt",
+              "carriedOverAt",
+              "exitReason",
+              "netGainKrw",
+              "netGainPct",
+              "buy",
+              "sell"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "additionalProperties": false
       },
       "MockStrategyBody": {
         "type": "object",

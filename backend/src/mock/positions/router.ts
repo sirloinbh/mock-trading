@@ -4,7 +4,14 @@ import type { Pool } from 'pg';
 import type { KisSource } from '../../prices/kis.js';
 import { HttpError, parseId } from '../../standard/http.js';
 import { buyBody, previewQuery, strategyBody } from './schema.js';
-import { buyAllIn, chooseStrategy, listPositions, previewAllIn, toPosition } from './service.js';
+import {
+  buyAllIn,
+  chooseStrategy,
+  listPositions,
+  previewAllIn,
+  sellPosition,
+  toPosition,
+} from './service.js';
 
 /** Routes under `/api/mock/accounts/:accountId/positions`; the account id is read once by `readAccountId` (#28). */
 export function mockAccountPositionsRouter(
@@ -42,13 +49,24 @@ export function mockAccountPositionsRouter(
 }
 
 /** `extend` adds routes of later steps to the same router (#310 adds the next-day answer), without an import cycle. */
-export function mockPositionsRouter(pool: Pool, extend?: (router: Router) => void) {
+export function mockPositionsRouter(
+  pool: Pool,
+  today: () => string,
+  kis: KisSource | undefined,
+  extend?: (router: Router) => void,
+) {
   const router = Router();
 
   router.post('/:id/strategy', async (req, res) => {
     const id = parseId(req.params.id, 'position');
     const body = strategyBody.parse(req.body);
     res.json({ position: toPosition(await chooseStrategy(pool, id, body.strategy, body.source)) });
+  });
+
+  // #143 The user's own sale of an open position of any strategy, whole and at the best bid.
+  router.post('/:id/sell', async (req, res) => {
+    const id = parseId(req.params.id, 'position');
+    res.json({ position: await sellPosition(pool, kis, today, id, 'manual') });
   });
 
   extend?.(router);

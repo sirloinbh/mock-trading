@@ -20,6 +20,7 @@ type Row = {
   currency: 'KRW' | 'USD';
   active: boolean;
   quantity: string;
+  reserved: string;
   cost_krw: string;
   close: string | null;
   trade_date: string | null;
@@ -54,6 +55,9 @@ export async function accountValue(db: Pool | PoolClient, accountId: number, tod
          SELECT id, initial_cash_krw, cash_krw FROM mock_accounts WHERE id = $1
        ), held AS (
          SELECT h.security_id, s.symbol, s.name, s.currency, s.active, h.quantity, h.cost_krw,
+                -- #143 Shares of an open position: only the position itself can sell them.
+                coalesce((SELECT sum(op.quantity) FROM mock_positions op
+                          WHERE op.account_id = a.id AND op.security_id = s.id AND op.closed_at IS NULL), 0) AS reserved,
                 p.close, p.trade_date, ($2::date - p.trade_date) > 5 AS stale, fx.fx_rate, fx.rate_date,
                 value.krw AS value_krw, value.krw - h.cost_krw AS profit_krw,
                 round((value.krw - h.cost_krw) * 100 / nullif(h.cost_krw, 0), 2) AS return_pct
@@ -113,6 +117,7 @@ export async function accountValue(db: Pool | PoolClient, accountId: number, tod
           active: row.active,
         },
         quantity: row.quantity,
+        reservedQuantity: row.reserved,
         price: row.close,
         priceDate: row.trade_date,
         priceStale: row.stale === true,

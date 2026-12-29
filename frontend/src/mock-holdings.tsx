@@ -29,6 +29,8 @@ type Holding = {
     active: boolean;
   };
   quantity: string;
+  /** Shares of an open position, which only the position itself can sell (#143). */
+  reservedQuantity?: string;
   price: string | null;
   priceDate: string | null;
   priceStale: boolean;
@@ -257,6 +259,9 @@ export function MockHoldings({ accountId }: { accountId: number }) {
                 title={ordering.title}
                 currency={ordered.security.currency}
                 heldQuantity={ordered.quantity}
+                {...(ordered.reservedQuantity !== undefined && {
+                  reservedQuantity: ordered.reservedQuantity,
+                })}
               />
             ) : null}
           </ResponsiveModal>
