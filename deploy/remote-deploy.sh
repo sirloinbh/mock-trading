@@ -88,7 +88,7 @@ compose_wait=${COMPOSE_WAIT_TIMEOUT:-180}
 health() {
   for _ in $(seq 1 10); do
     # Connection resets while containers start are expected; only the final result matters.
-    if curl -fsS "http://127.0.0.1:$web_port/api/health" > /dev/null 2>&1; then return 0; fi
+    if curl -fsS -m 5 "http://127.0.0.1:$web_port/api/health" > /dev/null 2>&1; then return 0; fi
     sleep 2
   done
   return 1
