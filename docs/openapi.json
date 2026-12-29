@@ -1630,7 +1630,7 @@
     },
     "/api/picks": {
       "get": {
-        "summary": "Get the Claude pick of a date (default today) with the news behind it",
+        "summary": "Get the Claude pick of a date (default today), the news behind it and how the run stands",
         "parameters": [
           {
             "name": "date",

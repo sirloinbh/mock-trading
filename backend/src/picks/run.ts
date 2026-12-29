@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import { DatabaseError, type Pool } from 'pg';
 
 import { serviceDate } from '../standard/http.js';
 import { buyKeyOf } from './buy.js';
@@ -10,7 +10,9 @@ import {
   orderIdOfKey,
   pickOfDay,
   type PickRow,
+  type RunStatus,
   savePick,
+  saveRun,
   setPickOrder,
 } from './store.js';
 
@@ -43,6 +45,25 @@ export type PickResult =
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** The reason for the card: the app's own messages, but not the text of a database error. */
+const reasonOf = (error: unknown) =>
+  error instanceof DatabaseError ? 'An unexpected server error occurred' : messageOf(error);
+
+/** Saves the state of the day's run for the card (#155). It never throws: a pick or a buy must not depend on it. */
+export async function recordRun(
+  pool: Pool,
+  log: PickLog,
+  day: string,
+  status: RunStatus,
+  reason: string | null = null,
+) {
+  try {
+    await saveRun(pool, day, status, reason);
+  } catch (error) {
+    log({ event: 'pick_run_not_saved', day, status, message: messageOf(error) });
+  }
+}
+
 /**
  * Buys a stored pick and links the order; null when another position is open. The buy and the link are two writes, so
  * an earlier run may have bought without linking: that order is looked up first, before its own open position would
@@ -55,7 +76,11 @@ async function buyStored(
 ): Promise<BuyOutcome | null> {
   const pickId = pick.id;
   const placed = await orderIdOfKey(pool, buyKeyOf(pickId));
-  if (placed === undefined && (await deps.hasOpenPosition())) return null;
+  const day = pick.pick_date;
+  if (placed === undefined && (await deps.hasOpenPosition())) {
+    await recordRun(pool, deps.log, day, 'buy_skipped_open_position');
+    return null;
+  }
   let orderId: number;
   let linked: boolean;
   try {
@@ -64,8 +89,10 @@ async function buyStored(
     linked = await setPickOrder(pool, pickId, orderId);
   } catch (error) {
     deps.log({ event: 'pick_buy_failed', pickId, message: messageOf(error) });
+    await recordRun(pool, deps.log, day, 'buy_failed', reasonOf(error));
     return { orderId: null, buyError: messageOf(error) };
   }
+  await recordRun(pool, deps.log, day, 'bought');
   // After the buy is saved and outside the try above: a message that fails must never turn a saved buy into a failed
   // one. Only the run that linked the order sends: a run that overlapped it (same order, same request key) does not,
   // so a pick is messaged at most once. A crash between the link and the send loses the message, never doubles it.
@@ -91,18 +118,29 @@ export async function makePick(
   const day = serviceDate(now);
   const existing = await pickOfDay(pool, day);
   if (existing) return { status: 'already_picked', pickId: existing.id };
-  if (await deps.hasOpenPosition()) return { status: 'skipped_open_position' };
+  if (await deps.hasOpenPosition()) {
+    await recordRun(pool, deps.log, day, 'skipped_open_position');
+    return { status: 'skipped_open_position' };
+  }
   const news = await newsForPick(pool, day);
-  if (news.length === 0) return { status: 'no_news' };
+  if (news.length === 0) {
+    await recordRun(pool, deps.log, day, 'no_news');
+    return { status: 'no_news' };
+  }
   const known = new Set(news.map((item) => item.id));
 
   let problem = '';
   for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const answer = await deps.claude.complete({
-      system: systemPrompt,
-      user: buildPrompt(news, attempt === 1 ? undefined : problem),
-      schema: answerSchema,
-    });
+    const answer = await deps.claude
+      .complete({
+        system: systemPrompt,
+        user: buildPrompt(news, attempt === 1 ? undefined : problem),
+        schema: answerSchema,
+      })
+      .catch(async (error: unknown) => {
+        await recordRun(pool, deps.log, day, 'no_valid_pick', 'Claude could not be reached');
+        throw error;
+      });
     const parsed = parseAnswer(answer.text);
     if ('problem' in parsed) {
       problem = parsed.problem;
@@ -128,12 +166,14 @@ export async function makePick(
           const stored = await pickOfDay(pool, day);
           return { status: 'already_picked', pickId: stored?.id ?? 0 };
         }
+        await recordRun(pool, deps.log, day, 'picked');
         deps.log({ event: 'pick_saved', day, pickId, symbol: security.symbol, attempt });
         return { status: 'picked', pickId };
       }
     }
     deps.log({ event: 'pick_rejected', day, attempt, problem });
   }
+  await recordRun(pool, deps.log, day, 'no_valid_pick', problem);
   return { status: 'no_valid_pick', problem };
 }
 

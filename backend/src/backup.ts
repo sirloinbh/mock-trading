@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { inTransaction } from './db.js';
+import { citedNewsSql } from './picks/store.js';
 import { requireRow } from './rows.js';
 import { HttpError } from './standard/http.js';
 import { currentUserId } from './user-scope.js';
@@ -37,6 +38,7 @@ export const EXCLUDED_TABLES = [
   'krx_holidays',
   'krx_market_days',
   'news_items',
+  'pick_runs',
   'price_api_calls',
   'price_fetch_state',
   'schema_migrations',
@@ -97,6 +99,12 @@ const usedSecurities = `WHERE t.id IN (${SECURITY_TABLES.map(
   (table) => `SELECT security_id FROM ${table}`,
 ).join(' UNION ')})`;
 
+/** A row as the file has it. #141: a pick stored before it kept its headlines gets them here, while news_items has them. */
+const exportedRow = (table: (typeof BACKUP_TABLES)[number]) =>
+  table === 'daily_picks'
+    ? `to_jsonb(t) || jsonb_build_object('news', coalesce(t.news, ${citedNewsSql('t.news_item_ids')}))`
+    : 'to_jsonb(t)';
+
 async function exportBackup(pool: Pool, now: () => Date) {
   const missing = await unlistedTables(pool);
   if (missing.length) {
@@ -109,7 +117,7 @@ async function exportBackup(pool: Pool, now: () => Date) {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     for (const table of BACKUP_TABLES) {
       const { rows } = await client.query<{ row: unknown }>(
-        `SELECT to_jsonb(t) AS row FROM ${table} t ${table === 'securities' ? usedSecurities : ''} ORDER BY 1`,
+        `SELECT ${exportedRow(table)} AS row FROM ${table} t ${table === 'securities' ? usedSecurities : ''} ORDER BY 1`,
       );
       tables[table] = rows.map((row) => row.row);
     }
@@ -236,6 +244,9 @@ async function restoreBackup(pool: Pool, input: unknown) {
       const rows = backup.tables[table].map((row) => ({
         ...row,
         ...(userId !== undefined && { user_id: userId }),
+        // #141 A file made before picks kept their headlines has only ids of the other database's news. They would name
+        // unrelated news here, so such a pick shows none.
+        ...(table === 'daily_picks' && { news: row['news'] ?? [] }),
         ...(pointsAtSecurity && { security_id: securityIds.get(String(row['security_id'])) }),
       }));
       counts[table] = rows.length;

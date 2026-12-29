@@ -24,8 +24,23 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
     return result;
   };
 
+  type News = { title: string; link: string; publisher: string | null };
+  const pickNews = async (call: Parameters<Parameters<typeof withApi>[1]>[0]) => {
+    const { data } = await call('/api/picks?date=2026-11-09');
+    const { news } = data['pick'] as { news: News[] };
+    return news.map(({ title, link, publisher }) => ({ title, link, publisher }));
+  };
+  const addNews = (title: string) =>
+    pool.query(
+      `INSERT INTO news_items (link, title, publisher, published_at, query, fetched_date)
+       VALUES ('https://n.test/' || $1::text, $1, 'n.test', now(), 'q', '2026-11-09')`,
+      [title],
+    );
+
   const seed = async () => {
     await resetDatabase(pool);
+    // The pick below cites id 1.
+    await addNews('Cited');
     const security = await pool.query<{ id: string }>(
       `INSERT INTO securities (market, symbol, name, kind, currency, active)
        VALUES ('KOSPI', '005930', 'Samsung', 'stock', 'KRW', true) RETURNING id`,
@@ -144,6 +159,40 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
       Number(next.rows[0]!.id) >
         Math.max(...(exported['mock_accounts'] as { id: number }[]).map((r) => r.id)),
     );
+  });
+
+  await t.test('a restored pick shows the news it cited and no other (#141)', async () => {
+    const cited = [{ title: 'Cited', link: 'https://n.test/Cited', publisher: 'n.test' }];
+    await seed();
+    let file: Record<string, unknown> = {};
+    await withApi(pool, async (call) => {
+      assert.deepEqual(await pickNews(call), cited, 'a pick stored without its headlines');
+      file = (await call('/api/backup')).data;
+    });
+    const tables = file['tables'] as Record<string, Record<string, unknown>[]>;
+    // A file made before #141 has the ids only.
+    const older = {
+      ...file,
+      tables: {
+        ...tables,
+        daily_picks: tables['daily_picks']!.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'news')),
+        ),
+      },
+    };
+    for (const [body, expected] of [
+      [file, cited],
+      [older, []],
+    ] as const) {
+      await resetDatabase(pool);
+      // The news job of this database ran first: its first row has the id the pick cites.
+      await addNews('Unrelated');
+      await withApi(pool, async (call) => {
+        const restored = await call('/api/backup/restore', { method: 'POST', body });
+        assert.equal(restored.status, 200);
+        assert.deepEqual(await pickNews(call), expected);
+      });
+    }
   });
 
   await t.test(

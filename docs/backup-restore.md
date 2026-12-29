@@ -21,7 +21,7 @@
 
 ## In-app backup (Settings)
 
-Settings has **Download backup** and **Restore backup** (#29). The file is JSON with the tables of the person's own data: accounts, cash flows, holdings, orders (with notes), positions, next-day questions, snapshots and picks, plus the securities those rows use. Prices, news, calendars, Kakao tokens and the audit log are not in it (jobs rebuild them; tokens are secrets).
+Settings has **Download backup** and **Restore backup** (#29). The file is JSON with the tables of the person's own data: accounts, cash flows, holdings, orders (with notes), positions, next-day questions, snapshots and picks (with the titles and links of the news they cite, #141), plus the securities those rows use. Prices, news, calendars, Kakao tokens and the audit log are not in it (jobs rebuild them; tokens are secrets).
 
 - A restore works only on a database with none of those rows, and refuses a file from a newer migration. A refused restore stores nothing. The saved settings (`user_settings`) do not count as data: a restore after the first-run guide works, replaces the saved row, and a file made before settings existed is accepted (#115).
 - Securities do not count as data either: the price job fills that table by itself. A restore finds each security by currency and symbol, adds the missing ones and points the restored rows at the ids of this database, so the ids can differ between the file and the database. Older files with the full catalogue still work; only the securities their rows use are taken from them (#139).
