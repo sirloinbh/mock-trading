@@ -25,8 +25,9 @@ const pickKey = apiKey('/api/picks');
 
 export function DailyPick() {
   const read = useApiQuery<Data>(pickKey, '/api/picks');
-  const { notice, error: showError } = useNotice();
-  useLoadError(read.error, showError, "Could not load today's pick");
+  const notices = useNotice();
+  const { notice } = notices;
+  useLoadError(read.error, notices, "Could not load today's pick");
   const pick = read.data?.pick;
 
   return (

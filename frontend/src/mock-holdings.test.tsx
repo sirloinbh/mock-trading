@@ -113,6 +113,16 @@ test('shows the total, profit and return of the account and each holding as the 
   ]);
 });
 
+test('a holding valued at its own fill price says fill, not close (#147)', async () => {
+  const body = answer.body as { holdings: unknown[] };
+  body.holdings = [
+    { ...samsung, price: '70100.0000', priceDate: '2026-11-24', priceSource: 'fill' },
+  ];
+  renderWithQuery(<MockHoldings accountId={7} />);
+  const table = await screen.findByRole('table', { name: 'Holdings' });
+  expect(within(table).getByText('Nov 24 fill ₩70,100')).toBeInTheDocument();
+});
+
 test('the table sorts by return, and the sort is announced on the header (#39)', async () => {
   renderWithQuery(<MockHoldings accountId={7} />);
   const table = await screen.findByRole('table', { name: 'Holdings' });

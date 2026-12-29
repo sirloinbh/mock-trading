@@ -36,9 +36,14 @@ export const formatPrice = (price: string, currency: 'KRW' | 'USD') =>
 /** The close in its own currency. */
 export const formatClose = (quote: Quote) => formatPrice(quote.close, quote.currency);
 
-/** "Nov 6 close", or "Delayed · Nov 6 close" for a close more than 5 days old. The one place this phrase is made. */
-export const quoteBasis = (quote: Pick<Quote, 'tradeDate' | 'stale'>) =>
-  `${quote.stale ? 'Delayed · ' : ''}${formatMonthDay(quote.tradeDate)} close`;
+/**
+ * "Nov 6 close", "Nov 6 fill" for the price of the user's own order-book trade (#147), or "Delayed · Nov 6 close" for a
+ * price more than 5 days old. The one place this phrase is made.
+ */
+export const quoteBasis = (
+  quote: Pick<Quote, 'tradeDate' | 'stale'> & { source?: 'close' | 'fill' | null | undefined },
+) =>
+  `${quote.stale ? 'Delayed · ' : ''}${formatMonthDay(quote.tradeDate)} ${quote.source === 'fill' ? 'fill' : 'close'}`;
 
 export const marketNames: Record<string, string> = {
   KOSPI: 'KOSPI',

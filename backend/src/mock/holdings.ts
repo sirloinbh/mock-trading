@@ -7,6 +7,9 @@ import { HttpError, parseId } from '../standard/http.js';
 // #53 What a mock account holds and how it has done.
 // - A holding is valued at the latest stored close, and a US holding at the latest stored USD deal base rate:
 //   value_krw = round(quantity × close × fx_rate), the same rule as an order (#52), in SQL numeric.
+// - #147 A holding traded from the live order book (#307) after its latest stored close is valued at that fill price
+//   until a close of the same day or a later one is stored: KRX closes arrive the next day, and the older close would
+//   book the price move before the buy as a gain or loss.
 // - Profit of a holding = value − the cost still held (mock_holdings.cost_krw, fees included, average cost).
 // - Account total = cash + the value of every holding. Account return = (total − initial cash) / initial
 //   cash, so it counts realized and unrealized gains and fees together.
@@ -24,6 +27,7 @@ type Row = {
   cost_krw: string;
   close: string | null;
   trade_date: string | null;
+  price_source: 'close' | 'fill' | null;
   stale: boolean | null;
   fx_rate: string | null;
   rate_date: string | null;
@@ -58,15 +62,22 @@ export async function accountValue(db: Pool | PoolClient, accountId: number, tod
                 -- #143 Shares of an open position: only the position itself can sell them.
                 coalesce((SELECT sum(op.quantity) FROM mock_positions op
                           WHERE op.account_id = a.id AND op.security_id = s.id AND op.closed_at IS NULL), 0) AS reserved,
-                p.close, p.trade_date, ($2::date - p.trade_date) > 5 AS stale, fx.fx_rate, fx.rate_date,
+                p.close, p.trade_date, p.price_source, ($2::date - p.trade_date) > 5 AS stale, fx.fx_rate, fx.rate_date,
                 value.krw AS value_krw, value.krw - h.cost_krw AS profit_krw,
                 round((value.krw - h.cost_krw) * 100 / nullif(h.cost_krw, 0), 2) AS return_pct
          FROM mock_holdings h
          JOIN account a ON a.id = h.account_id
          JOIN securities s ON s.id = h.security_id
          LEFT JOIN LATERAL (
-           SELECT close, trade_date FROM security_prices WHERE security_id = s.id
-           ORDER BY trade_date DESC LIMIT 1
+           -- The newer of the latest close and this account's latest book fill; on the same day the close wins.
+           SELECT close, trade_date, price_source FROM (
+             (SELECT close, trade_date, 'close' AS price_source FROM security_prices WHERE security_id = s.id
+              ORDER BY trade_date DESC LIMIT 1)
+             UNION ALL
+             (SELECT o.price, o.price_date, 'fill' FROM mock_orders o
+              WHERE o.account_id = a.id AND o.security_id = s.id AND o.fill_source = 'book'
+              ORDER BY o.id DESC LIMIT 1)
+           ) known ORDER BY trade_date DESC, price_source = 'close' DESC LIMIT 1
          ) p ON true
          LEFT JOIN LATERAL (
            SELECT fx_rate, rate_date FROM fx_rates WHERE currency = 'USD' AND s.currency = 'USD'
@@ -120,6 +131,8 @@ export async function accountValue(db: Pool | PoolClient, accountId: number, tod
         reservedQuantity: row.reserved,
         price: row.close,
         priceDate: row.trade_date,
+        // 'fill': the price of the account's own order-book trade, newer than any stored close (#147).
+        priceSource: row.price_source,
         priceStale: row.stale === true,
         fxRate: row.fx_rate,
         fxDate: row.rate_date,

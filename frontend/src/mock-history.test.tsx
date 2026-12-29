@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { MockHistory } from './mock-history';
 import { mockKey } from './mock-query';
-import { findLive } from './test/live';
+import { findLive, queryLive } from './test/live';
 import { renderWithQuery, testQueryClient } from './test/query';
 import { unexpectedRequest } from './test/unexpected';
 
@@ -359,4 +359,16 @@ test('applied filters are chips that remove one filter each, and no match offers
   // The unfiltered list comes back from the cache.
   expect(await screen.findAllByRole('listitem')).toHaveLength(3);
   expect(screen.queryByRole('group', { name: 'Applied filters' })).toBeNull();
+});
+
+test('Clear filters takes the date error away (#151)', async () => {
+  renderWithQuery(<MockHistory accountId={7} />);
+  await screen.findByRole('list');
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-09' } });
+  fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-01' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expect(await findLive('alert')).toHaveTextContent('cannot be after the end date');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(queryLive('alert')).toBeNull();
+  expect(screen.getByLabelText('Start date')).toHaveValue('');
 });

@@ -66,8 +66,8 @@ export function MockReturns({ accountId }: { accountId: number }) {
   // Bumped by Try again so a chart that failed to load is tried again.
   const [attempt, setAttempt] = useState(0);
   const notice = useNotice();
-  const { error: showError, clear } = notice;
-  useLoadError(read.error, showError, 'Could not load the return trend');
+  const { clear } = notice;
+  useLoadError(read.error, notice, 'Could not load the return trend');
   // A load that succeeds clears the message of one that failed before.
   const [seen, setSeen] = useState(read.data);
   if (read.data !== seen) {

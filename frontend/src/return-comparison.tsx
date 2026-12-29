@@ -47,8 +47,8 @@ const signedWon = (amount: number) =>
 type Bar = { name: string; pct: number; text: string; account: boolean };
 
 /**
- * The account's return and each benchmark's as bars from one zero line, each with its name and value written next
- * to it (no legend to decode). A benchmark with no rate yet has no bar. The tables under the bars are the same numbers.
+ * The account's return and each benchmark's as bars from one zero line, gains to the right and losses to the left
+ * (#149), each with its name and value written above it (no legend to decode). A benchmark with no rate yet has no bar. The tables under the bars are the same numbers.
  */
 function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benchmark[] }) {
   const accountBar: Bar = {
@@ -73,31 +73,44 @@ function ReturnBars({ account, benchmarks }: { account: string; benchmarks: Benc
     ),
   ];
   const best = bars.filter((bar) => !bar.account).sort((a, b) => b.pct - a.pct)[0];
-  const scale = Math.max(...bars.map((bar) => Math.abs(bar.pct)), 0.01);
+  // One scale from the biggest loss (or zero) to the biggest gain (or zero); `zero` is where 0% sits on it, in percent.
+  const low = Math.min(...bars.map((bar) => bar.pct), 0);
+  const high = Math.max(...bars.map((bar) => bar.pct), 0);
+  const span = Math.max(high - low, 0.01);
+  const zero = (-low / span) * 100;
   const label = best
     ? `Return over the period: your trades ${accountBar.text}; the best benchmark is ${best.name} at ${best.text}. The same values are in the table below.`
     : `Return over the period: your trades ${accountBar.text}. No benchmark has a rate yet.`;
   return (
-    <div role="img" aria-label={label} className="flex flex-col gap-2">
+    <div role="img" aria-label={label} className="flex flex-col gap-3">
       {bars.map((bar) => (
-        <div
-          key={bar.name}
-          aria-hidden
-          className="grid grid-cols-[minmax(6rem,10rem)_1fr_auto] items-center gap-3 text-body-sm"
-        >
-          <span className={bar.account ? 'font-medium' : 'text-muted-foreground'}>{bar.name}</span>
-          <span className="flex h-3 items-center">
+        <div key={bar.name} aria-hidden className="flex flex-col gap-1.5 text-body-sm">
+          <span className="flex justify-between gap-3">
+            <span className={bar.account ? 'font-medium' : 'text-muted-foreground'}>
+              {bar.name}
+            </span>
+            <span className="tabular-nums">{bar.text}</span>
+          </span>
+          {/* Its own full-width line, so the zero of every bar is at the same place whatever the texts are. */}
+          <span className="relative h-3">
+            {low < 0 ? (
+              <span
+                className="absolute -inset-y-1 w-px bg-muted-foreground"
+                style={{ left: `${zero}%` }}
+              />
+            ) : null}
             <span
-              className="h-3 rounded-sm"
+              data-testid="return-bar"
+              className="absolute inset-y-0 min-w-0.5 rounded-sm"
               style={{
-                width: `${Math.max((Math.abs(bar.pct) / scale) * 100, 2)}%`,
+                ...(bar.pct < 0 ? { right: `${100 - zero}%` } : { left: `${zero}%` }),
+                width: `${(Math.abs(bar.pct) / span) * 100}%`,
                 background: bar.account
                   ? 'var(--chart-series-1)'
                   : 'var(--chart-series-2, var(--muted-foreground))',
               }}
             />
           </span>
-          <span className="tabular-nums">{bar.text}</span>
         </div>
       ))}
     </div>
@@ -115,7 +128,7 @@ export function ReturnComparison({ accountId }: { accountId: number }) {
     path,
   );
   const notice = useNotice();
-  useLoadError(read.error, notice.error, 'Could not load the return');
+  useLoadError(read.error, notice, 'Could not load the return');
   const result = read.data?.account;
   const benchmarks = read.data?.benchmarks ?? [];
 
