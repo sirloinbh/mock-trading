@@ -21,6 +21,8 @@ let closed: Account[];
 let requests: { method: string; url: string; body: unknown }[];
 // The account that holds one share of Samsung Electronics (#53), if any.
 let heldBy: number | undefined;
+// Whether the account has an open position, which the server refuses to reset (#154).
+let holdsPosition: boolean;
 // When set, the next POST answers with this error instead.
 let failNext: { status: number; error: string } | undefined;
 
@@ -98,6 +100,11 @@ function fakeApi() {
           readAt: '2026-11-06T01:00:00.000Z',
         });
       }
+      if (method === 'GET' && page === 'positions') {
+        return json({
+          positions: [{ closedAt: holdsPosition ? null : '2026-11-06T02:00:00.000Z' }],
+        });
+      }
       if (method === 'GET' && page === 'orders') {
         return json({ orders: [], hasMore: false, securities: [] });
       }
@@ -147,6 +154,7 @@ beforeEach(() => {
   requests = [];
   failNext = undefined;
   heldBy = undefined;
+  holdsPosition = false;
   fakeApi();
 });
 
@@ -391,4 +399,45 @@ test('a created account whose reload fails is a note, not an error (#265)', asyn
     'Mock trading account created with ₩10,000,000. The account could not be reloaded; reload the page to see it',
   );
   expect(queryLive('alert')).toBeNull();
+});
+
+test('a refused reset says why next to the Reset button (#154)', async () => {
+  open = account(1, 10_000_000);
+  renderWithQuery(<MockAccount />);
+  const trigger = await screen.findByRole('button', { name: 'Reset' });
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole('dialog');
+  // The position was opened after this page loaded, so Reset was still offered.
+  failNext = { status: 409, error: 'Sell the open position before resetting this account' };
+  holdsPosition = true;
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const section = within(screen.getByRole('region', { name: 'Start over' }));
+  expect(section.getByRole('alert')).toHaveTextContent('Sell the open position before resetting');
+  expect(trigger).toHaveAccessibleDescription(/Sell the open position before resetting/);
+  await vi.waitFor(() => expect(trigger).toHaveAttribute('aria-disabled', 'true'));
+});
+
+test('Reset is off with the reason while a position is open (#154)', async () => {
+  open = account(1, 10_000_000);
+  holdsPosition = true;
+  renderWithQuery(<MockAccount />);
+  const trigger = await screen.findByRole('button', { name: 'Reset' });
+  expect(await screen.findByText('Sell the open position before starting over.')).toBeVisible();
+  expect(trigger).toHaveAttribute('aria-disabled', 'true');
+  expect(trigger).toHaveAccessibleDescription(/Sell the open position before starting over/);
+  fireEvent.click(trigger);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(posts()).toEqual([]);
+});
+
+test('an invalid reset amount says so next to the field (#154)', async () => {
+  open = account(1, 10_000_000);
+  renderWithQuery(<MockAccount />);
+  const amount = await screen.findByLabelText('New starting amount (KRW)');
+  fireEvent.change(amount, { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  const section = within(screen.getByRole('region', { name: 'Start over' }));
+  expect(section.getByRole('alert')).toHaveTextContent('must be at least ₩10,000');
+  expect(amount).toHaveAccessibleDescription(/must be at least ₩10,000/);
 });

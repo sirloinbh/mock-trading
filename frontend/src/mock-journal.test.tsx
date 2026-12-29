@@ -64,7 +64,7 @@ test('shows the orders on a timeline by day, each with its notes and a result ba
   ).getAllByRole('listitem');
   expect(items).toHaveLength(3);
   expect(items[0]).toHaveTextContent('Realized -₩1,234');
-  expect(items[1]).toHaveTextContent('If sold at the latest close +₩20,000');
+  expect(items[1]).toHaveTextContent('If sold at the latest price +₩20,000');
   expect(within(items[1]!).getByLabelText('Why I placed this order')).toHaveValue(
     'Earnings look strong',
   );

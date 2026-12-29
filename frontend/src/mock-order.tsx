@@ -13,6 +13,7 @@ import { parseQuantity } from './form-rules';
 import { formatDecimal, formatWon, sharesOf } from './format';
 import { RequestError, requestJson } from './lib/api';
 import { useNotice } from './lib/use-notice';
+import { cn } from './lib/utils';
 import { MockAllIn } from './mock-all-in';
 import { MockOrderBook } from './mock-order-book';
 import { mockKey } from './mock-query';
@@ -100,6 +101,7 @@ export function MockOrder({
   currency,
   heldQuantity,
   reservedQuantity,
+  inSheet = false,
 }: {
   securityId: number;
   title: string;
@@ -108,6 +110,8 @@ export function MockOrder({
   heldQuantity?: string;
   /** Of those, the shares of an open position: this form cannot sell them, "Sell now" in Positions does (#143). */
   reservedQuantity?: string;
+  /** The form is inside a ResponsiveModal, which scrolls by itself and has no tab bar below it (#158). */
+  inSheet?: boolean;
 }) {
   const client = useQueryClient();
   const ordered = () => void refreshReads(client, mockKey);
@@ -367,7 +371,14 @@ export function MockOrder({
         </div>
         {/* #36: on a phone the button stays above the tab bar while the note is typed. It stays enabled while
             checking so focus is kept; `busy` ignores a second press. */}
-        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] -mx-1 flex flex-col gap-2 border-t bg-background px-1 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0">
+        <div
+          data-testid="order-bar"
+          className={cn(
+            'sticky z-[var(--z-sticky)] -mx-1 flex flex-col gap-2 border-t bg-background px-1 py-3 sm:static sm:mx-0 sm:border-0 sm:p-0',
+            // Browsers measure `bottom` from inside the sheet's own padding (p-6), so -6 is its edge.
+            inSheet ? '-bottom-6' : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+          )}
+        >
           {/* #80 The amounts of the order, as the quantity changes. They come from the server's preview. */}
           <p
             role="status"

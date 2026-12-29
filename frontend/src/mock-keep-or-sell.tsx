@@ -12,6 +12,7 @@ import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { keepOrSellAnchor, mockKey, mockKeys } from './mock-query';
 import { refreshReads, useLoadError } from './query-reads';
+import { useRefocus } from './use-refocus';
 
 // #310 The morning question for each long hold: keep it or sell it. The server opens the questions at 08:30, sells
 // at the best bid once the market is open, and keeps the position when there is no answer by 15:00. This card
@@ -55,7 +56,7 @@ export function MockKeepOrSell() {
   const [busy, setBusy] = useState(false);
   // #153 The sale waiting for its second press, with the best bid when the order book could be read.
   const [selling, setSelling] = useState<{ question: Question; bid: string | undefined }>();
-  // Back to the pressed Sell button, or to the heading once the answer took the button away.
+  // Back to the pressed Sell button, or past it once the answer took the button away.
   const returnFocus = useRef<HTMLElement>(null);
 
   const questions = read.data?.questions ?? [];
@@ -70,6 +71,14 @@ export function MockKeepOrSell() {
     title.current?.focus({ preventScroll: true });
     document.getElementById(keepOrSellAnchor)?.scrollIntoView?.({ block: 'start' });
   }, [ready]);
+
+  // #156 An answer takes the pressed button away: the focus goes to the next open question, else to the heading.
+  const list = useRef<HTMLUListElement>(null);
+  const nextFocus = (answered?: number) =>
+    [...(list.current?.querySelectorAll<HTMLElement>('[data-question]') ?? [])]
+      .find((group) => group.dataset['question'] !== String(answered))
+      ?.querySelector('button') ?? title.current;
+  const refocus = useRefocus(read.data, () => nextFocus());
 
   if (accountId === undefined || (questions.length === 0 && !notice.notice)) return null;
 
@@ -92,6 +101,7 @@ export function MockKeepOrSell() {
       showError(cause, 'Could not save the answer');
     } finally {
       setBusy(false);
+      refocus.mark();
       void refreshReads(client, mockKey);
     }
   };
@@ -116,7 +126,7 @@ export function MockKeepOrSell() {
     if (!selling) return;
     try {
       await send(selling.question, 'sell');
-      returnFocus.current = title.current;
+      returnFocus.current = nextFocus(selling.question.id);
       setSelling(undefined);
     } catch (cause) {
       // A refusal (already answered, closed at 15:00) closes the dialog so the reason shows on the card. After a lost
@@ -159,7 +169,7 @@ export function MockKeepOrSell() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <Notice id="mock-keep-or-sell-notice" notice={notice.notice} />
-        <ul aria-label="Keep or sell questions" className="flex flex-col gap-2">
+        <ul ref={list} aria-label="Keep or sell questions" className="flex flex-col gap-2">
           {questions.map((question) => (
             <li
               key={question.id}
@@ -176,7 +186,12 @@ export function MockKeepOrSell() {
                 </span>
               </div>
               {question.status === 'open' ? (
-                <div role="group" aria-label={`${nameOf(question)} answer`} className="flex gap-2">
+                <div
+                  role="group"
+                  aria-label={`${nameOf(question)} answer`}
+                  data-question={question.id}
+                  className="flex gap-2"
+                >
                   <Button
                     type="button"
                     variant="outline"

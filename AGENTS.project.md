@@ -6,6 +6,7 @@ This file holds rules that apply only to mock-trading. The common instructions a
 
 - Service name: Mock Trading.
 - Dates are `YYYY-MM-DD`, and the service time zone is `Asia/Seoul`.
+- Money and share amounts are calculated, rounded and compared in SQL `numeric`, never as JS floating-point numbers. JS may add or compare whole-won integers within the safe range (`MAX_WON` in `backend/src/money.ts`) and print the values it gets.
 - Validate input on the server too. The source of the input schemas is `shared/contract.ts`.
 
 ## Work procedure (in addition to the common procedure)

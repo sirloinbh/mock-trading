@@ -8,6 +8,7 @@ import { HttpError, serviceTimeZone } from '../../standard/http.js';
 import type { Side } from '../pricing.js';
 import {
   cashChange,
+  heldPriceSql,
   openAccount,
   problemOf,
   quote,
@@ -116,7 +117,8 @@ export async function listOrders(
 
 // #293 The journal: every order with its notes and the result so far, newest first, a page at a time.
 // - A buy that became a position (#307) and was sold shows that position's realized net gain.
-// - Any other buy shows the gain if its shares were sold at the latest saved close (and rate), in SQL numeric.
+// - Any other buy shows the gain if its shares were sold at the price the holding is valued at (`heldPriceSql`, #186)
+//   and the latest rate, in SQL numeric.
 // - A sale shows the realized gain of its position; a close-price sale (#52) has no cost basis of its own yet
 //   (#295), so its result is null rather than a guess.
 export async function listJournal(
@@ -140,9 +142,7 @@ export async function listJournal(
      FROM mock_orders o
      JOIN securities s ON s.id = o.security_id
      LEFT JOIN mock_positions pos ON pos.buy_order_id = o.id OR pos.sell_order_id = o.id
-     LEFT JOIN LATERAL (
-       SELECT close FROM security_prices WHERE security_id = o.security_id ORDER BY trade_date DESC LIMIT 1
-     ) p ON true
+     LEFT JOIN LATERAL (${heldPriceSql('o.account_id', 'o.security_id')}) p ON true
      LEFT JOIN LATERAL (
        SELECT fx_rate FROM fx_rates WHERE currency = 'USD' AND o.currency = 'USD'
        ORDER BY rate_date DESC LIMIT 1

@@ -110,6 +110,17 @@ test('the long hold question message against the real database', { skip: !url },
       assert.match(String(messenger.sent[0]!['text']), /20 sh, last ₩68,000, -3\.00%/);
       assert.equal(lines[0]!['event'], 'kakao_long_hold_quote_failed');
 
+      // #186 A close older than the live-book fill is not used: the holding is still valued at the fill.
+      await reset();
+      await longHold();
+      await pool.query(
+        "INSERT INTO security_prices (security_id, trade_date, close, currency, source) VALUES ($1, '2026-11-23', 68000, 'KRW', 'TEST')",
+        [securityId],
+      );
+      const older = fakeMessenger();
+      await wire(older, '2026-11-25 08:30').handler({}, {} as never);
+      assert.match(String(older.sent[0]!['text']), /20 sh, last ₩70,100, 0\.00%/);
+
       await reset();
       await longHold();
       const bare = fakeMessenger();

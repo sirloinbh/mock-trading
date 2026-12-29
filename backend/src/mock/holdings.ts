@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 
 import { won } from '../money.js';
 import { HttpError, parseId } from '../standard/http.js';
+import { heldPriceSql } from './pricing.js';
 
 // #53 What a mock account holds and how it has done.
 // - A holding is valued at the latest stored close, and a US holding at the latest stored USD deal base rate:
@@ -68,17 +69,7 @@ export async function accountValue(db: Pool | PoolClient, accountId: number, tod
          FROM mock_holdings h
          JOIN account a ON a.id = h.account_id
          JOIN securities s ON s.id = h.security_id
-         LEFT JOIN LATERAL (
-           -- The newer of the latest close and this account's latest book fill; on the same day the close wins.
-           SELECT close, trade_date, price_source FROM (
-             (SELECT close, trade_date, 'close' AS price_source FROM security_prices WHERE security_id = s.id
-              ORDER BY trade_date DESC LIMIT 1)
-             UNION ALL
-             (SELECT o.price, o.price_date, 'fill' FROM mock_orders o
-              WHERE o.account_id = a.id AND o.security_id = s.id AND o.fill_source = 'book'
-              ORDER BY o.id DESC LIMIT 1)
-           ) known ORDER BY trade_date DESC, price_source = 'close' DESC LIMIT 1
-         ) p ON true
+         LEFT JOIN LATERAL (${heldPriceSql('a.id', 's.id')}) p ON true
          LEFT JOIN LATERAL (
            SELECT fx_rate, rate_date FROM fx_rates WHERE currency = 'USD' AND s.currency = 'USD'
            ORDER BY rate_date DESC LIMIT 1

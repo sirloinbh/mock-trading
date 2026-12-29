@@ -372,3 +372,25 @@ test('Clear filters takes the date error away (#151)', async () => {
   expect(queryLive('alert')).toBeNull();
   expect(screen.getByLabelText('Start date')).toHaveValue('');
 });
+
+test('removing a filter moves the focus to the next chip, then to the first field (#156)', async () => {
+  renderWithQuery(<MockHistory accountId={7} />);
+  await screen.findByRole('list');
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-11-01' } });
+  fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-09' } });
+  fireEvent.change(screen.getByLabelText('Security'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  const chip = (name: RegExp) => screen.getByRole('button', { name });
+  await screen.findByRole('group', { name: 'Applied filters' });
+  const remove = (button: HTMLElement) => {
+    button.focus();
+    fireEvent.click(button);
+  };
+  // The middle one: the chip after it. The last one: the chip before it. The only one: the start date.
+  remove(chip(/Remove filter: To/));
+  expect(chip(/Remove filter: Security/)).toHaveFocus();
+  remove(chip(/Remove filter: Security/));
+  expect(chip(/Remove filter: From/)).toHaveFocus();
+  remove(chip(/Remove filter: From/));
+  expect(screen.getByLabelText('Start date')).toHaveFocus();
+});
