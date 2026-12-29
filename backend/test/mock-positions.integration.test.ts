@@ -42,6 +42,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       `INSERT INTO securities (market, symbol, name, kind, currency, active) VALUES
          ('KOSPI', '005930', '삼성전자', 'stock', 'KRW', true),
          ('KOSPI', '999999', '휴장', 'stock', 'KRW', true),
+         ('KRX_ETF', '069500', 'KODEX 200', 'etf', 'KRW', true),
          ('KOSPI', '000660', 'SK하이닉스', 'stock', 'KRW', false),
          ('NASDAQ', 'AAPL', 'Apple Inc', 'stock', 'USD', true)
        RETURNING id, symbol`,
@@ -282,6 +283,36 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         // The closed position stays in the list.
         const list = await call(base());
         assert.equal((list.data['positions'] as Position[])[0]!.sell?.taxKrw, 1_960);
+      },
+      { today, kis },
+    );
+  });
+
+  await t.test('an ETF sale pays the commission but no transaction tax (#146)', async () => {
+    await reset(1_000_000);
+    await withApi(
+      pool,
+      async (call) => {
+        const quoted = await kis.quote('069500');
+        const [ask, bid] = [quoted.asks[0]!.price, quoted.bids[0]!.price];
+        const placed = await call(base(), { method: 'POST', body: buy('069500', ask) });
+        assert.equal(placed.status, 201);
+        const bought = placed.data['position'] as Position;
+        const cashBefore = await cashOf();
+        const sold = await sellPosition(pool, kis, today, bought.id);
+        const amountKrw = Number(bought.quantity) * Number(bid);
+        const feeKrw = Math.round(amountKrw * 0.00015);
+        assert.deepEqual(sold.sell, { price: `${bid}.0000`, amountKrw, feeKrw, taxKrw: 0 });
+        assert.equal(await cashOf(), cashBefore + amountKrw - feeKrw);
+        // The net gain counts the two fees and nothing else.
+        assert.equal(
+          sold.netGainKrw,
+          amountKrw - feeKrw - bought.buy.amountKrw - bought.buy.feeKrw,
+        );
+        const order = await pool.query<{ tax_krw: number }>(
+          "SELECT tax_krw FROM mock_orders WHERE side = 'sell'",
+        );
+        assert.deepEqual(order.rows, [{ tax_krw: 0 }]);
       },
       { today, kis },
     );

@@ -15,7 +15,12 @@ export const maxWon = BigInt(MAX_WON);
  * development special tax, KOSDAQ 0.20%, for sales from 2026-01-01. Taken from news reports of the 2026 tax law
  * revision; no official page was reachable when this was written (docs/changes/307-all-in-buy-strategy.md).
  */
-const SALE_TAX_RATE = '0.0020';
+const STOCK_SALE_TAX_RATE = '0.0020';
+
+export type SecurityKind = 'stock' | 'etf';
+
+/** #146 The transaction tax rate of a sale: ETF units are exempt, shares pay `STOCK_SALE_TAX_RATE`. */
+const saleTaxRate = (kind: SecurityKind) => (kind === 'etf' ? '0' : STOCK_SALE_TAX_RATE);
 
 export type Side = 'buy' | 'sell';
 export type Db = Pool | PoolClient;
@@ -178,12 +183,21 @@ export async function allInQuantity(db: Db, cash: string, ask: string, feeRate: 
 
 export type Amounts = { amount: string; fee: string; tax: string };
 
-/** The won amounts of `quantity` shares at a whole-won `price`, all in SQL numeric. */
-export async function amountsOf(db: Db, quantity: string, price: string, feeRate: string) {
+/**
+ * The won amounts of `quantity` shares at a whole-won `price`, all in SQL numeric. `tax` is what a sale of this kind
+ * of security pays; a buy pays none and ignores it.
+ */
+export async function amountsOf(
+  db: Db,
+  quantity: string,
+  price: string,
+  feeRate: string,
+  kind: SecurityKind,
+) {
   const { rows } = await db.query<Amounts>(
     `SELECT a::text AS amount, round(a * $3::numeric)::text AS fee, round(a * $4::numeric)::text AS tax
      FROM (SELECT round($1::numeric * $2::numeric) AS a) t`,
-    [quantity, price, feeRate, SALE_TAX_RATE],
+    [quantity, price, feeRate, saleTaxRate(kind)],
   );
   return requireRow(rows);
 }
