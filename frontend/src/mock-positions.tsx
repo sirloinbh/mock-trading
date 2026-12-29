@@ -133,7 +133,7 @@ export function MockPositions() {
   );
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
-  useLoadError(read.error, showError, 'Could not load the positions');
+  useLoadError(read.error, notice, 'Could not load the positions');
   const [busy, setBusy] = useState(false);
   const [selling, setSelling] = useState<{ position: Position; bid: string }>();
   const title = useRef<HTMLHeadingElement>(null);
@@ -242,6 +242,20 @@ export function MockPositions() {
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
           </div>
+        ) : !read.data ? (
+          // The notice above says why; an empty list would hide positions that may be open (#151).
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            onClick={() => {
+              void read.refetch();
+              // The button goes away while loading, so focus stays in the card on its heading.
+              title.current?.focus();
+            }}
+          >
+            Try again
+          </Button>
         ) : positions.length === 0 ? (
           <EmptyState
             headingLevel="h3"

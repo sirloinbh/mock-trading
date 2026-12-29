@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { MockPositions } from './mock-positions';
+import { findLive, queryLive } from './test/live';
 import { renderWithQuery } from './test/query';
 
 const position = (over: Record<string, unknown> = {}) => ({
@@ -195,4 +196,28 @@ test('groups the positions by strategy and shows the loading skeleton first (#39
       name: 'Beta',
     }),
   ).toBeInTheDocument();
+});
+
+test('a failed first load offers Try again instead of saying there are no positions (#151)', async () => {
+  const served = globalThis.fetch;
+  let broken = true;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) =>
+      broken && url.endsWith('/positions')
+        ? Promise.resolve(
+            new Response(JSON.stringify({ error: 'Cannot reach the server' }), { status: 503 }),
+          )
+        : served(url, init),
+    ),
+  );
+  renderWithQuery(<MockPositions />);
+  expect(await findLive('alert')).toHaveTextContent('Cannot reach the server');
+  expect(screen.queryByText('No positions yet')).not.toBeInTheDocument();
+
+  broken = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(screen.getByRole('heading', { name: 'Positions' })).toHaveFocus();
+  expect(await screen.findByRole('listitem', { name: 'Samsung Electronics' })).toBeInTheDocument();
+  expect(queryLive('alert')).toBeNull();
 });

@@ -49,7 +49,7 @@ export function MockKeepOrSell() {
   );
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
-  useLoadError(read.error, showError, 'Could not load the keep-or-sell questions');
+  useLoadError(read.error, notice, 'Could not load the keep-or-sell questions');
   const [busy, setBusy] = useState(false);
 
   const questions = read.data?.questions ?? [];

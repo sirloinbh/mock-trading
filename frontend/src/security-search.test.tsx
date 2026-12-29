@@ -1,10 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { formatMonthDay } from './quote-format';
 import { SecuritySearch } from './security-search';
 import { findLive, getLive } from './test/live';
-import { renderWithQuery } from './test/query';
+import { renderWithQuery, testQueryClient } from './test/query';
 
 const samsung = {
   id: 1,
@@ -306,4 +306,40 @@ test('a detail that failed to load can be tried again, by the button or the same
   fireEvent.click(result);
   expect(views()).toBe(3);
   expect(screen.getByLabelText('Quantity (shares)')).toHaveValue('5');
+});
+
+test('a background refetch keeps the results and announces nothing; the same search again does (#151)', async () => {
+  const path = '/api/prices/securities?q=Samsung';
+  answers[path] = { status: 200, body: { securities: [samsung] } };
+  renderWithQuery(<SecuritySearch />);
+  searchFor('Samsung');
+  await screen.findByRole('list', { name: 'Search results' });
+
+  // The refetch of a window focus, held open.
+  const served = globalThis.fetch;
+  let release = () => {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return served(url, init);
+    }),
+  );
+  let refetched: Promise<void> | undefined;
+  act(() => {
+    refetched = testQueryClient().refetchQueries();
+  });
+  await waitFor(() => expect(testQueryClient().isFetching()).toBe(1));
+  expect(screen.getByRole('list', { name: 'Search results' })).toBeInTheDocument();
+  expect(getLive('status')).toHaveTextContent('1 result for "Samsung"');
+  await act(async () => {
+    release();
+    await refetched;
+  });
+
+  searchFor('Samsung');
+  expect(await screen.findByText('Searching')).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Search results' })).toBeInTheDocument();
+  act(() => release());
+  expect(await screen.findByText('1 result for "Samsung"')).toBeInTheDocument();
 });

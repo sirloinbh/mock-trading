@@ -63,6 +63,8 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
     `/api/prices/securities?q=${encodeURIComponent(submitted)}`,
     { enabled: submitted !== '' },
   );
+  // The same text searched again: the only refetch that is announced. One on window focus stays quiet (#151).
+  const [again, setAgain] = useState(false);
   const [invalid, setInvalid] = useState(false);
   // `opened` counts reopenings of the selected result: clicking it again after its detail failed to load
   // opens the detail afresh (#197). A detail that loaded stays as it is, with any order being typed.
@@ -73,8 +75,9 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
   const detailFailed = useCallback((id: number) => {
     setSelection((current) => (current?.id === id ? { ...current, failed: true } : current));
   }, []);
-  const searching = !invalid && submitted !== '' && search.isFetching;
-  const securities = !invalid && !search.isFetching ? search.data?.securities : undefined;
+  const searching =
+    !invalid && submitted !== '' && search.isFetching && (again || search.data === undefined);
+  const securities = invalid ? undefined : search.data?.securities;
 
   // Opening a US security can fetch its name and close; the result row shows them without a new search.
   const refreshRow = useCallback(
@@ -104,8 +107,10 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
     }
     setInvalid(false);
     // The same text again asks the server again.
-    if (q === submitted) void search.refetch();
-    else setSubmitted(q);
+    if (q === submitted) {
+      setAgain(true);
+      void search.refetch().finally(() => setAgain(false));
+    } else setSubmitted(q);
   };
 
   const notice: NoticeValue | undefined = invalid
