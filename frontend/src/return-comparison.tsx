@@ -115,7 +115,7 @@ export function ReturnComparison({ accountId }: { accountId: number }) {
     path,
   );
   const notice = useNotice();
-  useLoadError(read.error, notice.error, 'Could not load the return');
+  useLoadError(read.error, notice, 'Could not load the return');
   const result = read.data?.account;
   const benchmarks = read.data?.benchmarks ?? [];
 

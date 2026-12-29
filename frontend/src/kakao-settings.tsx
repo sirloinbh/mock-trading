@@ -29,8 +29,9 @@ const stateText: Record<Status['state'], string> = {
 
 export function KakaoSettings() {
   const read = useApiQuery<Status>(statusKey, `${kakaoPath}/status`);
-  const { notice, status: showStatus, error: showError, clear } = useNotice();
-  useLoadError(read.error, showError, 'Could not load the KakaoTalk status');
+  const notices = useNotice();
+  const { notice, status: showStatus, error: showError, clear } = notices;
+  useLoadError(read.error, notices, 'Could not load the KakaoTalk status');
   const connect = useApiMutation<{ url: string }>(() => ({ path: `${kakaoPath}/connect` }));
   const test = useApiMutation<{ sent: boolean }>(() => ({ path: `${kakaoPath}/test` }), {
     invalidate: [statusKey],

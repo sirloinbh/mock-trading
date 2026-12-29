@@ -2,6 +2,7 @@ import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react
 import { useEffect, useRef } from 'react';
 
 import type { RequestError } from './lib/api';
+import type { NoticeValue, useNotice } from './lib/use-notice';
 
 // #213 Helpers for a page whose reads share a root key (the Ledger page's `ledgerKey`, Mock trading's `mockKey`):
 // a write refreshes every read under the root, and a section checks its own list after that.
@@ -18,20 +19,35 @@ export async function refreshReads(client: QueryClient, queryKey: QueryKey) {
 }
 
 /**
- * Shows a failed load of a section's list in the section's notice (`showError` with `fallback`), once per failure.
+ * Shows a failed load of a section's list in the section's notice (with `fallback`), once per failure, and takes that
+ * message away when the load works again (#151). A message another action put there meanwhile stays.
  * Returns `explained`: a failure the section already put in words itself (see `useReadsReload`) is not shown again.
  */
 export function useLoadError(
   error: unknown,
-  showError: (cause: unknown, fallback?: string) => void,
+  { notice, error: showError, clear }: ReturnType<typeof useNotice>,
   fallback: string,
 ) {
   const shown = useRef<unknown>(null);
+  // The notice object this hook made: it arrives with the render after `showError`.
+  const own = useRef<NoticeValue | undefined>(undefined);
+  const claiming = useRef(false);
   useEffect(() => {
-    if (!error || error === shown.current) return;
+    if (!claiming.current) return;
+    claiming.current = false;
+    own.current = notice;
+  }, [notice]);
+  useEffect(() => {
+    if (!error) {
+      if (own.current && own.current === notice) clear();
+      own.current = undefined;
+      return;
+    }
+    if (error === shown.current) return;
     shown.current = error;
+    claiming.current = true;
     showError(error, fallback);
-  }, [error, showError, fallback]);
+  }, [error, notice, showError, clear, fallback]);
   return (explained: unknown) => {
     shown.current = explained;
   };

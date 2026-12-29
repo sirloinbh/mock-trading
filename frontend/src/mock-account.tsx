@@ -52,7 +52,7 @@ export function MockAccount() {
   const createInput = useRef<HTMLInputElement>(null);
   const notice = useNotice();
   const { error: showError, status: showStatus } = notice;
-  const explained = useLoadError(read.error, showError, 'Could not load the mock trading account');
+  const explained = useLoadError(read.error, notice, 'Could not load the mock trading account');
   const reloadMock = useReadsReload(mockKey);
   // Every mock read loads again; a failure of the account read is left to the caller to word.
   const load = () => reloadMock<State>(mockKeys.accounts, explained);
