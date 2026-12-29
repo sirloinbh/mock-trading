@@ -206,6 +206,92 @@ test('backup and restore against the real database', { skip: !url }, async (t) =
   );
 
   await t.test(
+    'a restore works when the price job already stored securities under other ids (#139)',
+    async () => {
+      await seed();
+      // The catalogue of the source install: more securities, of which the rows use one.
+      await pool.query(
+        `INSERT INTO securities (market, symbol, name, kind, currency)
+         SELECT 'KOSDAQ', lpad(n::text, 6, '9'), 'Other ' || n, 'stock', 'KRW' FROM generate_series(1, 50) AS n`,
+      );
+      let file: Record<string, unknown> = {};
+      await withApi(pool, async (call) => {
+        file = (await call('/api/backup')).data;
+      });
+      const tables = file['tables'] as Record<string, Record<string, unknown>[]>;
+      assert.deepEqual(
+        tables['securities']!.map((row) => row['symbol']),
+        ['005930'],
+      );
+      const symbols = async () => {
+        const { rows } = await pool.query<{ place: string; symbol: string }>(
+          `SELECT u.place, s.symbol FROM (
+             SELECT 'holding' AS place, security_id FROM mock_holdings
+             UNION ALL SELECT 'order', security_id FROM mock_orders
+             UNION ALL SELECT 'position', security_id FROM mock_positions
+             UNION ALL SELECT 'pick', security_id FROM daily_picks
+           ) u JOIN securities s ON s.id = u.security_id ORDER BY 1`,
+        );
+        return rows;
+      };
+      const before = await symbols();
+      assert.equal(before.length, 4);
+
+      // A file made before #139 carries the whole catalogue, here with a security this install does not have.
+      const full = {
+        ...file,
+        tables: {
+          ...tables,
+          securities: [
+            ...tables['securities']!,
+            { ...tables['securities']![0], id: 777, symbol: '000660', name: 'SK hynix' },
+          ],
+        },
+      };
+      for (const body of [file, full]) {
+        await resetDatabase(pool);
+        // The price job ran first: another security has the id the file uses for Samsung.
+        await pool.query(
+          `INSERT INTO securities (market, symbol, name, kind, currency)
+           VALUES ('KOSPI', '000020', 'Dongwha', 'stock', 'KRW'), ('KOSPI', '005930', 'Samsung Electronics', 'stock', 'KRW')`,
+        );
+        await withApi(pool, async (call) => {
+          const restored = await call('/api/backup/restore', { method: 'POST', body });
+          assert.equal(restored.status, 200);
+          assert.equal((restored.data['restored'] as Record<string, number>)['securities'], 1);
+        });
+        assert.deepEqual(await symbols(), before);
+        assert.equal((await counts())['securities'], 2, 'no security is added or doubled');
+      }
+
+      // A security the price job has not stored is added under a free id.
+      await resetDatabase(pool);
+      await pool.query(
+        `INSERT INTO securities (market, symbol, name, kind, currency)
+         VALUES ('KOSPI', '000020', 'Dongwha', 'stock', 'KRW')`,
+      );
+      await withApi(pool, async (call) => {
+        const restored = await call('/api/backup/restore', { method: 'POST', body: file });
+        assert.equal(restored.status, 200);
+        assert.deepEqual(await symbols(), before);
+        assert.equal((await counts())['securities'], 2);
+      });
+
+      // Rows of a security the file does not have are refused, and nothing is stored.
+      await resetDatabase(pool);
+      await withApi(pool, async (call) => {
+        const refused = await call('/api/backup/restore', {
+          method: 'POST',
+          body: { ...file, tables: { ...tables, securities: [] } },
+        });
+        assert.equal(refused.status, 400);
+        assert.match(String(refused.data['error']), /security that is not in it/);
+      });
+      assert.equal((await counts())['mock_accounts'], 0);
+    },
+  );
+
+  await t.test(
     'a restore is refused when data exists, the file is newer or not a backup',
     async () => {
       await seed();
