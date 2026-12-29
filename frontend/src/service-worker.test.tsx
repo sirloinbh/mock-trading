@@ -87,9 +87,9 @@ test('the service worker leaves /api/ requests to the network and never caches t
   expect(handled('/api/export', 'navigate')).toBe(false);
   expect(caches.match).not.toHaveBeenCalled();
   expect(caches.open).not.toHaveBeenCalled();
-  // Pages fall back to offline.html and hashed build files are cached, as docs/mobile-app.md says.
+  // Pages fall back to offline.html. Hashed build files are left to the browser's own cache (project-standards #1802).
   expect(handled('/journal', 'navigate')).toBe(true);
-  expect(handled('/assets/index-abc123.js')).toBe(true);
+  expect(handled('/assets/index-abc123.js')).toBe(false);
   // With features.shareTarget the worker also receives a shared POST to /share (and only that); a plain GET is left alone.
   const receivesShares = swSource.includes('SHARE_TYPES');
   expect(handled('/share', 'navigate', 'POST')).toBe(receivesShares);

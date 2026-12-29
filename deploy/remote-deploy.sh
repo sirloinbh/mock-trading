@@ -1,7 +1,6 @@
 #!/bin/bash
 # Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
-# Runs on the Lightsail server from /opt/mock-trading, started by scripts/deploy.ps1 or
-# by autodeploy.sh.
+# Runs on the Lightsail server from /opt/mock-trading, started by autodeploy.sh or by hand.
 #   deploy <ref>  build the commit, back up, migrate, start, health check; on failure
 #                 start the previous images again
 #   rollback [tag] start the previously deployed images again, or the images of an earlier commit tag

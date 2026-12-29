@@ -133,7 +133,7 @@ export async function crossUserProblems(pool: UserDataPool, test: CrossUserCase)
 /** The tables of one app's user data, parents before children (the order a restore inserts them in). */
 export type BackupTables = readonly string[];
 /** A backup file: the signed-in user's rows, by table. Each row is the table's columns, `user_id` included. */
-export type UserBackup = Record<string, Record<string, unknown>[]>;
+export type UserBackup = { version: 1; tables: Record<string, Record<string, unknown>[]> };
 
 function checkTables(tables: BackupTables): void {
   if (tables.length === 0) throw new Error('A backup needs at least one table');
@@ -142,49 +142,83 @@ function checkTables(tables: BackupTables): void {
   }
 }
 
+type Column = { name: string; type: string; generated: boolean; sequence: string | null };
+
+async function columnsOf(db: UserDataClient, table: string): Promise<Column[]> {
+  const { rows } = await db.query(
+    `SELECT column_name::text AS name, data_type::text AS type, is_generated = 'ALWAYS' AS generated,
+       pg_get_serial_sequence(format('%I.%I', table_schema, table_name), column_name) AS sequence
+     FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position`,
+    [table],
+  );
+  if (rows.length === 0) throw new Error(`The table ${table} does not exist`);
+  return rows as Column[];
+}
+
 /**
  * The in-app backup (#1631): the signed-in user's rows of `tables`, nothing else. It runs inside `withUser`, so RLS
- * limits it, and each query also says `WHERE user_id = $1`. A whole-database dump stays an owner-role job in the deploy scripts.
+ * limits it, and each query also says `WHERE user_id = $1`. All tables are read from one snapshot. PostgreSQL writes the
+ * values as JSON, so dates and times keep their exact value; bigint and numeric are text, because a JavaScript number
+ * would round them. A whole-database dump stays an owner-role job in the deploy scripts.
  */
 export async function exportUserBackup(pool: UserDataPool, userId: string, tables: BackupTables): Promise<UserBackup> {
   checkTables(tables);
   return withUser(pool, userId, async (db) => {
-    const backup: UserBackup = {};
+    const backup: UserBackup = { version: 1, tables: {} };
+    // One statement sees one snapshot, so a child row never arrives without its parent.
+    const parts: string[] = [];
     for (const table of tables) {
-      backup[table] = (await db.query(`SELECT * FROM ${table} WHERE user_id = $1`, [userId])).rows;
+      const exact = (await columnsOf(db, table)).filter((c) => c.type === 'bigint' || c.type === 'numeric');
+      const texts = exact.map((c) => ` || jsonb_build_object('${c.name}', t."${c.name}"::text)`).join('');
+      parts.push(`(SELECT coalesce(jsonb_agg(to_jsonb(t)${texts}), '[]') FROM ${table} t WHERE user_id = $1) AS ${table}`);
     }
+    const row = (await db.query(`SELECT ${parts.join(', ')}`, [userId])).rows[0];
+    for (const table of tables) backup.tables[table] = row?.[table] as Record<string, unknown>[];
     return backup;
   });
+}
+
+/** Checks the shape of an uploaded backup before anything is changed. */
+function readBackup(file: unknown, tables: BackupTables, complete: boolean): UserBackup['tables'] {
+  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (!isObject(file) || file['version'] !== 1) throw new Error('This backup version is not supported');
+  const content = file['tables'];
+  if (!isObject(content)) throw new Error('The backup has no tables');
+  for (const name of Object.keys(content)) {
+    if (!tables.includes(name)) throw new Error(`The backup has a table this app does not restore: ${name}`);
+  }
+  const result: UserBackup['tables'] = {};
+  for (const table of tables) {
+    if (complete && !Object.hasOwn(content, table)) throw new Error(`The backup is incomplete, nothing was changed: ${table} is missing`);
+    const rows: unknown = Object.hasOwn(content, table) ? content[table] : [];
+    if (!Array.isArray(rows)) throw new Error(`The backup rows of ${table} are not a list`);
+    result[table] = rows.map((row: unknown) => {
+      if (!isObject(row)) throw new Error(`A row of ${table} is not an object`);
+      return row;
+    });
+  }
+  return result;
 }
 
 /**
  * The in-app restore (#1631), in one transaction as the signed-in user. Every `user_id` in the file is replaced by the
  * signed-in user's id, so a file made by someone else lands in this user's account and never in theirs. It touches no
  * other user's rows. `mode: 'empty'` (the default) refuses when this user already has rows in these tables; `mode:
- * 'replace'` deletes this user's rows first, children before parents. Returns how many rows went into each table.
+ * 'replace'` deletes this user's rows first, children before parents, and refuses a file that lacks one of `tables`.
+ * Ids are kept and the id counters move past them (#1785). Returns how many rows went into each table.
  */
 export async function restoreUserBackup(
   pool: UserDataPool,
   userId: string,
   tables: BackupTables,
-  backup: UserBackup,
+  backup: unknown,
   options: { mode?: 'empty' | 'replace' } = {},
 ): Promise<Record<string, number>> {
   checkTables(tables);
-  for (const name of Object.keys(backup)) {
-    if (!tables.includes(name)) throw new Error(`The backup has a table this app does not restore: ${name}`);
-  }
-  for (const table of tables) {
-    const rows: unknown = backup[table] ?? [];
-    if (!Array.isArray(rows)) throw new Error(`The backup rows of ${table} are not a list`);
-    for (const row of rows) {
-      if (typeof row !== 'object' || row === null || Array.isArray(row)) throw new Error(`A row of ${table} is not an object`);
-      for (const column of Object.keys(row)) {
-        if (!NAME_PATTERN.test(column)) throw new Error(`Not a plain column name in ${table}: ${column}`);
-      }
-    }
-  }
+  const content = readBackup(backup, tables, options.mode === 'replace');
   return withUser(pool, userId, async (db) => {
+    // No other insert may take an id between reading a counter and moving it.
+    await db.query(`LOCK TABLE ${tables.join(', ')} IN SHARE ROW EXCLUSIVE MODE`);
     if (options.mode === 'replace') {
       for (const table of [...tables].reverse()) await db.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
     } else {
@@ -195,16 +229,39 @@ export async function restoreUserBackup(
     }
     const counts: Record<string, number> = {};
     for (const table of tables) {
-      const rows = backup[table] ?? [];
-      for (const row of rows) {
-        const columns = Object.keys(row).filter((column) => column !== 'user_id');
-        const names = [...columns, 'user_id'];
-        const values = [...columns.map((column) => row[column]), userId];
-        const marks = names.map((_, index) => `$${index + 1}`).join(', ');
-        await db.query(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${marks})`, values);
-      }
+      const rows = (content[table] ?? []).map((row) => ({ ...row, user_id: userId }));
+      if (rows.length > 0) await insertRows(db, table, rows);
       counts[table] = rows.length;
     }
     return counts;
   });
+}
+
+async function insertRows(db: UserDataClient, table: string, rows: Record<string, unknown>[]): Promise<void> {
+  const columns = await columnsOf(db, table);
+  const inFile = new Set(rows.flatMap((row) => Object.keys(row)));
+  for (const name of inFile) {
+    if (!columns.some((c) => c.name === name)) throw new Error(`The backup has a column ${table} does not have: ${name}`);
+  }
+  // Only the columns the file has, so a column added later takes its default; the database fills generated columns itself.
+  const used = columns.filter((c) => inFile.has(c.name) && !c.generated);
+  const names = used.map((c) => `"${c.name}"`).join(', ');
+  await db.query(
+    `INSERT INTO ${table} (${names}) OVERRIDING SYSTEM VALUE SELECT ${names} FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)`,
+    [JSON.stringify(rows)],
+  );
+  for (const { name, sequence } of used) {
+    if (sequence === null) continue;
+    // RLS hides other users' rows from max(), so the counter only ever moves up. An id near the end of the range would leave no
+    // new ids for anyone, so it is refused.
+    const { rows: found } = await db.query(
+      `SELECT max(t."${name}") > (SELECT seqmax / 2 FROM pg_sequence WHERE seqrelid = $1::regclass) AS "tooHigh" FROM ${table} t`,
+      [sequence],
+    );
+    if (found[0]?.['tooHigh'] === true) throw new Error(`The backup has an id in ${table} that is too high`);
+    await db.query(
+      `SELECT setval($1::regclass, m.id) FROM (SELECT max("${name}") AS id FROM ${table}) m, ${sequence} s WHERE m.id > s.last_value OR (m.id = s.last_value AND NOT s.is_called)`,
+      [sequence],
+    );
+  }
 }

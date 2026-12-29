@@ -13,7 +13,7 @@ Organize how this app is developed, verified, and operated so it can be repeated
 
 - The central repo `sirloinbh/project-standards` sets the shared standards (stack allow-list, versions, directory rules, design tokens). If a shared standard must change, open an issue in the central repo, not in this repo.
 - Check the current package.json, lockfile, API and SQL, Compose, and CI, and tell what is actually implemented apart from what is only recommended (not adopted). Do not install the whole recommended list automatically.
-- The user is one person, and login is not in the current requirements. Dates use the Asia/Seoul time zone. The project's own domain rules are in `AGENTS.project.md`.
+- Sign-in is the shared one (`sirloinbh/shared-auth`): do not add a second one. A new table of user data gets a `user_id` and row-level security, and a new route runs its queries as the signed-in user. Dates use the Asia/Seoul time zone. The project's own domain rules are in `AGENTS.project.md`.
 - When you change or add a tool, first write down the real problem, the data impact, and how you will verify it. Install packages only after the user reconfirms.
 
 ## Steps

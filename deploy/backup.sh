@@ -48,11 +48,14 @@ signal_message=""
 restore_container=""
 # The unfinished dump file while pg_dump runs; removed on any exit so a failed dump leaves nothing behind (#874).
 partial_file=""
+# The output of the session that holds the snapshot of a dump (#1784); removed on any exit.
+snapshot_file=""
 # The encrypted copy waiting for its upload; removed on any exit.
 encrypted_file=""
 finish() {
   local status=$?
   if [ -n "$partial_file" ]; then rm -f "$partial_file"; fi
+  if [ -n "$snapshot_file" ]; then rm -f "$snapshot_file"; fi
   if [ -n "$encrypted_file" ]; then rm -f "$encrypted_file"; fi
   if [ -n "$restore_container" ]; then docker rm -f "$restore_container" > /dev/null 2>&1 || true; fi
   if [ -n "$signal_check" ] && [ -f deploy/notify.sh ]; then
@@ -142,6 +145,32 @@ upload() {
   echo "uploaded mock-trading/$name to s3://$bucket"
 }
 
+# A psql session that keeps one snapshot open, so pg_dump and the row counts see the same rows (#1784): a job that writes
+# during the dump does not make the restore check fail. The session reads fd 6 and writes to $snapshot_file. snapshot_id
+# stays empty when it cannot start; the dump is then taken without it and gets no row counts.
+snapshot_id=""
+snapshot_pid=""
+open_snapshot() {
+  local id=""
+  exec 6> >(exec docker exec -i "$1" sh -c 'exec psql -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$snapshot_file" 8>&-)
+  snapshot_pid=$!
+  # The session is idle while pg_dump runs, so an idle timeout must not end it. A subshell writes: if the session is gone,
+  # the broken pipe ends only the subshell.
+  (printf '%s;\n' 'set idle_in_transaction_session_timeout = 0' 'begin isolation level repeatable read, read only' 'select pg_export_snapshot()' >&6) 2> /dev/null || true
+  for _ in $(seq 1 150); do
+    if IFS= read -r id 2> /dev/null < "$snapshot_file" || ! kill -0 "$snapshot_pid" 2> /dev/null; then break; fi
+    sleep 0.2
+  done
+  if [[ "$id" =~ ^[0-9A-F]+-[0-9A-F]+-[0-9]+$ ]]; then snapshot_id=$id; fi
+}
+# Runs COUNT_SQL in that session, ends it and prints the counts. Fails when the session or the query failed.
+count_snapshot() {
+  if [ -n "$snapshot_id" ]; then (printf '%s;\n' "$COUNT_SQL" >&6) 2> /dev/null || true; fi
+  exec 6>&-
+  if ! wait "$snapshot_pid" || [ -z "$snapshot_id" ]; then return 1; fi
+  tail -n +2 "$snapshot_file"
+}
+
 dump() {
   local label=${1:-} name file dbc
   # One dump at a time across the apps on the server, so they do not compete for memory.
@@ -153,15 +182,19 @@ dump() {
   file=$dir/$name.sql.gz
   # --no-owner keeps the dump restorable into a database whose user has another name.
   partial_file=$file.part
-  docker exec "$dbc" sh -c 'pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | gzip > "$file.part"
+  snapshot_file=$dir/$name.snapshot.part
+  open_snapshot "$dbc"
+  docker exec "$dbc" sh -c 'pg_dump --no-owner --no-privileges ${0:+--snapshot="$0"} -U "$POSTGRES_USER" -d "$POSTGRES_DB"' "$snapshot_id" | gzip > "$file.part"
   mv "$file.part" "$file"
   partial_file=""
   # Row counts are for the weekly restore check only: a failure here must not fail the dump
   # (or block a deploy). Without the file, the next restore check reports it.
-  if ! docker exec "$dbc" sh -c 'psql -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$0"' "$COUNT_SQL" > "$dir/$name.counts"; then
+  if ! count_snapshot > "$dir/$name.counts"; then
     echo "row counts failed; $file has no .counts for the restore check" >&2
     rm -f "$dir/$name.counts"
   fi
+  rm -f "$snapshot_file"
+  snapshot_file=""
   # Also a .part file older than a day, left by a killed script (the exit handler cannot run then).
   find "$dir" -maxdepth 1 \( \( -name "$db-*.sql.gz" -o -name "$db-*.counts" \) -mtime +14 -o -name "$db-*.part" -mtime +0 \) -delete
   # Only the nightly dump prunes; a failed prune is retried the next night and does not fail the backup.
