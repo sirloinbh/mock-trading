@@ -23,7 +23,7 @@
 
 Settings has **Download backup** and **Restore backup** (#29). The file is JSON with the tables of the person's own data: securities, accounts, cash flows, holdings, orders (with notes), positions, next-day questions, snapshots and picks. Prices, news, calendars, Kakao tokens and the audit log are not in it (jobs rebuild them; tokens are secrets).
 
-- A restore works only on a database with none of those rows, and refuses a file from a newer migration. A refused restore stores nothing.
+- A restore works only on a database with none of those rows, and refuses a file from a newer migration. A refused restore stores nothing. The saved settings (`user_settings`) do not count as data: a restore after the first-run guide works, replaces the saved row, and a file made before settings existed is accepted (#115).
 - `backend/src/backup.ts` lists every table as backed up or excluded; a table in neither makes the download fail with its name, and `backup.integration.test.ts` checks it, so a new table has to be classified on purpose.
 - This is not a replacement for the dumps below: it is for moving data and for checking it by eye.
 
