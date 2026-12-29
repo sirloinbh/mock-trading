@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 
 import { benchmarkQueue, runBaseRateFetch } from '../src/benchmark-fetch.js';
 import type { BaseRateSource } from '../src/prices/benchmark-sources.js';
+import { addDays } from '../src/prices/dates.js';
 import { SourceError } from '../src/prices/sources.js';
 import { testDatabase } from './test-database.js';
 
@@ -54,38 +55,77 @@ test('base rate fetch against the real database', { skip: !url }, async (t) => {
       ]);
       await runBaseRateFetch(pool, source, now, quiet);
       assert.equal(calls.length, 1);
-      // The next day asks only from the day after the last checked day.
+      // The next day asks from the day after the newest stored rate, not after the last day asked for.
       await runBaseRateFetch(pool, source, new Date('2026-11-25T03:30:00Z'), quiet);
-      assert.deepEqual(calls[1], '2026-11-25 2026-11-25');
+      assert.deepEqual(calls[1], '2025-11-28 2026-11-25');
     },
   );
 
   await t.test(
-    'an answer with no rows still counts as checked; a re-sent day is replaced',
+    'a rate published three days late is stored by a later daily run (#142)',
     async () => {
       await reset();
-      await runBaseRateFetch(
-        pool,
-        counted([{ date: '2026-11-01', ratePct: '3' }]).source,
-        now,
-        quiet,
-      );
-      const next = new Date('2026-11-25T03:30:00Z');
-      const empty = counted([]);
-      await runBaseRateFetch(pool, empty.source, next, quiet);
-      await runBaseRateFetch(pool, empty.source, next, quiet);
-      assert.equal(empty.calls.length, 1);
-      await pool.query("DELETE FROM price_fetch_state WHERE source = 'ECOS'");
-      await runBaseRateFetch(
-        pool,
-        counted([{ date: '2026-11-01', ratePct: '3.25' }]).source,
-        now,
-        quiet,
-      );
-      const { rows } = await pool.query('SELECT rate_pct::text AS r FROM base_rates');
-      assert.deepEqual(rows, [{ r: '3.2500' }]);
+      // Like ECOS: one row per day, each published three days after its date; the rate changes on 2026-11-24.
+      const calls: string[] = [];
+      let today = '2026-11-23';
+      const late: BaseRateSource = {
+        name: 'TEST',
+        rates: (start, end) => {
+          calls.push(`${start} ${end}`);
+          const rows = ['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23']
+            .map((date) => ({ date, ratePct: '2.5' }))
+            .concat({ date: '2026-11-24', ratePct: '2.25' })
+            .filter(({ date }) => date >= start && date <= end && addDays(date, 3) <= today);
+          return Promise.resolve(rows);
+        },
+      };
+      const newest = async () => {
+        const { rows } = await pool.query<{ d: string; r: string }>(
+          'SELECT effective_date::text AS d, rate_pct::text AS r FROM base_rates ORDER BY 1 DESC LIMIT 1',
+        );
+        return rows[0];
+      };
+      for (const day of ['23', '24', '25', '26']) {
+        today = `2026-11-${day}`;
+        await runBaseRateFetch(pool, late, new Date(`${today}T03:30:00Z`), quiet);
+      }
+      assert.deepEqual(await newest(), { d: '2026-11-23', r: '2.5000' });
+      today = '2026-11-27';
+      await runBaseRateFetch(pool, late, new Date(`${today}T03:30:00Z`), quiet);
+      assert.deepEqual(await newest(), { d: '2026-11-24', r: '2.2500' });
+      // Each day asks once, from two weeks back; the hourly runs after a success ask nothing.
+      await runBaseRateFetch(pool, late, new Date(`${today}T04:30:00Z`), quiet);
+      assert.equal(calls.length, 5);
+      assert.equal(calls[4], '2026-11-13 2026-11-27');
     },
   );
+
+  await t.test(
+    'days an earlier version marked as checked without a rate are asked for again (#142)',
+    async () => {
+      await reset();
+      await pool.query(
+        `INSERT INTO base_rates (effective_date, rate_pct, source, fetched_at)
+         VALUES ('2026-10-20', 2.5, 'TEST', now())`,
+      );
+      await pool.query(
+        `INSERT INTO price_fetch_state (source, scope, checked_through) VALUES ('ECOS', 'BASE_RATE', '2026-11-23')`,
+      );
+      const { source, calls } = counted([]);
+      await runBaseRateFetch(pool, source, now, quiet);
+      assert.deepEqual(calls, ['2026-10-21 2026-11-24']);
+    },
+  );
+
+  await t.test('a re-sent day is replaced', async () => {
+    await reset();
+    for (const ratePct of ['3', '3.25']) {
+      await pool.query("DELETE FROM price_fetch_state WHERE source = 'ECOS'");
+      await runBaseRateFetch(pool, counted([{ date: '2026-11-01', ratePct }]).source, now, quiet);
+    }
+    const { rows } = await pool.query('SELECT rate_pct::text AS r FROM base_rates');
+    assert.deepEqual(rows, [{ r: '3.2500' }]);
+  });
 
   await t.test(
     'a failure is logged and recorded, the dates stay unchecked, and nothing is stored',
