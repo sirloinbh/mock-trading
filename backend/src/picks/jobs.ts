@@ -5,7 +5,7 @@ import { isBusinessDay } from '../prices/krx-calendar.js';
 import { serviceDate } from '../standard/http.js';
 import type { JobQueue } from '../standard/jobs.js';
 import { marketOpenMinute } from './buy.js';
-import { buyTodaysPick, makePick, type PickDeps } from './run.js';
+import { buyTodaysPick, makePick, type PickDeps, recordRun } from './run.js';
 
 export const PICK_QUEUE = 'daily-pick';
 
@@ -32,6 +32,7 @@ export function pickQueue(
       const at = now();
       const day = serviceDate(at);
       if (!(await isBusinessDay(pool, day))) {
+        await recordRun(pool, deps.log, day, 'market_closed');
         deps.log({ event: 'pick_run', status: 'skipped_market_closed', day });
         return;
       }

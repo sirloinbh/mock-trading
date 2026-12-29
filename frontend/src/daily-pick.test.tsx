@@ -57,12 +57,45 @@ test('says Bought once the order is linked', async () => {
   expect(await screen.findByText('Bought')).toBeInTheDocument();
 });
 
-test('without a pick it says when Claude picks', async () => {
-  answer = { status: 200, body: { date: '2026-11-24', pick: null } };
+test('without a pick it says when Claude picks, and that the pick spends all the cash (#155)', async () => {
+  answer = { status: 200, body: { date: '2026-11-24', pick: null, run: null } };
+  renderWithQuery(<DailyPick />);
+  expect(await screen.findByText(/No pick yet today. Claude picks at 08:00/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/bought automatically with all the available cash.*opens at 09:00/),
+  ).toBeInTheDocument();
+});
+
+test.each([
+  ['market_closed', null, 'No pick today. The Korean market is closed.'],
+  ['skipped_open_position', null, /No pick today. A position was open this morning/],
+  ['no_news', null, /No news has been collected/],
+  ['no_valid_pick', 'The answer was not valid JSON', /that can be used: The answer was not valid/],
+])('without a pick, %s says why (#155)', async (status, reason, text) => {
+  answer = { status: 200, body: { date: '2026-11-24', pick: null, run: { status, reason } } };
+  renderWithQuery(<DailyPick />);
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(screen.queryByText(/No pick yet today. Claude picks/)).not.toBeInTheDocument();
+});
+
+const failedBuy = { status: 'buy_failed', reason: 'There is no open mock trading account' };
+
+test('a failed buy shows its reason (#155)', async () => {
+  answer = { status: 200, body: { date: '2026-11-24', pick, run: failedBuy } };
   renderWithQuery(<DailyPick />);
   expect(
-    await screen.findByText(/No pick yet today.*bought after the market opens at 09:00/),
+    await screen.findByText(/last try to buy it failed: There is no open mock trading account\./),
   ).toBeInTheDocument();
+});
+
+test('a bought pick shows no failed buy (#155)', async () => {
+  answer = {
+    status: 200,
+    body: { date: '2026-11-24', pick: { ...pick, orderId: 9 }, run: failedBuy },
+  };
+  renderWithQuery(<DailyPick />);
+  expect(await screen.findByText('Bought')).toBeInTheDocument();
+  expect(screen.queryByText(/last try to buy it failed/)).not.toBeInTheDocument();
 });
 
 test('a failed load shows the reason', async () => {

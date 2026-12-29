@@ -320,6 +320,75 @@ test('the daily pick against the real database', { skip: !url }, async (t) => {
     },
   );
 
+  await t.test('GET /api/picks says how the run of the day stands (#155)', async () => {
+    const run = async (at = day) => {
+      let view: unknown;
+      await withApi(
+        pool,
+        async (call) => {
+          view = (await call(`/api/picks?date=${at}`)).data['run'];
+        },
+        { now: () => now, today: () => day },
+      );
+      return view;
+    };
+    const pickOnce = (client: ClaudeClient, extra: Partial<PickDeps> = {}) =>
+      runDailyPick(pool, deps(client, extra).value, now);
+
+    await reset();
+    const ids = await newsIds();
+    const good = () => scripted([answerFor(ids, '005930')]).client;
+    assert.equal(await run(), null, 'nothing to say before the job');
+
+    await pickOnce(good(), { hasOpenPosition: () => Promise.resolve(true) });
+    assert.deepEqual(await run(), { status: 'skipped_open_position', reason: null });
+
+    await pickOnce(scripted([answerFor(ids, '999999')]).client);
+    assert.deepEqual(await run(), {
+      status: 'no_valid_pick',
+      reason: '999999 is not an active Korean stock code',
+    });
+
+    const down: ClaudeClient = { complete: () => Promise.reject(new Error('socket')) };
+    await assert.rejects(pickOnce(down), /socket/);
+    assert.deepEqual(await run(), {
+      status: 'no_valid_pick',
+      reason: 'Claude could not be reached',
+    });
+
+    await pickOnce(good(), { buy: () => Promise.reject(new Error('Not enough cash')) });
+    assert.deepEqual(await run(), { status: 'buy_failed', reason: 'Not enough cash' });
+    await pickOnce(good());
+    assert.deepEqual(await run(), { status: 'bought', reason: null });
+    assert.equal(await run('2026-11-23'), null, 'another day has its own state');
+
+    await pool.query('DELETE FROM pick_runs; DELETE FROM daily_picks; DELETE FROM news_items');
+    await pickOnce(good());
+    assert.deepEqual(await run(), { status: 'no_news', reason: null });
+
+    // Without a saved state: a closed market and an open position are known before the job runs.
+    await pool.query('DELETE FROM pick_runs');
+    await pool.query(
+      `INSERT INTO mock_positions (account_id, security_id, buy_order_id, quantity)
+       SELECT account_id, security_id, id, 1 FROM mock_orders LIMIT 1`,
+    );
+    assert.deepEqual(await run(), { status: 'skipped_open_position', reason: null });
+    await pool.query("INSERT INTO krx_holidays (holiday_date, name) VALUES ($1, 'Test')", [day]);
+    assert.deepEqual(await run(), { status: 'market_closed', reason: null });
+  });
+
+  await t.test('a run whose state cannot be saved still picks and buys (#155)', async () => {
+    await reset();
+    const { client } = scripted([answerFor(await newsIds(), '005930')]);
+    const logged: Record<string, unknown>[] = [];
+    const { value, buys } = deps(client, { log: (event) => logged.push(event) });
+    await pool.query('DROP TABLE pick_runs');
+    const result = await runDailyPick(pool, value, now);
+    assert.ok(result.status === 'picked' && result.orderId === orders[0]);
+    assert.equal(buys.length, 1);
+    assert.ok(logged.some((line) => line['event'] === 'pick_run_not_saved'));
+  });
+
   await t.test('the manual run answers 503 without a Claude client', async () => {
     await reset();
     await withApi(pool, async (call) => {

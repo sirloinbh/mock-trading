@@ -37,12 +37,21 @@ export type NewPick = {
   raw: unknown;
 };
 
+/**
+ * SQL for the headlines with the ids in `ids`, newest first, as the JSON kept on a pick (`daily_picks.news`, #141).
+ * `ids` is a parameter or a column reference, never input.
+ */
+export const citedNewsSql = (ids: string) => `
+  (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'link', n.link, 'publisher', n.publisher)
+                             ORDER BY n.published_at DESC, n.id DESC), '[]'::jsonb)
+   FROM news_items n WHERE n.id = ANY(${ids}))`;
+
 /** Stores the pick; returns its id, or null when the day already has one (the first stays). */
 export async function savePick(pool: Pool, pick: NewPick) {
   const { rows } = await pool.query<{ id: number }>(
     `INSERT INTO daily_picks (pick_date, news_item_ids, story_title, story_summary, economic_effect, reasoning,
-                              security_id, model, raw_response)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                              security_id, model, raw_response, news)
+     VALUES ($1, $2::bigint[], $3, $4, $5, $6, $7, $8, $9, ${citedNewsSql('$2::bigint[]')})
      ON CONFLICT (pick_date) DO NOTHING RETURNING id`,
     [
       pick.day,
@@ -62,7 +71,7 @@ export async function savePick(pool: Pool, pick: NewPick) {
 export type PickRow = {
   id: number;
   pick_date: string;
-  news_item_ids: number[];
+  news: { id: number; title: string; link: string; publisher: string | null }[];
   story_title: string;
   story_summary: string;
   economic_effect: string;
@@ -77,7 +86,7 @@ export type PickRow = {
 };
 
 const selectPick = `
-  SELECT p.id, p.pick_date, p.news_item_ids, p.story_title, p.story_summary, p.economic_effect, p.reasoning,
+  SELECT p.id, p.pick_date, coalesce(p.news, ${citedNewsSql('p.news_item_ids')}) AS news, p.story_title, p.story_summary, p.economic_effect, p.reasoning,
          p.model, p.order_id, p.created_at, s.id AS security_id, s.symbol, s.name, s.market
   FROM daily_picks p JOIN securities s ON s.id = p.security_id`;
 
@@ -104,16 +113,7 @@ export async function setPickOrder(pool: Pool, pickId: number, orderId: number) 
 }
 
 /** The pick with the headlines behind it, as the API sends it. */
-export async function pickView(pool: Pool, row: PickRow) {
-  const news = await pool.query<{
-    id: number;
-    title: string;
-    link: string;
-    publisher: string | null;
-  }>(
-    `SELECT id, title, link, publisher FROM news_items WHERE id = ANY($1) ORDER BY published_at DESC, id DESC`,
-    [row.news_item_ids],
-  );
+export function pickView(row: PickRow) {
   return {
     id: row.id,
     date: row.pick_date,
@@ -125,6 +125,35 @@ export async function pickView(pool: Pool, row: PickRow) {
     orderId: row.order_id,
     createdAt: row.created_at.toISOString(),
     security: { id: row.security_id, symbol: row.symbol, name: row.name, market: row.market },
-    news: news.rows,
+    news: row.news,
   };
+}
+
+export type RunStatus =
+  | 'market_closed'
+  | 'skipped_open_position'
+  | 'no_news'
+  | 'no_valid_pick'
+  | 'picked'
+  | 'buy_skipped_open_position'
+  | 'buy_failed'
+  | 'bought';
+
+/** Saves how the day's pick run stands (#155). The latest state replaces the one before. */
+export async function saveRun(pool: Pool, day: string, status: RunStatus, reason: string | null) {
+  await pool.query(
+    `INSERT INTO pick_runs (pick_date, status, reason) VALUES ($1, $2, $3)
+     ON CONFLICT (user_id, pick_date) DO UPDATE
+       SET status = EXCLUDED.status, reason = EXCLUDED.reason, updated_at = now()`,
+    [day, status, reason],
+  );
+}
+
+/** The saved state of a day's run, or null when none was saved. */
+export async function runOfDay(pool: Pool, day: string) {
+  const { rows } = await pool.query<{ status: RunStatus; reason: string | null }>(
+    'SELECT status, reason FROM pick_runs WHERE pick_date = $1',
+    [day],
+  );
+  return rows.at(0) ?? null;
 }

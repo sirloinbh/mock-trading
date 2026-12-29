@@ -36,6 +36,15 @@ async function openAccountId(pool: Pool) {
   return rows.at(0)?.id;
 }
 
+/** Whether an open account holds an open position: the pick is then skipped. */
+export async function hasOpenPosition(pool: Pool) {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM mock_positions p JOIN mock_accounts a ON a.id = p.account_id
+     WHERE a.closed_at IS NULL AND p.closed_at IS NULL LIMIT 1`,
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 /** `hasOpenPosition` and `buy` of the pick run, against the real tables of #307. */
 export function pickBuyDeps(
   pool: Pool,
@@ -43,13 +52,7 @@ export function pickBuyDeps(
   now: () => Date,
 ): Pick<PickDeps, 'hasOpenPosition' | 'buy'> {
   return {
-    async hasOpenPosition() {
-      const { rowCount } = await pool.query(
-        `SELECT 1 FROM mock_positions p JOIN mock_accounts a ON a.id = p.account_id
-         WHERE a.closed_at IS NULL AND p.closed_at IS NULL LIMIT 1`,
-      );
-      return (rowCount ?? 0) > 0;
-    },
+    hasOpenPosition: () => hasOpenPosition(pool),
     async buy({ pickId, securityId }) {
       // KIS normally answers with an empty book outside the session, but a leftover book must not fill (#138).
       const { minute } = seoulClock(now());

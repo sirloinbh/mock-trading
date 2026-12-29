@@ -181,7 +181,8 @@ const table: Record<string, Operation> = {
   },
   'DELETE /api/kakao/connection': { summary: 'Disconnect KakaoTalk', status: [204] },
   'GET /api/picks': {
-    summary: 'Get the Claude pick of a date (default today) with the news behind it',
+    summary:
+      'Get the Claude pick of a date (default today), the news behind it and how the run stands',
     query: picks.dateQuery,
     status: [200, 400],
   },
