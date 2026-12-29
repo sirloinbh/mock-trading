@@ -44,6 +44,8 @@ const item = z.object({
 
 export const levelMetricInput = z
   .object({
+    // The saved metric this one replaces, so a changed key keeps its results (#1786); null or absent for a new metric.
+    id: z.int().positive().nullable().default(null),
     key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, 'A metric key starts with a letter and uses lowercase letters, digits and _.'),
     label: z.string().trim().min(1, 'Enter a metric name.').max(80, 'Keep the metric name under 80 characters.'),
     kind: z.enum(['curve', 'hold', 'milestone'], 'Choose curve, hold or milestone.'),
@@ -83,11 +85,18 @@ export const levelSetupInput = z
     lv0Start: isoDate.default(DEFAULT_SCHEDULE.lv0Start),
     lv1Start: isoDate.default(DEFAULT_SCHEDULE.lv1Start),
     metrics: z.array(levelMetricInput).min(1, 'Add at least one metric.').max(20, 'Keep the goal under 20 metrics.'),
+    // Ids of the metrics whose recorded results may be deleted with them, after the person confirmed it (#1786).
+    confirmRemoved: z.array(z.int().positive()).max(100).default([]),
   })
   .superRefine((s, ctx) => {
     if (s.lv1Start <= s.lv0Start) ctx.addIssue({ code: 'custom', path: ['lv1Start'], message: 'Lv1 must start after Lv0.' });
+    // Lv1 to Lv11 are calendar years; levelDates throws on any other day (#1788).
+    if (!s.lv1Start.endsWith('-01-01')) ctx.addIssue({ code: 'custom', path: ['lv1Start'], message: 'Lv1 must start on January 1.' });
     const keys = new Set<string>();
+    const ids = new Set<number>();
     for (const [i, m] of s.metrics.entries()) {
+      if (m.id !== null && ids.has(m.id)) ctx.addIssue({ code: 'custom', path: ['metrics', i, 'id'], message: 'A metric can be listed once.' });
+      if (m.id !== null) ids.add(m.id);
       if (keys.has(m.key)) ctx.addIssue({ code: 'custom', path: ['metrics', i, 'key'], message: 'Metric keys must be different.' });
       keys.add(m.key);
     }
@@ -215,34 +224,51 @@ function latest(results: LevelResult[], metricId: number, lv: number) {
 /**
  * The ladder: per level and metric, the target, the latest actual value, the rate and the status; per level, the lowest
  * rate (ADR-0032 section 4). A level is not rated while a curve or hold metric has no result at it. It is late when it
- * was reached on or after its end date.
+ * was reached on or after its end date. The reached day is the first day each metric met this level, so items of later
+ * levels and later measurements do not move it (#1790).
  */
 export function buildLadder(metrics: LevelMetric[], plan: PlanRow[], results: LevelResult[], dates: { level: number; start: string; end: string }[]): LadderRow[] {
   return dates.map(({ level: lv, start, end }) => {
+    // The first day each metric met this level.
+    const met: string[] = [];
+    const firstMet = (metricId: number, rateOf: (value: number) => number | null) => {
+      const days = results.filter((r) => r.metricId === metricId && r.level === lv && r.itemKey === null && (rateOf(r.value) ?? 0) >= 1).map((r) => r.measuredOn);
+      const first = days.sort()[0];
+      if (first !== undefined) met.push(first);
+    };
     const rows = metrics.map((metric): MetricAtLevel => {
       if (metric.kind === 'milestone') {
         const items = plan
           .filter((p) => p.metricId === metric.id)
           .flatMap((p) => p.items)
-          .map((it) => ({ level: it.level, done: results.some((r) => r.metricId === metric.id && r.itemKey === it.key) }));
+          .map((it) => {
+            const first = results.filter((r) => r.metricId === metric.id && r.itemKey === it.key).map((r) => r.measuredOn).sort()[0];
+            return { level: it.level, done: first !== undefined, first };
+          });
         const rate = milestoneRate(items, lv);
-        const done = results.filter((r) => r.metricId === metric.id && r.itemKey !== null).map((r) => r.measuredOn).sort();
-        const due = items.filter((it) => it.level <= lv).length;
-        return { metricId: metric.id, target: due || null, actual: items.filter((it) => it.level <= lv && it.done).length, rate, status: rate === null ? null : statusOf(rate), measuredOn: done.at(-1) ?? null };
+        const due = items.filter((it) => it.level <= lv);
+        const last = due.flatMap((it) => it.first ?? []).sort().at(-1);
+        if (last !== undefined) met.push(last);
+        return { metricId: metric.id, target: due.length || null, actual: due.filter((it) => it.done).length, rate, status: rate === null ? null : statusOf(rate), measuredOn: last ?? null };
       }
       const result = latest(results, metric.id, lv);
       if (metric.kind === 'hold') {
-        const rate = result && metric.bandMin !== null && metric.bandMax !== null ? holdRate({ min: metric.bandMin, max: metric.bandMax }, result.value) : null;
+        const { bandMin: min, bandMax: max } = metric;
+        const rateOf = (value: number) => (min !== null && max !== null ? holdRate({ min, max }, value) : null);
+        const rate = result ? rateOf(result.value) : null;
+        firstMet(metric.id, rateOf);
         return { metricId: metric.id, target: null, actual: result?.value ?? null, rate, status: rate === null ? null : statusOf(rate), measuredOn: result?.measuredOn ?? null };
       }
       const targets = targetsOf(plan, metric.id);
       const target = targets[lv] === undefined || Number.isNaN(targets[lv]) ? null : targets[lv];
-      const rate = result && target !== null && targets.every((t) => !Number.isNaN(t)) ? curveRate(curveOf(metric, targets), targets, lv, result.value) : null;
+      const rateOf = (value: number) => (target !== null && targets.every((t) => !Number.isNaN(t)) ? curveRate(curveOf(metric, targets), targets, lv, value) : null);
+      const rate = result ? rateOf(result.value) : null;
+      firstMet(metric.id, rateOf);
       return { metricId: metric.id, target, actual: result?.value ?? null, rate, status: rate === null ? null : statusOf(rate), measuredOn: result?.measuredOn ?? null };
     });
     const missing = metrics.some((m, i) => m.kind !== 'milestone' && rows[i]?.actual === null);
     const rate = !metrics.length || missing ? null : levelRate(rows.map((r) => r.rate));
-    const reachedOn = rows.map((r) => r.measuredOn).filter((d): d is string => d !== null).sort().at(-1);
+    const reachedOn = met.sort().at(-1);
     const late = rate !== null && rate >= 1 && reachedOn !== undefined && isLate(reachedOn, end);
     return { level: lv, start, end, rate, status: rate === null ? null : statusOf(rate), late, metrics: rows };
   });
@@ -493,6 +519,32 @@ export async function restoreLevel(db: Db, backup: LevelBackup, mode: 'replace' 
   return { restored: true, deleted: existing, added };
 }
 
+/**
+ * Matches the metrics of a setup to the saved ones, by id or, without one, by key, and deletes the saved ones that are
+ * left over. A metric with recorded results is deleted only when `confirmRemoved` names it (#1786). Returns the id each
+ * metric keeps, null for a new one.
+ */
+async function matchMetrics(db: Db, input: z.output<typeof levelSetupInput>): Promise<(number | null)[]> {
+  // The row locks make a result that is being recorded wait, so none is deleted uncounted.
+  const saved = (await db.query('SELECT id, key, label FROM goal_metrics ORDER BY position, id FOR UPDATE')).rows.map((r) => ({ id: Number(r.id), key: String(r.key), label: String(r.label) }));
+  const named = new Set(input.metrics.map((m) => m.id));
+  const ids = input.metrics.map((m) => {
+    if (m.id === null) return saved.find((s) => s.key === m.key && !named.has(s.id))?.id ?? null;
+    if (!saved.some((s) => s.id === m.id)) throw new HttpError(409, `${m.label} was removed on another device. Reload the page.`);
+    return m.id;
+  });
+  const removed = saved.filter((s) => !ids.includes(s.id));
+  for (const metric of removed) {
+    if (input.confirmRemoved.includes(metric.id)) continue;
+    const count = Number((await db.query('SELECT count(*) AS n FROM level_results WHERE metric_id = $1', [metric.id])).rows[0].n);
+    if (count) throw new HttpError(409, `Saving would remove ${metric.label} and its ${count} recorded ${count === 1 ? 'result' : 'results'}. Confirm the removal first.`);
+  }
+  await db.query('DELETE FROM goal_metrics WHERE id = ANY($1::bigint[])', [removed.map((m) => m.id)]);
+  // Keys are unique row by row, so two metrics that swap keys need a free name in between.
+  await db.query("UPDATE goal_metrics SET key = 'renaming_' || id");
+  return ids;
+}
+
 // ---- Routes ---------------------------------------------------------------------------------------------------------
 
 export const levelOperations: Record<string, Operation> = {
@@ -518,22 +570,22 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
 
   app.put('/api/level/setup', async (req, res) => {
     const input = levelSetupInput.parse(req.body);
-    await withTransaction(pool, async (db) => {
+    const view = await withTransaction(pool, async (db) => {
       if (await currentVersion(db)) throw new HttpError(409, 'The plan is fixed. Change it with a target change or a re-plan.');
       await db.query(
         `INSERT INTO goal_settings (id, lv0_start, lv1_start) VALUES (1, $1, $2)
          ON CONFLICT (id) DO UPDATE SET lv0_start = EXCLUDED.lv0_start, lv1_start = EXCLUDED.lv1_start`,
         [input.lv0Start, input.lv1Start],
       );
-      await db.query('DELETE FROM goal_metrics WHERE NOT (key = ANY($1::text[]))', [input.metrics.map((m) => m.key)]);
+      const ids = await matchMetrics(db, input);
       for (const [position, m] of input.metrics.entries()) {
+        const id = ids[position] ?? null;
         await db.query(
-          `INSERT INTO goal_metrics (key, label, kind, direction, unit, rounding_unit, curve, baseline, final_value, table_values, band_min, band_max, items, position)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-           ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label, kind = EXCLUDED.kind, direction = EXCLUDED.direction, unit = EXCLUDED.unit,
-             rounding_unit = EXCLUDED.rounding_unit, curve = EXCLUDED.curve, baseline = EXCLUDED.baseline, final_value = EXCLUDED.final_value,
-             table_values = EXCLUDED.table_values, band_min = EXCLUDED.band_min, band_max = EXCLUDED.band_max, items = EXCLUDED.items,
-             position = EXCLUDED.position`,
+          id === null
+            ? `INSERT INTO goal_metrics (key, label, kind, direction, unit, rounding_unit, curve, baseline, final_value, table_values, band_min, band_max, items, position)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
+            : `UPDATE goal_metrics SET key = $1, label = $2, kind = $3, direction = $4, unit = $5, rounding_unit = $6, curve = $7, baseline = $8,
+                 final_value = $9, table_values = $10, band_min = $11, band_max = $12, items = $13, position = $14 WHERE id = $15`,
           [
             m.key,
             m.label,
@@ -549,11 +601,14 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
             m.bandMax,
             JSON.stringify(m.items),
             position,
+            ...(id === null ? [] : [id]),
           ],
         );
       }
+      // Read inside the transaction: a setup the page cannot show is not stored (#1788).
+      return readLevelView(db);
     });
-    res.json(await readLevelView(pool));
+    res.json(view);
   });
 
   app.post('/api/level/plan', async (_req, res) => {
