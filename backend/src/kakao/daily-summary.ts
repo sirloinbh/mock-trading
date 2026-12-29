@@ -16,7 +16,7 @@ import type { KakaoService } from './service.js';
 //
 // KRX daily closes are stored around 8 AM the next day (docs/price-source.md), so at 19:10 no Korean holding has
 // today's stored close. Each Korean holding is valued at the live price (after 15:30 it is the day's close) and, when
-// that is not available, at the latest stored close. A holding with no price at all is valued at cost. One missing
+// that is not available, at the latest stored close, or at its order-book fill price when that is newer (#147). A holding with no price at all is valued at cost. One missing
 // price never skips the summary; the message says how many holdings used each kind of price.
 
 export const KAKAO_DAILY_SUMMARY_QUEUE = 'kakao-daily-summary';
@@ -38,7 +38,7 @@ export async function valueForSummary(
 ): Promise<Pick<DailySummary, 'summary' | 'prices'> | undefined> {
   const value = await accountValue(pool, accountId, day);
   if (!value) return undefined;
-  const prices = { live: 0, close: 0, stale: 0, cost: 0 };
+  const prices = { live: 0, fill: 0, close: 0, stale: 0, cost: 0 };
 
   // One at a time: each quote is two KIS calls, and KIS limits calls per second. A quote that fails (rate limit, market
   // closed, bad answer) is logged by symbol and code, and that holding falls back to its stored close below.
@@ -86,6 +86,7 @@ export async function valueForSummary(
     } else if (holding.valueKrw !== null) {
       // A close more than 5 days old is counted apart, so the note says the price is that old.
       if (holding.priceStale) prices.stale += 1;
+      else if (holding.priceSource === 'fill') prices.fill += 1;
       else prices.close += 1;
       valueKrw += holding.valueKrw;
     } else {

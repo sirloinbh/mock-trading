@@ -165,6 +165,24 @@ test('the daily KakaoTalk summary against the real database', { skip: !url }, as
       });
       assert.match(String(messenger.sent[1]!['text']), /Total value: ₩9,650,000/);
       assert.match(String(messenger.sent[1]!['text']), /Prices: 2 last close, 1 at cost/);
+
+      // #147 SK hynix was bought from the order book today at 160,000: without a live price that is its value.
+      await pool.query(
+        `INSERT INTO mock_orders (account_id, security_id, request_key, side, quantity, price, currency,
+           price_date, amount_krw, fee_krw, cash_after_krw, fill_source)
+         VALUES (1, $1, gen_random_uuid(), 'buy', 5, 160000, 'KRW', '2026-11-24', 800000, 0, 8000000, 'book')`,
+        [hynix],
+      );
+      await sendDailySummary(pool, notifier, '2026-11-24', {
+        connected: async () => true,
+        log: quiet().log,
+      });
+      // 8,000,000 cash + 700,000 + 5 x 160,000 fill + 200,000 cost
+      assert.match(String(messenger.sent[2]!['text']), /Total value: ₩9,700,000/);
+      assert.match(
+        String(messenger.sent[2]!['text']),
+        /Prices: 1 at the fill price, 1 last close, 1 at cost/,
+      );
     },
   );
 

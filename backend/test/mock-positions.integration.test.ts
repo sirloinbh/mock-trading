@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { allInQuantity, sellPosition } from '../src/mock/positions.js';
+import { snapshotOpenAccount } from '../src/mock/snapshots.js';
 import { operations } from '../src/openapi.js';
 import type { KisSource } from '../src/prices/kis.js';
 import { fakeKis } from '../src/prices/kis-fake.js';
@@ -511,6 +512,71 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
       { today, kis },
     );
   });
+
+  await t.test(
+    'a new buy is valued at its fill price until a newer close is stored (#147)',
+    async () => {
+      type Value = {
+        summary: { valueKrw: number; totalKrw: number; profitKrw: number; returnPct: string };
+        holdings: { price: string; priceDate: string; priceSource: string }[];
+      };
+      const addClose = (date: string, close: number) =>
+        pool.query(
+          `INSERT INTO security_prices (security_id, trade_date, close, currency, source)
+         VALUES ($1, $2, $3, 'KRW', 'T')`,
+          [ids['005930'], date, close],
+        );
+      const saved = async () =>
+        (
+          await pool.query<{ day: string; total: string; profit: string }>(
+            `SELECT snapshot_date::text AS day, total_krw::text AS total, profit_krw::text AS profit
+           FROM mock_snapshots ORDER BY snapshot_date`,
+          )
+        ).rows;
+      await reset(1_000_000);
+      // Yesterday closed at 60,000; today the stock gapped up and the buy fills at 70,100.
+      await addClose('2026-11-23', 60_000);
+      await withApi(
+        pool,
+        async (call) => {
+          const value = async () =>
+            (await call(`/api/mock/accounts/${accountId}/holdings`)).data as unknown as Value;
+          assert.equal((await call(base(), { method: 'POST', body: buy() })).status, 201);
+
+          // Only the buy fee of 147 won is lost.
+          const bought = await value();
+          assert.deepEqual(
+            [bought.summary.valueKrw, bought.summary.totalKrw, bought.summary.profitKrw],
+            [981_400, 999_853, -147],
+          );
+          assert.deepEqual(
+            bought.holdings.map((held) => [held.price, held.priceDate, held.priceSource]),
+            [['70100.0000', '2026-11-24', 'fill']],
+          );
+          const buyDay = { day: '2026-11-24', total: '999853', profit: '-147' };
+          assert.deepEqual(await saved(), [buyDay]);
+          // The noon save of the buy day keeps the same value.
+          await snapshotOpenAccount(pool, new Date('2026-11-24T03:00:00Z'));
+          assert.deepEqual(await saved(), [buyDay]);
+
+          // The close of the buy day takes over: 14 × 71,000 + 18,453. The saved buy day stays.
+          await addClose('2026-11-24', 71_000);
+          const next = await value();
+          assert.equal(next.summary.totalKrw, 1_012_453);
+          assert.deepEqual(
+            next.holdings.map((held) => [held.price, held.priceDate, held.priceSource]),
+            [['71000.0000', '2026-11-24', 'close']],
+          );
+          await snapshotOpenAccount(pool, new Date('2026-11-25T03:00:00Z'));
+          assert.deepEqual(await saved(), [
+            buyDay,
+            { day: '2026-11-25', total: '1012453', profit: '12453' },
+          ]);
+        },
+        { today, kis },
+      );
+    },
+  );
 
   await t.test('a new account pays the 0.015% v2 commission', async () => {
     await reset(1_000_000);
