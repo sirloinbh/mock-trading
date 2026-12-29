@@ -20,3 +20,9 @@ export const mockKeys = {
   orders: (accountId: number, path: string) =>
     apiKey(mockPath, 'accounts', accountId, 'orders', path),
 };
+
+/**
+ * The `#` part of the address that opens the Mock trading page at the keep-or-sell card (#152). It is here and not in
+ * the card's file because Overview links to it, and importing the card would add it to the first load.
+ */
+export const keepOrSellAnchor = 'keep-or-sell';
