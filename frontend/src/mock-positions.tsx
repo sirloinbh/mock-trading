@@ -8,7 +8,14 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { Skeleton } from './components/ui/skeleton';
-import { formatDateTime, formatDecimal, formatWon, sharesOf, signedPercent } from './format';
+import {
+  formatDateTime,
+  formatDecimal,
+  formatWon,
+  langOf,
+  sharesOf,
+  signedPercent,
+} from './format';
 import { RequestError, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -82,7 +89,9 @@ function PositionRow({
     >
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-body font-medium">{title}</span>
+          <span lang={langOf(title)} className="text-body font-medium">
+            {title}
+          </span>
           <Badge variant={position.strategy === 'undecided' ? 'outline' : 'secondary'}>
             {strategyNames[position.strategy]}
           </Badge>

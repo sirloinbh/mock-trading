@@ -12,7 +12,7 @@ import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
-import { formatDateTime, formatDecimal, formatWon, realDate, sharesOf } from './format';
+import { formatDateTime, formatDecimal, formatWon, langOf, realDate, sharesOf } from './format';
 import { type RequestError, requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
 import { useNotice } from './lib/use-notice';
@@ -238,7 +238,11 @@ export function MockHistory({ accountId }: { accountId: number }) {
             >
               <option value="">All securities</option>
               {(page?.securities ?? []).map((security) => (
-                <option key={security.id} value={String(security.id)}>
+                <option
+                  key={security.id}
+                  value={String(security.id)}
+                  lang={langOf(securityName(security))}
+                >
                   {securityName(security)} ({security.symbol})
                 </option>
               ))}
@@ -343,7 +347,10 @@ export function MockHistory({ accountId }: { accountId: number }) {
                       {order.side === 'buy' ? 'Buy' : 'Sell'}
                     </span>
                     <span className="font-medium">
-                      {securityName(order.security)} {sharesOf(order.quantity)}
+                      <span lang={langOf(securityName(order.security))}>
+                        {securityName(order.security)}
+                      </span>{' '}
+                      {sharesOf(order.quantity)}
                     </span>
                     <span className="text-body-sm text-muted-foreground">
                       {formatDateTime(order.createdAt)}

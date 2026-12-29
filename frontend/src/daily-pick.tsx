@@ -1,5 +1,6 @@
 import { Badge } from './components/ui/badge';
 import { Notice } from './components/ui/notice';
+import { langOf } from './format';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { useLoadError } from './query-reads';
@@ -49,7 +50,9 @@ export function DailyPick() {
         <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-semibold break-words">
-              {pick.security.name ?? pick.security.symbol}
+              <span lang={langOf(pick.security.name ?? '')}>
+                {pick.security.name ?? pick.security.symbol}
+              </span>
               <span className="ml-2 text-body-sm font-normal text-muted-foreground">
                 {pick.security.symbol}
               </span>
@@ -66,7 +69,9 @@ export function DailyPick() {
             ).map(([label, text]) => (
               <div key={label}>
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd className="break-words">{text}</dd>
+                <dd lang={langOf(text)} className="break-words">
+                  {text}
+                </dd>
               </div>
             ))}
           </dl>
@@ -77,13 +82,19 @@ export function DailyPick() {
                 <li key={item.id} className="break-words">
                   <a
                     href={item.link}
+                    lang={langOf(item.title)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="underline"
                   >
                     {item.title}
                   </a>
-                  {item.publisher ? ` (${item.publisher})` : ''}
+                  {item.publisher ? (
+                    <>
+                      {' '}
+                      (<span lang={langOf(item.publisher)}>{item.publisher}</span>)
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>

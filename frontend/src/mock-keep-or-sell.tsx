@@ -6,7 +6,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
-import { formatDecimal, formatWon, sharesOf } from './format';
+import { formatDecimal, formatWon, langOf, sharesOf } from './format';
 import { RequestError, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -167,7 +167,9 @@ export function MockKeepOrSell() {
               className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-col gap-1">
-                <span className="text-body font-medium">{nameOf(question)}</span>
+                <span lang={langOf(nameOf(question))} className="text-body font-medium">
+                  {nameOf(question)}
+                </span>
                 <span className="text-body-sm text-muted-foreground">
                   {sharesOf(question.quantity)} bought at ₩{formatDecimal(question.buy.price)} (
                   {formatWon(question.buy.amountKrw)})

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './com
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
-import { formatDecimal } from './format';
+import { formatDecimal, langOf } from './format';
 import { type RequestError, requestJson } from './lib/api';
 import { useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
@@ -182,7 +182,12 @@ export function SecuritySearch({ orders = false }: { orders?: boolean } = {}) {
                     className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[current]:bg-accent"
                   >
                     <span className="flex min-w-0 flex-col gap-1">
-                      <span className="text-body font-medium break-words">{title(found)}</span>
+                      <span
+                        lang={langOf(title(found))}
+                        className="text-body font-medium break-words"
+                      >
+                        {title(found)}
+                      </span>
                       <span className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
                         {/* Without a name the symbol is already the title. */}
                         {found.name ? <span className="tabular-nums">{found.symbol}</span> : null}
@@ -305,7 +310,7 @@ function SecurityDetail({
           tabIndex={-1}
           className="break-words outline-none"
         >
-          {title(security)}
+          <span lang={langOf(title(security))}>{title(security)}</span>
         </CardTitle>
         <CardDescription className="flex flex-wrap items-center gap-2">
           <span className="tabular-nums">{security.symbol}</span>

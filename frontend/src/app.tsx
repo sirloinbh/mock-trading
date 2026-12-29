@@ -10,6 +10,7 @@ import { useHealth } from './health';
 import { HomeIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { MockTradingPage } from './mock-trading';
+import { PageArrival } from './page-arrival';
 import { SettingsPage } from './settings';
 import { AccountActions, SignInGate } from './sign-in';
 
@@ -23,6 +24,9 @@ const nav: NavItem[] = [
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
+const appName = 'Mock Trading';
+const titles = new Map(nav.map(({ to, label }) => [to, label]));
+
 const queryClient = createQueryClient();
 
 export function App() {
@@ -33,11 +37,12 @@ export function App() {
         <SignInGate>
           <FirstRunGuide>
             <AppShell
-              appName="Mock Trading"
+              appName={appName}
               nav={nav}
               navigation="adaptive"
               actions={<AccountActions />}
             >
+              <PageArrival appName={appName} titles={titles} />
               <Routes>
                 <Route path={pages.overview} element={<DashboardPage health={health} />} />
                 <Route path={pages.mockTrading} element={<MockTradingPage health={health} />} />

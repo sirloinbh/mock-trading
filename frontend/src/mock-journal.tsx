@@ -15,7 +15,7 @@ import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { Skeleton } from './components/ui/skeleton';
 import { Textarea } from './components/ui/textarea';
-import { formatWon, sharesOf } from './format';
+import { formatWon, langOf, sharesOf } from './format';
 import { type RequestError, requestJson } from './lib/api';
 import { errorText, useNotice } from './lib/use-notice';
 import { mockKey, mockKeys } from './mock-query';
@@ -286,7 +286,10 @@ export function MockJournal({ accountId }: { accountId: number }) {
                           {entry.side === 'buy' ? 'Buy' : 'Sell'}
                         </span>
                         <span className="font-medium">
-                          {securityName(entry.security)} {sharesOf(entry.quantity)}
+                          <span lang={langOf(securityName(entry.security))}>
+                            {securityName(entry.security)}
+                          </span>{' '}
+                          {sharesOf(entry.quantity)}
                         </span>
                         <span className="text-body-sm text-muted-foreground">
                           {timeOf(entry.createdAt)}
