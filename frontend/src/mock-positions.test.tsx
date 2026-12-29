@@ -221,3 +221,46 @@ test('a failed first load offers Try again instead of saying there are no positi
   expect(await screen.findByRole('listitem', { name: 'Samsung Electronics' })).toBeInTheDocument();
   expect(queryLive('alert')).toBeNull();
 });
+
+test('the rules and that the choice is final are said before a strategy is chosen (#153)', async () => {
+  renderWithQuery(<MockPositions />);
+  const choice = await screen.findByRole('group', { name: 'Samsung Electronics strategy' });
+  expect(choice).toHaveAccessibleDescription(/Day trade sells .* at \+5% or -3% of the buy price/);
+  expect(choice).toHaveAccessibleDescription(/Long hold is kept/);
+  expect(choice).toHaveAccessibleDescription(/cannot be changed later/);
+});
+
+test.each([
+  ['take_profit', 46_159, '4.70', 'Net result +₩46,159 (+4.7%) · Take profit'],
+  ['stop_loss', -31_500, '-3.21', 'Net result -₩31,500 (-3.21%) · Stop loss'],
+  ['manual', 0, '0.00', 'Net result ₩0 (0%) · Manual sale'],
+])('a sold row leads with its net result: %s (#153)', async (exitReason, krw, pct, text) => {
+  positions = [
+    position({
+      strategy: 'day_trade',
+      strategyChosenAt: '2026-11-24T01:05:00.000Z',
+      closedAt: '2026-11-24T02:00:00.000Z',
+      exitReason,
+      netGainKrw: krw,
+      netGainPct: pct,
+      sell: { price: '70000.0000', amountKrw: 980_000, feeKrw: 147, taxKrw: 1_960 },
+    }),
+  ];
+  renderWithQuery(<MockPositions />);
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(screen.getByText(/Sold at ₩70,000/)).toHaveTextContent('fee ₩147 − tax ₩1,960');
+});
+
+test('a carried-over position says it was a day trade that was not filled (#153)', async () => {
+  positions = [
+    position({
+      strategy: 'long_hold',
+      strategyChosenAt: '2026-11-24T06:20:00.000Z',
+      strategySource: 'auto',
+      carriedOverAt: '2026-11-24T06:20:00.000Z',
+    }),
+  ];
+  renderWithQuery(<MockPositions />);
+  expect(await screen.findByText(/A day trade that was not filled/)).toBeInTheDocument();
+  expect(screen.queryByText(/\(auto\)/)).toBeNull();
+});

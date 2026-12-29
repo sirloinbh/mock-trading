@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
+import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
 import { formatDecimal, formatWon, sharesOf } from './format';
-import { requestJson } from './lib/api';
+import { RequestError, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
 import { keepOrSellAnchor, mockKey, mockKeys } from './mock-query';
@@ -52,6 +53,10 @@ export function MockKeepOrSell() {
   const { error: showError, status: showStatus } = notice;
   useLoadError(read.error, notice, 'Could not load the keep-or-sell questions');
   const [busy, setBusy] = useState(false);
+  // #153 The sale waiting for its second press, with the best bid when the order book could be read.
+  const [selling, setSelling] = useState<{ question: Question; bid: string | undefined }>();
+  // Back to the pressed Sell button, or to the heading once the answer took the button away.
+  const returnFocus = useRef<HTMLElement>(null);
 
   const questions = read.data?.questions ?? [];
 
@@ -68,21 +73,64 @@ export function MockKeepOrSell() {
 
   if (accountId === undefined || (questions.length === 0 && !notice.notice)) return null;
 
-  const answer = async (question: Question, choice: 'keep' | 'sell') => {
+  const send = async (question: Question, choice: 'keep' | 'sell') => {
+    const { question: done } = await requestJson<{ question: Question }>(
+      `/api/mock/positions/${question.positionId}/next-day`,
+      { method: 'POST', body: { answer: choice, source: 'web' } },
+    );
+    showStatus(
+      `${nameOf(question)}: ${done.status === 'sold' ? 'sold' : choice === 'keep' ? 'kept' : 'sell will fill when the market is open'}`,
+    );
+  };
+
+  const keep = async (question: Question) => {
     if (busy) return;
     setBusy(true);
     try {
-      const { question: done } = await requestJson<{ question: Question }>(
-        `/api/mock/positions/${question.positionId}/next-day`,
-        { method: 'POST', body: { answer: choice, source: 'web' } },
-      );
-      showStatus(
-        `${nameOf(question)}: ${done.status === 'sold' ? 'sold' : choice === 'keep' ? 'kept' : 'sell will fill when the market is open'}`,
-      );
+      await send(question, 'keep');
     } catch (cause) {
       showError(cause, 'Could not save the answer');
     } finally {
       setBusy(false);
+      void refreshReads(client, mockKey);
+    }
+  };
+
+  const reviewSale = async (question: Question, button: HTMLButtonElement) => {
+    if (busy) return;
+    setBusy(true);
+    // The question opens at 08:30, before the market: without an order book the answer can still be given.
+    const bid = await requestJson<{ bids: { price: string }[] }>(
+      `/api/mock/quotes/${question.security.id}`,
+    ).then(
+      (quote) => quote.bids[0]?.price,
+      () => undefined,
+    );
+    setBusy(false);
+    notice.clear();
+    returnFocus.current = button;
+    setSelling({ question, bid });
+  };
+
+  const sell = async () => {
+    if (!selling) return;
+    try {
+      await send(selling.question, 'sell');
+      returnFocus.current = title.current;
+      setSelling(undefined);
+    } catch (cause) {
+      // A refusal (already answered, closed at 15:00) closes the dialog so the reason shows on the card. After a lost
+      // answer it stays open: pressing again cannot sell twice, the server takes one answer a day.
+      if (cause instanceof RequestError && cause.status !== undefined && cause.status < 500) {
+        setSelling(undefined);
+        showError(cause, 'Could not save the answer');
+      } else {
+        showError(
+          `${cause instanceof Error ? cause.message : 'Could not save the answer'}. The answer may have been saved, so check the question`,
+        );
+      }
+      throw cause;
+    } finally {
       void refreshReads(client, mockKey);
     }
   };
@@ -131,14 +179,14 @@ export function MockKeepOrSell() {
                     type="button"
                     variant="outline"
                     aria-disabled={busy || undefined}
-                    onClick={() => void answer(question, 'keep')}
+                    onClick={() => void keep(question)}
                   >
                     Keep
                   </Button>
                   <Button
                     type="button"
                     aria-disabled={busy || undefined}
-                    onClick={() => void answer(question, 'sell')}
+                    onClick={(event) => void reviewSale(question, event.currentTarget)}
                   >
                     Sell
                   </Button>
@@ -149,6 +197,35 @@ export function MockKeepOrSell() {
             </li>
           ))}
         </ul>
+        <ConfirmDialog
+          title={
+            selling
+              ? `Sell ${sharesOf(selling.question.quantity)} of ${nameOf(selling.question)}`
+              : 'Sell'
+          }
+          description={
+            selling ? (
+              <span className="flex flex-col gap-1">
+                <span>
+                  {selling.bid
+                    ? `The best bid is ₩${formatDecimal(selling.bid)} now.`
+                    : 'There is no live price right now.'}
+                </span>
+                <span>
+                  The whole position sells at the best bid of that moment, or once the market is
+                  open. This answer cannot be changed today.
+                </span>
+              </span>
+            ) : undefined
+          }
+          confirmLabel="Sell"
+          open={selling !== undefined}
+          onOpenChange={(next) => {
+            if (!next) setSelling(undefined);
+          }}
+          onConfirm={sell}
+          returnFocusRef={returnFocus}
+        />
       </CardContent>
     </Card>
   );
