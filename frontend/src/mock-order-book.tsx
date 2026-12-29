@@ -35,6 +35,8 @@ export function MockOrderBook({ securityId, title }: { securityId: number; title
   const query = useApiQuery<Book>(
     apiKey('/api/mock', 'quotes', securityId),
     `/api/mock/quotes/${securityId}`,
+    // Live prices: opening the book always reads them again, unlike the 30 s of the other reads (#150).
+    { staleTime: 0 },
   );
   const book = query.data;
   const asks = book && Array.isArray(book.asks) ? [...book.asks].reverse() : null;

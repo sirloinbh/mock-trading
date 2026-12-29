@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { TrendingUp } from 'lucide-react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
@@ -8,6 +8,7 @@ import { DashboardPage } from './dashboard';
 import { FirstRunGuide } from './first-run-guide';
 import { useHealth } from './health';
 import { HomeIcon, SettingsIcon } from './lib/icons';
+import { createQueryClient } from './lib/query';
 import { MockTradingPage } from './mock-trading';
 import { SettingsPage } from './settings';
 import { AccountActions, SignInGate } from './sign-in';
@@ -22,7 +23,7 @@ const nav: NavItem[] = [
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 export function App() {
   const health = useHealth();
