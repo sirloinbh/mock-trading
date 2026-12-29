@@ -8,7 +8,7 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { Skeleton } from './components/ui/skeleton';
-import { formatDateTime, formatDecimal, formatWon, sharesOf } from './format';
+import { formatDateTime, formatDecimal, formatWon, sharesOf, signedPercent } from './format';
 import { RequestError, requestJson } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { useNotice } from './lib/use-notice';
@@ -21,6 +21,7 @@ import { refreshReads, useLoadError } from './query-reads';
 // #143 "Sell now" sells any open position at the best bid; the dialog shows the bid read just before it opened.
 
 type Strategy = 'undecided' | 'day_trade' | 'long_hold';
+type ExitReason = 'take_profit' | 'stop_loss' | 'manual';
 type Position = {
   id: number;
   security: { id: number; symbol: string; name: string | null };
@@ -30,6 +31,12 @@ type Position = {
   strategySource: string | null;
   openedAt: string;
   closedAt: string | null;
+  /** Set when a day trade reached neither level and became a long hold (#309). */
+  carriedOverAt?: string | null;
+  exitReason?: ExitReason | null;
+  /** What the sale left after both fees and the tax, in won and against the buy cost. */
+  netGainKrw?: number | null;
+  netGainPct?: string | null;
   buy: { price: string; amountKrw: number; feeKrw: number };
   sell: { price: string; amountKrw: number; feeKrw: number; taxKrw: number } | null;
 };
@@ -39,6 +46,21 @@ const strategyNames: Record<Strategy, string> = {
   day_trade: 'Day trade',
   long_hold: 'Long hold',
 };
+// #153 What each choice does (backend/src/mock/day-trade.ts and long-hold.ts), said before it is made.
+const strategyRules = [
+  [
+    'Day trade',
+    'sells the whole position by itself at +5% or -3% of the buy price, only on the day it was bought. If it reaches neither by 15:20, it becomes a long hold.',
+  ],
+  ['Long hold', 'is kept. Each trading morning you are asked whether to keep or sell it.'],
+] as const;
+const exitReasons: Record<ExitReason, string> = {
+  take_profit: 'Take profit',
+  stop_loss: 'Stop loss',
+  manual: 'Manual sale',
+};
+/** "+₩20,000" or "-₩1,234": the sign is part of the text, so the result is not shown by colour alone. */
+const signedWon = (amount: number) => `${amount > 0 ? '+' : ''}${formatWon(amount)}`;
 const nameOf = (position: Position) => position.security.name ?? position.security.symbol;
 
 function PositionRow({
@@ -65,16 +87,29 @@ function PositionRow({
             {strategyNames[position.strategy]}
           </Badge>
         </div>
+        {position.netGainKrw != null ? (
+          <p className="text-body font-medium tabular-nums">
+            Net result {signedWon(position.netGainKrw)}
+            {position.netGainPct != null ? ` (${signedPercent(position.netGainPct)})` : ''}
+            {position.exitReason ? ` · ${exitReasons[position.exitReason]}` : ''}
+          </p>
+        ) : null}
         <p className="text-body-sm text-muted-foreground">
           {sharesOf(position.quantity)} bought at ₩{formatDecimal(position.buy.price)} ·{' '}
           {formatWon(position.buy.amountKrw)} + fee {formatWon(position.buy.feeKrw)}
         </p>
+        {position.carriedOverAt ? (
+          <p className="text-body-sm text-muted-foreground">
+            A day trade that was not filled. It became a long hold on{' '}
+            {formatDateTime(position.carriedOverAt)}.
+          </p>
+        ) : null}
         {position.sell ? (
           <p className="text-body-sm text-muted-foreground">
             Sold at ₩{formatDecimal(position.sell.price)} · {formatWon(position.sell.amountKrw)} −
             fee {formatWon(position.sell.feeKrw)} − tax {formatWon(position.sell.taxKrw)}
           </p>
-        ) : position.strategyChosenAt ? (
+        ) : position.strategyChosenAt && !position.carriedOverAt ? (
           <p className="text-body-sm text-muted-foreground">
             Chosen {formatDateTime(position.strategyChosenAt)}
             {position.strategySource ? ` (${position.strategySource})` : ''}
@@ -84,7 +119,12 @@ function PositionRow({
       {position.closedAt === null ? (
         <div className="flex flex-wrap gap-2">
           {position.strategy === 'undecided' ? (
-            <div role="group" aria-label={`${title} strategy`} className="flex gap-2">
+            <div
+              role="group"
+              aria-label={`${title} strategy`}
+              aria-describedby="mock-strategy-rules"
+              className="flex gap-2"
+            >
               <Button
                 type="button"
                 variant="outline"
@@ -269,6 +309,16 @@ export function MockPositions() {
                 <h3 className="text-body-sm font-semibold">
                   {title} <span className="font-normal text-muted-foreground">({rows.length})</span>
                 </h3>
+                {title === 'Undecided' ? (
+                  <div id="mock-strategy-rules" className="flex flex-col gap-1 text-body-sm">
+                    {strategyRules.map(([name, rule]) => (
+                      <p key={name}>
+                        <strong className="font-medium">{name}</strong> {rule}
+                      </p>
+                    ))}
+                    <p>You choose once. The choice cannot be changed later.</p>
+                  </div>
+                ) : null}
                 <ul aria-label={`${title} positions`} className="flex flex-col gap-2">
                   {rows.map((position) => (
                     <PositionRow

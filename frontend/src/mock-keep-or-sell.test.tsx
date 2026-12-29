@@ -17,11 +17,13 @@ const question = (over: Record<string, unknown> = {}) => ({
 
 let questions: unknown[];
 let posts: { url: string; body: unknown }[];
+let bid: string | undefined;
 let postAnswer: { status: number; body: unknown };
 
 beforeEach(() => {
   questions = [question()];
   posts = [];
+  bid = '71000';
   postAnswer = { status: 200, body: { question: question({ status: 'sold' }) } };
   vi.stubGlobal(
     'fetch',
@@ -34,6 +36,10 @@ beforeEach(() => {
           questions = [(postAnswer.body as { question: unknown }).question];
         return json(postAnswer.body, postAnswer.status);
       }
+      if (url === '/api/mock/quotes/1')
+        return bid
+          ? json({ bids: [{ price: bid, quantity: '5' }] })
+          : json({ error: 'The market is closed, so there is no order book' }, 409);
       if (url.endsWith('/api/mock/accounts'))
         return json({ account: { id: 3 }, closedAccounts: [] });
       return json({ questions });
@@ -41,11 +47,17 @@ beforeEach(() => {
   );
 });
 
-test('shows an open question with Keep and Sell and sends the answer', async () => {
+test('shows an open question with Keep and Sell, and Sell needs a second press (#153)', async () => {
   renderWithQuery(<MockKeepOrSell />);
   const row = within(await screen.findByRole('listitem', { name: 'Samsung Electronics' }));
   expect(row.getByText(/20 shares bought at ₩70,100/)).toBeInTheDocument();
   fireEvent.click(row.getByRole('button', { name: 'Sell' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Sell 20 shares of Samsung Electronics',
+  });
+  expect(dialog).toHaveTextContent('The best bid is ₩71,000 now');
+  expect(posts).toEqual([]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sell' }));
   await waitFor(() =>
     expect(posts).toEqual([
       { url: '/api/mock/positions/7/next-day', body: { answer: 'sell', source: 'web' } },
@@ -55,6 +67,31 @@ test('shows an open question with Keep and Sell and sends the answer', async () 
   const done = within(await screen.findByRole('listitem', { name: 'Samsung Electronics' }));
   expect(await done.findByText('Sold')).toBeInTheDocument();
   expect(done.queryByRole('button')).not.toBeInTheDocument();
+});
+
+test('before the market opens Sell still asks, without a price, and cancelling sends nothing (#153)', async () => {
+  bid = undefined;
+  renderWithQuery(<MockKeepOrSell />);
+  const button = await screen.findByRole('button', { name: 'Sell' });
+  fireEvent.click(button);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('There is no live price right now');
+  expect(dialog).toHaveTextContent('once the market is open');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(posts).toEqual([]);
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+test('a refused sale closes the dialog and shows the reason (#153)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  postAnswer = { status: 409, body: { error: 'The question closed at 15:00' } };
+  renderWithQuery(<MockKeepOrSell />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sell' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sell' }));
+  expect(await screen.findByText('The question closed at 15:00')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 test('keep says so', async () => {
