@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type express from 'express';
 import type { Pool } from 'pg';
 
 import {
@@ -11,6 +12,7 @@ import {
   toolsAsCaller,
   userScope,
 } from '../src/user-scope.js';
+import { withApi } from './helpers.js';
 
 type Call = { text: string; values?: unknown[] };
 
@@ -128,7 +130,7 @@ test('a fixed user runs every query as that user, in or out of a request (the jo
   assert.equal(state.open, 0);
 });
 
-test('while the database role skips row-level security only the owner is let in, and /kakao is always the owner’s (#26)', async () => {
+test('while the database role skips row-level security only the owner is let in (#26)', async () => {
   const rule = { ownerUserId: 'owner', isolated: false };
   const other = await runAsAccess(rule, { path: '/mock/accounts', user: { id: 'user-b' } });
   assert.equal(other.status, 403);
@@ -139,13 +141,45 @@ test('while the database role skips row-level security only the owner is let in,
     (await runAsAccess(isolated, { path: '/mock/accounts', user: { id: 'user-b' } })).status,
     undefined,
   );
-  assert.equal(
-    (await runAsAccess(isolated, { path: '/kakao/status', user: { id: 'user-b' } })).status,
-    403,
-  );
-  assert.equal(
-    (await runAsAccess(isolated, { path: '/kakao/status', user: { id: 'owner' } })).status,
-    undefined,
+});
+
+// #140: the guard sits on the routes themselves, so any spelling Express routes there is checked.
+test('the KakaoTalk routes, the pick run and the restore are the owner’s alone, in any letter case', async () => {
+  const queries: string[] = [];
+  const pool = {
+    query: async (text: string) => {
+      queries.push(text);
+      return { rows: [], rowCount: 0 };
+    },
+  } as unknown as Pool;
+  const asHeader: express.RequestHandler = (req, _res, next) => {
+    (req as { user?: unknown }).user = { id: String(req.headers['x-test-user']) };
+    next();
+  };
+  await withApi(
+    pool,
+    async (call) => {
+      for (const [path, method] of [
+        ['/api/kakao/connection', 'GET'],
+        ['/api/KAKAO/connection', 'DELETE'],
+        ['/api/picks/run', 'POST'],
+        ['/api/Picks/RUN/', 'POST'],
+        ['/api/backup/restore', 'POST'],
+        ['/api/Backup/RESTORE/', 'POST'],
+      ] as const) {
+        const other = await call(path, { method, headers: { 'x-test-user': 'user-b' } });
+        assert.equal(other.status, 403, `${method} ${path}`);
+      }
+      assert.deepEqual(queries, [], 'a refused request reads and writes nothing');
+      for (const [path, method, expected] of [
+        ['/api/KAKAO/connection', 'GET', 404],
+        ['/api/picks/run', 'POST', 503],
+      ] as const) {
+        const owner = await call(path, { method, headers: { 'x-test-user': 'owner' } });
+        assert.equal(owner.status, expected, `${method} ${path}`);
+      }
+    },
+    { auth: asHeader, access: { ownerUserId: 'owner', isolated: true } },
   );
 });
 

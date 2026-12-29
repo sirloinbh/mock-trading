@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { parseEcosRates } from '../src/prices/ecos.js';
 import { SourceError } from '../src/prices/sources.js';
 
-// #294 The ECOS answer of the base rate (StatisticSearch). Not checked against a real key yet (#304).
+// #294 The ECOS answer of the base rate (StatisticSearch). The shape was checked against a real answer (#5).
 const answer = (rows: unknown[]) => ({
   StatisticSearch: { list_total_count: rows.length, row: rows },
 });

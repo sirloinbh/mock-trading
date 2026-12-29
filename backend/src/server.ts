@@ -20,6 +20,7 @@ import {
   claudeFromEnv,
   logPickEvent,
   pickBuyDeps,
+  pickBuyQueue,
   type PickDeps,
   pickQueue,
 } from './picks/index.js';
@@ -71,7 +72,7 @@ const notifier = createNotifier(kakao.service, { link: kakao.appUrl });
 const pick: PickDeps | undefined = claude
   ? {
       claude,
-      ...pickBuyDeps(ownerPool, kis, () => serviceDate()),
+      ...pickBuyDeps(ownerPool, kis, () => new Date()),
       onBought: (pickId) => notifyPickBought(ownerPool, notifier, pickId, logPickEvent),
       log: logPickEvent,
     }
@@ -110,8 +111,10 @@ void jobs.start(
         priceQueue(ownerPool, prices, logPriceEvent, (now) => snapshotOpenAccount(ownerPool, now)),
         // #306 Economy headlines at 07:30 on weekdays, for the daily pick.
         newsQueue(ownerPool, news, logNewsEvent),
-        // #308 Claude's pick and the all-in buy at 08:00 on weekdays, after the news fetch.
+        // #308 Claude's pick at 08:00 on weekdays, after the news fetch.
         pickQueue(ownerPool, pick),
+        // #138 The all-in buy of that pick, tried every minute from the 09:00 open until it has an order.
+        pickBuyQueue(ownerPool, pick),
         // #294 The Bank of Korea base rate for the deposit comparison.
         benchmarkQueue(ownerPool, baseRateSourceFromEnv(), logPriceEvent),
         // #309 Day trades are sold at +5% or -3% every minute during market hours.

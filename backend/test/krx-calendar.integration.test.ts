@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { type CalendarDay, KisError, type KisSource } from '../src/prices/kis.js';
-import { isBusinessDay, syncHolidays } from '../src/prices/krx-calendar.js';
+import { isBusinessDay, syncHolidays as syncWithPauses } from '../src/prices/krx-calendar.js';
 import { resetDatabase } from './helpers.js';
 import { testDatabase } from './test-database.js';
 
@@ -34,6 +34,10 @@ function stub(closed: string[]) {
 }
 
 const now = new Date('2026-11-24T00:00:00.000Z'); // 09:00 KST
+
+/** The sync without its real pauses between pages. */
+const syncHolidays = (pool: Pool, kis: KisSource | undefined, at: Date) =>
+  syncWithPauses(pool, kis, at, undefined, () => Promise.resolve());
 
 test('the KRX holiday calendar against the real database', { skip: !url }, async (t) => {
   const pool = new Pool({ connectionString: url });

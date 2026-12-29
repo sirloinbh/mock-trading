@@ -42,6 +42,7 @@ export function DailyPick() {
       ) : !pick ? (
         <p className="text-body-sm text-muted-foreground">
           No pick yet today. Claude picks at 08:00 on weekdays, after the morning news is collected.
+          The pick is bought after the market opens at 09:00.
         </p>
       ) : (
         <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">

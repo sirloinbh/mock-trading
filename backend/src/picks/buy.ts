@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { Pool } from 'pg';
 
+import { seoulClock } from '../mock/long-hold.js';
 import { buyAllIn } from '../mock/positions.js';
 import { liveQuote } from '../mock/quotes.js';
 import type { KisSource } from '../prices/kis.js';
@@ -10,6 +11,10 @@ import type { PickDeps } from './run.js';
 
 // #308 The buy step of the daily pick, on the all-in buy of #307: the open mock account spends all its cash on the
 // picked stock at the best ask, and the order is linked to the pick.
+
+/** The regular KRX session in minutes of the day (Asia/Seoul): 09:00 to 15:30. */
+export const marketOpenMinute = 9 * 60;
+const marketCloseMinute = 15 * 60 + 30;
 
 /**
  * A fixed UUID for one pick's buy, used as the order's request key: calling the buy twice for one pick returns the
@@ -35,7 +40,7 @@ async function openAccountId(pool: Pool) {
 export function pickBuyDeps(
   pool: Pool,
   kis: KisSource | undefined,
-  today: () => string,
+  now: () => Date,
 ): Pick<PickDeps, 'hasOpenPosition' | 'buy'> {
   return {
     async hasOpenPosition() {
@@ -46,6 +51,11 @@ export function pickBuyDeps(
       return (rowCount ?? 0) > 0;
     },
     async buy({ pickId, securityId }) {
+      // KIS normally answers with an empty book outside the session, but a leftover book must not fill (#138).
+      const { minute } = seoulClock(now());
+      if (minute < marketOpenMinute || minute >= marketCloseMinute) {
+        throw new Error('The pick is only bought while the market is open (09:00-15:30 KST)');
+      }
       const accountId = await openAccountId(pool);
       if (accountId === undefined) throw new Error('There is no open mock trading account');
       const { rows } = await pool.query<{ symbol: string }>(
@@ -57,7 +67,7 @@ export function pickBuyDeps(
       const quote = await liveQuote(kis, symbol);
       const ask = quote.asks[0]?.price;
       if (!ask) throw new Error('There is no ask in the order book right now');
-      const { position } = await buyAllIn(pool, kis, today, accountId, {
+      const { position } = await buyAllIn(pool, kis, () => seoulClock(now()).date, accountId, {
         securityId,
         requestKey: buyKeyOf(pickId),
         expectedAsk: ask,

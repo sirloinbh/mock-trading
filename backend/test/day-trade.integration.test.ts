@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { runDayTradeCheck } from '../src/mock/day-trade.js';
+import { dayTradeQueue, runDayTradeCheck } from '../src/mock/day-trade.js';
 import { buyAllIn, chooseStrategy } from '../src/mock/positions.js';
 import { KisError, type KisSource } from '../src/prices/kis.js';
 import { resetDatabase } from './helpers.js';
@@ -220,6 +220,33 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
     next.state.price = '80000';
     next.state.bid = '80000';
     assert.equal((await check(next.source, '15:20')).sold.length, 1);
+  });
+
+  await t.test('the queue asks the KRX holiday calendar (#134)', async () => {
+    await reset();
+    const { state, source } = scriptedKis();
+    const id = await open(source);
+    state.price = '80000';
+    state.bid = '80000';
+    state.calls = 0;
+    const queue = dayTradeQueue(pool, source, today, {}, () => at('10:00'));
+    const job = { id: '1', queue: 'day-trade-check', attempt: 1, requestId: null };
+    await pool.query(
+      "INSERT INTO krx_holidays (holiday_date, name) VALUES ($1, 'Test holiday') ON CONFLICT DO NOTHING",
+      [today()],
+    );
+    try {
+      await queue.handler({}, job);
+      assert.equal(state.calls, 0, 'no price is read on a holiday');
+      assert.equal((await row(id))!.closed_at, null);
+    } finally {
+      await pool.query(
+        "DELETE FROM krx_holidays WHERE holiday_date = $1 AND name = 'Test holiday'",
+        [today()],
+      );
+    }
+    await queue.handler({}, job);
+    assert.notEqual((await row(id))!.closed_at, null, 'sold on a trading day');
   });
 
   await t.test('two overlapping runs sell once', async () => {
