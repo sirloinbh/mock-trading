@@ -86,7 +86,7 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
       expectedAsk: '70100',
     });
     const id = bought.position!.id;
-    if (strategy !== 'undecided') await chooseStrategy(pool, id, strategy, 'web');
+    if (strategy !== 'undecided') await chooseStrategy(pool, id, strategy, 'web', at('09:30'));
     return id;
   };
   const row = async (id: number) =>
@@ -317,15 +317,114 @@ test('day trade auto sell against the real database', { skip: !url }, async (t) 
     await reset();
     const { state, source } = scriptedKis();
     const id = await open(source);
-    await pool.query("UPDATE mock_positions SET opened_at = '2026-11-23T06:00:00Z' WHERE id = $1", [
-      id,
-    ]);
+    await pool.query(
+      `UPDATE mock_positions SET opened_at = '2026-11-23T01:00:00Z', strategy_chosen_at = '2026-11-23T06:00:00Z'
+       WHERE id = $1`,
+      [id],
+    );
     state.price = '80000';
     state.bid = '80000';
     const run = await check(source, '09:00');
     assert.deepEqual(run.carriedOver, [id]);
     assert.deepEqual(run.sold, []);
     assert.equal((await row(id))!.strategy, 'long_hold');
+  });
+
+  // #144 The day trade runs on the day it was chosen, whenever the position was bought.
+  /** An undecided position; `boughtDay` moves the buy to an earlier day. */
+  const undecided = async (kis: KisSource, boughtDay?: string) => {
+    const id = await open(kis, 'undecided');
+    if (boughtDay)
+      await pool.query('UPDATE mock_positions SET opened_at = $2 WHERE id = $1', [
+        id,
+        `${boughtDay}T10:00:00+09:00`,
+      ]);
+    return id;
+  };
+  const choose = (id: number, when: Date) => chooseStrategy(pool, id, 'day_trade', 'web', when);
+  const refused = { status: 409, message: /^Day trade cannot start now: .*15:20/ };
+
+  await t.test('chosen a later day at 10:00, the 10:01 run sells at a level (#144)', async () => {
+    for (const [price, reason] of [
+      ['67997', 'stop_loss'],
+      ['73605', 'take_profit'],
+    ] as const) {
+      await reset();
+      const { state, source } = scriptedKis();
+      const id = await undecided(source, '2026-11-23');
+      state.price = price;
+      state.bid = price;
+      const chosen = await choose(id, at('10:00'));
+      assert.equal(chosen.strategy_chosen_at?.toISOString(), at('10:00').toISOString());
+      const run = await check(source, '10:01');
+      assert.deepEqual(run.carriedOver, []);
+      assert.deepEqual(
+        run.sold.map((sale) => [sale.positionId, sale.reason]),
+        [[id, reason]],
+      );
+    }
+  });
+
+  await t.test('chosen a later day, it becomes a long hold at 15:20 that day (#144)', async () => {
+    await reset();
+    const { state, source } = scriptedKis();
+    const id = await undecided(source, '2026-11-20');
+    // Before the market opens the whole day is still ahead.
+    await choose(id, at('08:00'));
+    state.price = '71000';
+    for (const time of ['09:00', '15:19']) {
+      const run = await check(source, time);
+      assert.deepEqual([run.sold, run.carriedOver], [[], []], time);
+    }
+    assert.equal((await row(id))!.strategy, 'day_trade');
+    assert.deepEqual((await check(source, '15:20')).carriedOver, [id]);
+    const carried = await row(id);
+    assert.equal(carried!.strategy, 'long_hold');
+    assert.notEqual(carried!.carried_over_at, null);
+  });
+
+  await t.test('from 15:20 a day trade is refused and nothing is chosen (#144)', async () => {
+    for (const boughtDay of ['2026-11-24', '2026-11-23']) {
+      await reset();
+      const { source } = scriptedKis();
+      const id = await undecided(source, boughtDay);
+      for (const time of ['15:20', '15:21', '23:59'])
+        await assert.rejects(choose(id, at(time)), refused, `${boughtDay} ${time}`);
+      assert.equal((await row(id))!.strategy, 'undecided');
+      await choose(id, at('15:19'));
+      assert.equal((await row(id))!.strategy, 'day_trade');
+      // The same choice again changes nothing, even when a new one would be refused.
+      const again = await choose(id, at('16:00'));
+      assert.equal(again.strategy_chosen_at?.toISOString(), at('15:19').toISOString());
+    }
+    // A long hold needs no check, so it can be chosen at any time.
+    await reset();
+    const { source } = scriptedKis();
+    const id = await undecided(source);
+    await chooseStrategy(pool, id, 'long_hold', 'web', at('16:00'));
+    assert.equal((await row(id))!.strategy, 'long_hold');
+  });
+
+  await t.test('on a closed market day a day trade is refused (#144)', async () => {
+    await reset();
+    const { source } = scriptedKis();
+    const id = await undecided(source, '2026-11-23');
+    await assert.rejects(choose(id, new Date('2026-11-28T10:00:00+09:00')), refused, 'Saturday');
+    await pool.query(
+      "INSERT INTO krx_holidays (holiday_date, name) VALUES ($1, 'Test holiday') ON CONFLICT DO NOTHING",
+      [today()],
+    );
+    try {
+      await assert.rejects(choose(id, at('10:00')), refused, 'holiday');
+      assert.equal((await row(id))!.strategy, 'undecided');
+    } finally {
+      await pool.query(
+        "DELETE FROM krx_holidays WHERE holiday_date = $1 AND name = 'Test holiday'",
+        [today()],
+      );
+    }
+    await choose(id, at('10:00'));
+    assert.equal((await row(id))!.strategy, 'day_trade');
   });
 
   await t.test(

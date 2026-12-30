@@ -145,7 +145,7 @@ export function createApp(basePool: Pool, options: AppOptions = {}) {
   );
   app.use(
     '/api/mock/positions',
-    mockPositionsRouter(pool, today, options.kis, (router) =>
+    mockPositionsRouter(pool, today, options.kis, now, (router) =>
       addNextDayRoute(router, pool, options.kis, now),
     ),
   );

@@ -53,6 +53,7 @@ export function mockPositionsRouter(
   pool: Pool,
   today: () => string,
   kis: KisSource | undefined,
+  now: () => Date,
   extend?: (router: Router) => void,
 ) {
   const router = Router();
@@ -60,7 +61,8 @@ export function mockPositionsRouter(
   router.post('/:id/strategy', async (req, res) => {
     const id = parseId(req.params.id, 'position');
     const body = strategyBody.parse(req.body);
-    res.json({ position: toPosition(await chooseStrategy(pool, id, body.strategy, body.source)) });
+    const chosen = await chooseStrategy(pool, id, body.strategy, body.source, now());
+    res.json({ position: toPosition(chosen) });
   });
 
   // #143 The user's own sale of an open position of any strategy, whole and at the best bid.

@@ -17,6 +17,8 @@ import { testDatabase } from './test-database.js';
 const url = await testDatabase();
 
 const today = () => '2026-11-24';
+// 10:00 KST on a trading day, when a day trade can be chosen (#144).
+const now = () => new Date('2026-11-24T01:00:00.000Z');
 // The fake book of 005930: best ask 70,100 (price 70,000 + one 100 tick), best bid 70,000.
 const kis: KisSource = fakeKis(() => new Date('2026-11-24T01:00:00.000Z'));
 
@@ -241,9 +243,30 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
         });
         assert.equal(afterSale.status, 409);
       },
-      { today, kis },
+      { today, now, kis },
     );
   });
+
+  await t.test(
+    'the route refuses a day trade with no price check left and says why (#144)',
+    async () => {
+      await reset(1_000_000);
+      await withApi(
+        pool,
+        async (call) => {
+          const placed = await call(base(), { method: 'POST', body: buy() });
+          const id = (placed.data['position'] as Position).id;
+          const path = `/api/mock/positions/${id}/strategy`;
+          const refused = await call(path, { method: 'POST', body: { strategy: 'day_trade' } });
+          assert.equal(refused.status, 409);
+          assert.match(String(refused.data['error']), /^Day trade cannot start now: .*long hold$/);
+          const held = await call(path, { method: 'POST', body: { strategy: 'long_hold' } });
+          assert.equal(held.status, 200);
+        },
+        { today, now: () => new Date('2026-11-24T07:00:00.000Z'), kis },
+      );
+    },
+  );
 
   await t.test('sells at the best bid with commission and transaction tax', async () => {
     await reset(1_000_000);
@@ -365,7 +388,7 @@ test('mock all-in positions against the real database', { skip: !url }, async (t
           });
           assert.equal(reopened.status, 200, 'the account can be reset after the sale');
         },
-        { today, kis },
+        { today, now, kis },
       );
     }
   });

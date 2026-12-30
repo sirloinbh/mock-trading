@@ -8,6 +8,7 @@ import { won } from '../../money.js';
 import type { KisSource } from '../../prices/kis.js';
 import { requireRow } from '../../rows.js';
 import { HttpError } from '../../standard/http.js';
+import { dayTradeCheckLeft, noDayTradeCheckLeft } from '../day-trade-hours.js';
 import {
   allInQuantity,
   amountsOf,
@@ -373,7 +374,8 @@ export async function sellPosition(
 }
 
 /**
- * Chooses the strategy of an open, undecided position. The same choice again changes nothing.
+ * Chooses the strategy of an open, undecided position. The same choice again changes nothing. A day trade runs on
+ * the day of `now`, whenever the position was bought, and is refused when no price check is left that day (#144).
  * @public Called by the day trade job (#309) and the chatbot (#312) as well as the route.
  */
 export async function chooseStrategy(
@@ -381,16 +383,19 @@ export async function chooseStrategy(
   positionId: number,
   strategy: 'day_trade' | 'long_hold',
   source: 'web' | 'kakao' | 'auto',
+  now: Date,
 ) {
+  const allowed = strategy !== 'day_trade' || (await dayTradeCheckLeft(pool, now));
   const updated = await pool.query(
-    `UPDATE mock_positions SET strategy = $2, strategy_chosen_at = now(), strategy_source = $3
-     WHERE id = $1 AND closed_at IS NULL AND strategy = 'undecided'`,
-    [positionId, strategy, source],
+    `UPDATE mock_positions SET strategy = $2, strategy_chosen_at = $4, strategy_source = $3
+     WHERE id = $1 AND closed_at IS NULL AND strategy = 'undecided' AND $5::boolean`,
+    [positionId, strategy, source, now, allowed],
   );
   const position = await positionById(pool, positionId);
   if (!position) throw new HttpError(404, 'Position not found');
   if (!updated.rowCount) {
     if (position.closed_at !== null) throw new HttpError(409, 'This position is already sold');
+    if (position.strategy === 'undecided') throw new HttpError(409, noDayTradeCheckLeft);
     if (position.strategy !== strategy) {
       throw new HttpError(409, 'The strategy of this position was already chosen');
     }

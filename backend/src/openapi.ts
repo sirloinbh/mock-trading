@@ -119,7 +119,8 @@ const table: Record<string, Operation> = {
     status: [200, 201, 400, 404, 409, 429, 502, 503],
   },
   'POST /api/mock/positions/:id/strategy': {
-    summary: 'Choose day trade or long hold for an open position that is still undecided',
+    summary:
+      'Choose day trade or long hold for an open position that is still undecided (409 for a day trade when no price check is left that day)',
     body: ['MockStrategyBody', positions.strategyBody],
     status: [200, 400, 404, 409],
   },

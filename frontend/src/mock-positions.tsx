@@ -58,7 +58,7 @@ const strategyNames: Record<Strategy, string> = {
 const strategyRules = [
   [
     'Day trade',
-    'sells the whole position by itself at +5% or -3% of the buy price, only on the day it was bought. If it reaches neither by 15:20, it becomes a long hold.',
+    'sells the whole position by itself at +5% or -3% of the buy price, only on the day you choose it. If the price is already past one of them, it sells within a minute. If it reaches neither by 15:20, it becomes a long hold. It can be chosen only on a trading day before 15:20.',
   ],
   ['Long hold', 'is kept. Each trading morning you are asked whether to keep or sell it.'],
 ] as const;
