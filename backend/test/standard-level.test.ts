@@ -18,15 +18,26 @@ import {
   firstPlan,
   levelBackup,
   type LevelMetric,
+  levelOperations,
   levelSetupInput,
   readLevelView,
   registerLevelRoutes,
   restoreLevel,
   subGoalStatus,
 } from '../src/standard/level.js';
-import { withApi } from './standard/api.js';
+import { type ApiCall, withApi } from './standard/api.js';
+import { expectResponse } from './standard/response.js';
 
 // The Level menu module (project-standards #1268, ADR-0032). Every number here is made up.
+
+// Every answer below must match what levelOperations documents for its route (#1926).
+const documented =
+  (call: ApiCall): ApiCall =>
+  async (path, init) => {
+    const answer = await call(path, init);
+    expectResponse(levelOperations, `${init?.method ?? 'GET'} ${path.replace(/\/\d+$/, '/:id')}`, answer);
+    return answer;
+  };
 
 // #1287: the DB tests never connect to the TEST_DATABASE_URL database itself. Some apps clone it as a template for each
 // test file (CREATE DATABASE ... TEMPLATE), and PostgreSQL refuses that while another session is connected to it. Each
@@ -301,7 +312,8 @@ test(
     registerLevelRoutes(app, pool);
     app.use(errorHandler);
 
-    await withApi(app, async (call) => {
+    await withApi(app, async (plainCall) => {
+      const call = documented(plainCall);
       const empty = await call('/api/level');
       assert.equal(empty.status, 200);
       assert.equal(empty.data['fixed'], false);
@@ -333,6 +345,14 @@ test(
       const after = await call('/api/level');
       assert.equal(after.status, 200);
       assert.deepEqual([after.data['metrics'], after.data['lv1Start']], [[], '2027-01-01']);
+
+      // PostgreSQL refuses a NUL escape in the jsonb column of the items (22P05): bad input, not a server error (#1824).
+      const errors = t.mock.method(console, 'error', () => undefined);
+      const books = { key: 'books', label: 'Books', kind: 'milestone', items: [{ key: 'a', title: 'Book\u0000A', level: 1 }] };
+      const nul = await call('/api/level/setup', { method: 'PUT', body: { ...setup, metrics: [books] } });
+      assert.deepEqual([nul.status, nul.data['error']], [400, 'Input contains a character that is not allowed (NUL)']);
+      assert.equal(errors.mock.callCount(), 0);
+      errors.mock.restore();
 
       assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
       const draft = (await call('/api/level')).data as { metrics: { id: number; key: string }[] };
@@ -498,7 +518,8 @@ test(
     registerLevelRoutes(app, pool);
     app.use(errorHandler);
 
-    await withApi(app, async (call) => {
+    await withApi(app, async (plainCall) => {
+      const call = documented(plainCall);
       type View = { metrics: { id: number; key: string }[]; results: { metricId: number; value: number }[] };
       const metric = (key: string, id?: number) => ({ ...(id ? { id } : {}), key, label: `Metric ${key}`, kind: 'curve', curve: 'linear', final: 210 });
       const save = (metrics: object[], confirmRemoved?: number[]) =>
@@ -574,7 +595,8 @@ test(
     app.use(express.json());
     registerLevelRoutes(app, from);
     app.use(errorHandler);
-    await withApi(app, async (call) => {
+    await withApi(app, async (plainCall) => {
+      const call = documented(plainCall);
       const setup = {
         lv0Start: '2020-01-01',
         lv1Start: '2021-01-01',

@@ -3,7 +3,8 @@
 // - Pages: always from the network; when offline, offline.html. Pages are not cached, so data is never stale.
 // - Everything else, /assets/ included: not touched. The browser's own cache keeps the hashed files (nginx sends them as immutable)
 //   and drops old ones; a copy here would grow with every deploy (#1802).
-// - Web Push: `push` shows a notification from the JSON payload { title, body, url }; `notificationclick` focuses a window already on the
+// - Web Push: `push` shows a notification from the JSON payload { title, body, url, tag } (a repeated tag replaces
+//   the earlier notification); `notificationclick` focuses a window already on the
 //   url or opens it (same origin only, else '/'). Nothing happens unless an app subscribes to push.
 // A new version installs on the next visit, takes over at once, and deletes the caches of older versions.
 /* global self, caches */ // Service worker globals for ESLint.
@@ -44,7 +45,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(networkOrOffline(request));
 });
 
-// Web Push. The payload is JSON { title, body, url }; a missing or broken payload still shows a plain notification.
+// Web Push. The payload is JSON { title, body, url, tag }; a missing or broken payload still shows a plain notification.
 function readPayload(event) {
   try {
     const data = event.data ? event.data.json() : {};
@@ -69,6 +70,7 @@ self.addEventListener('push', (event) => {
   const title = typeof payload.title === 'string' && payload.title ? payload.title : 'Notification';
   const options = { data: { url: sameOriginUrl(payload.url) }, icon: '/icons/icon-192.png' };
   if (typeof payload.body === 'string') options.body = payload.body;
+  if (typeof payload.tag === 'string') options.tag = payload.tag;
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
