@@ -35,6 +35,7 @@ function InlineEdit({
   const [draft, setDraft] = React.useState(value);
   const [status, setStatus] = React.useState<AutosaveStatus>('idle');
   const [problem, setProblem] = React.useState<string | undefined>();
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const fieldRef = React.useRef<HTMLInputElement>(null);
   const cancelled = React.useRef(false);
@@ -56,7 +57,14 @@ function InlineEdit({
 
   const finish = () => {
     setEditing(false);
-    requestAnimationFrame(() => buttonRef.current?.focus());
+    requestAnimationFrame(() => {
+      // The field is gone, so focus is on the page, or on the dialog around it that caught the focus: take it to the edit
+      // button. On another control the person has moved on, by Tab, a click or during a slow save, and it stays (#371).
+      const root = rootRef.current;
+      const active = document.activeElement;
+      if (!root || (active && !active.contains(root) && !root.contains(active))) return;
+      buttonRef.current?.focus();
+    });
   };
 
   const commit = () => {
@@ -100,7 +108,7 @@ function InlineEdit({
   };
 
   return (
-    <div data-slot="inline-edit" className={cn('grid gap-1', className)}>
+    <div ref={rootRef} data-slot="inline-edit" className={cn('grid gap-1', className)}>
       {editing ? (
         <Input
           ref={fieldRef}

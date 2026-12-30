@@ -40,7 +40,7 @@ function BottomTabBar({
 }: {
   label: string;
   items: readonly NavItem[];
-  more?: ({ label?: string; onClick: () => void; icon?: NavItem['icon'] }) | undefined;
+  more?: ({ label?: string; onClick: (event: React.MouseEvent<HTMLButtonElement>) => void; icon?: NavItem['icon'] }) | undefined;
   className?: string | undefined;
 }) {
   const overflow = items.length > MAX_TABS;

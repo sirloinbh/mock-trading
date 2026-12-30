@@ -467,8 +467,9 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
 /** The Level menu page. `goal` names the app's long-term goal, for example "Strength and running". */
 export function LevelPage({ goal }: { goal: string }) {
   const query = useApiQuery<LevelView>(apiKey(LEVEL_PATH), LEVEL_PATH);
+  // The text here is English in every app, also in one whose page language is Korean (#1804).
   return (
-    <div className="flex flex-col gap-6">
+    <div lang="en" className="flex flex-col gap-6">
       <PageHeader title="Level" description={`${goal}: Lv0 is the measured start, Lv11 the final goal, one calendar year per level.`} />
       {/* A failed refresh keeps the page under the message: the setup form holds what is typed (#1791). */}
       {query.isError && (

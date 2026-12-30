@@ -132,7 +132,8 @@ function TypeToConfirm({
               aria-busy={pending || undefined}
             >
               {pending ? <Spinner size="sm" label="Working" /> : null}
-              {confirmLabel}
+              {/* The label has its own element: page translation replaces bare text and React cannot insert before it (#339). */}
+              <span>{confirmLabel}</span>
             </Button>
           </DialogFooter>
         </form>

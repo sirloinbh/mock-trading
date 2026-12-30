@@ -2,6 +2,8 @@
 // JSON requests to the app's own API (#310). The server answers errors as `{ error: '<message>' }`
 // (backend/src/standard/http.ts), so a failed request rejects with that message.
 
+import { beginActivity } from './activity';
+
 export type RequestErrorKind = 'network' | 'timeout' | 'abort' | 'http' | 'body';
 
 /** One invalid field of a 400 validation answer: its path in the input (`items.0.name`) and the message. */
@@ -51,6 +53,8 @@ export type RequestOptions = {
   signal?: AbortSignal | undefined;
   /** Milliseconds before the request is cancelled (kind `timeout`). Default 30 s; 0 disables it. */
   timeoutMs?: number | undefined;
+  /** Leave the request out of the app's loading indicator (polling, prefetching). Default false (#313). */
+  background?: boolean | undefined;
 };
 
 export type JsonRequestOptions = RequestOptions & {
@@ -94,6 +98,8 @@ async function send<T>(
   const onAbort = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   else options.signal?.addEventListener('abort', onAbort, { once: true });
+  // Counted until it settles, so the top bar shows a spinner for a slow request (#313).
+  const endActivity = options.background ? undefined : beginActivity();
 
   try {
     let response: Response;
@@ -137,6 +143,7 @@ async function send<T>(
     }
     return data as T;
   } finally {
+    endActivity?.();
     if (timer !== undefined) clearTimeout(timer);
     options.signal?.removeEventListener('abort', onAbort);
   }

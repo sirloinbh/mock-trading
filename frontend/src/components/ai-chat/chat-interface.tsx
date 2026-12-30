@@ -63,7 +63,8 @@ function ChatInterface({
       className={cn('flex flex-col gap-4 overflow-y-auto', className)}
       {...props}
     >
-      {messages.length === 0 ? empty : null}
+      {/* A text hint gets its own element: page translation replaces bare text, and React cannot remove it then (#340). */}
+      {messages.length === 0 ? typeof empty === 'string' ? <p>{empty}</p> : empty : null}
       {messages.map((message, index) => {
         const mine = message.role === 'user';
         return (

@@ -53,8 +53,8 @@ function SubGoalItem({
       {goal.target !== undefined && (
         <div className="flex flex-wrap items-center gap-2 pl-7 text-meta text-muted-foreground">
           <span className="tabular-nums">
-            Target {goal.target}
-            {goal.actual != null && goal.actual !== '' && ` · actual ${goal.actual}`}
+            {/* One string, not several: page translation replaces bare text, and React cannot remove a part of it then (#340). */}
+            {`Target ${goal.target}${goal.actual ? ` · actual ${goal.actual}` : ''}`}
           </span>
           <LevelStatusBadge status={goal.status} />
         </div>

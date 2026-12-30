@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
 import type { LucideIcon } from 'lucide-react';
-import { useLocation, useMatch, useResolvedPath } from 'react-router';
+import { matchPath, useLocation, useMatch, useResolvedPath } from 'react-router';
 
 // One page of the app's menu. The app shell, the bottom tab bar and the navigation rail share it, so all three mark
 // the same page as current.
@@ -29,4 +29,15 @@ export function useNavActive({ to, end, activePaths }: Pick<NavItem, 'to' | 'end
   const { pathname } = useLocation();
   const own = useMatch({ path: useResolvedPath(to).pathname, end: end ?? to === '/' });
   return own !== null || (activePaths?.some((path) => isUnder(pathname, path)) ?? false);
+}
+
+/** The menu item for a path without hooks (the longest matching address wins), or undefined. Same rule as useNavActive. */
+export function currentNavItem(items: NavItem[], pathname: string): NavItem | undefined {
+  let best: NavItem | undefined;
+  for (const item of items) {
+    const own = matchPath({ path: item.to, end: item.end ?? item.to === '/' }, pathname) !== null;
+    const area = item.activePaths?.some((path) => isUnder(pathname, path)) ?? false;
+    if ((own || area) && (!best || item.to.length > best.to.length)) best = item;
+  }
+  return best;
 }

@@ -206,7 +206,23 @@ git checkout --quiet --detach "$full"
 # The output of the deploy is kept in .last-deploy.log (overwritten by each run), and a failed deploy sends its last lines
 # with the fail signal, so the reason is visible without a shell (#872). Values that look like a token, secret, password or
 # key are masked first; the deploy scripts do not print them, this is a second guard.
-if APPS_DEPLOY_LOCKED=1 bash deploy/remote-deploy.sh deploy "$full" 2>&1 | tee .last-deploy.log; then
+# Exit code 75 means that the deploy failed before it changed a container, for example on a git, registry or SSM error. The same
+# commit is then tried again on the next runs, AUTODEPLOY_TRIES times in all, before it is marked as failed (#1825).
+# .autodeploy-tries holds "<commit> <failed tries>".
+code=0
+APPS_DEPLOY_LOCKED=1 bash deploy/remote-deploy.sh deploy "$full" 2>&1 | tee .last-deploy.log || code=$?
+tries=$(sed -n "s/^$full //p" .autodeploy-tries 2> /dev/null | head -n 1 || true)
+case "$tries" in '' | *[!0-9]*) tries=0 ;; esac
+tries=$((tries + 1))
+limit=${AUTODEPLOY_TRIES:-3}
+if [ "$code" -eq 75 ] && [ "$tries" -lt "$limit" ]; then
+  echo "$full $tries" > .autodeploy-tries
+  echo "deploy of $sha failed before it changed a container (try $tries of $limit); trying again on the next run"
+  signal ok "deploy of $sha failed before it changed a container (try $tries of $limit); trying again"
+  exit 0
+fi
+rm -f .autodeploy-tries
+if [ "$code" -eq 0 ]; then
   rm -f .autodeploy-failed
   signal ok "deployed $sha$token_note"
   deploy_record "$full" || true

@@ -22,7 +22,15 @@ test('decimals allow one dot and cut extra digits', () => {
   expect(toRaw('1.2.3', { decimals: 2 })).toBe('1.23');
   expect(toRaw('12.', { decimals: 1 })).toBe('12.');
   expect(toRaw('.5', { decimals: 1 })).toBe('0.5');
-  expect(toRaw('12.5', { decimals: 0 })).toBe('125');
+});
+
+test('whole numbers end at the decimal point instead of joining the decimals (#355)', () => {
+  expect(toRaw('12.5', { decimals: 0 })).toBe('12');
+  expect(toRaw('1,200.50', { decimals: 0 })).toBe('1200');
+  expect(toRaw('₩1,200.00')).toBe('1200');
+  expect(toRaw('-1,200.50', { allowNegative: true })).toBe('-1200');
+  expect(toRaw('.50')).toBe('');
+  expect(toRaw('Rs. 1,200.50')).toBe('1200');
 });
 
 test('a sign is kept only when negative numbers are allowed', () => {

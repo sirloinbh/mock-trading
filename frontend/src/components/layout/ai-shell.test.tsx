@@ -341,3 +341,89 @@ test('a sentence being typed survives a switch to chat and back (#1313)', () => 
   fireEvent.click(screen.getByRole('radio', { name: 'Quick capture' }));
   expect(screen.getByLabelText('What did you do?')).toHaveValue('half a sentence');
 });
+
+async function closeAndReopen() {
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  return () => fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }));
+}
+
+test('closing the panel during review keeps the sentence, the proposals and what was left out (#363)', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ captureId: 'c1', proposals, note: '' })));
+  openCapture();
+  fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'bench and lunch' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Health log: Add meal/ }));
+  const reopen = await closeAndReopen();
+  reopen();
+  expect(screen.getByLabelText('What did you do?')).toHaveValue('bench and lunch');
+  expect(screen.getByRole('checkbox', { name: /Workout memo: Add workout/ })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /Health log: Add meal/ })).not.toBeChecked();
+  expect(screen.getByRole('button', { name: 'Record 1 item' })).toBeInTheDocument();
+});
+
+test('a confirm that finishes while the panel is closed shows its result, and Cancel waits for it (#363)', async () => {
+  let answer!: (response: Response) => void;
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json({ captureId: 'c1', proposals, note: '' }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+  vi.stubGlobal('fetch', fetchMock);
+  openCapture();
+  fireEvent.change(screen.getByLabelText('What did you do?'), { target: { value: 'bench and lunch' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record 2 items' }));
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(cancel);
+  expect(screen.getByRole('button', { name: 'Recording…' })).toBeInTheDocument();
+  for (const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled();
+
+  const reopen = await closeAndReopen();
+  answer(
+    json({
+      results: [
+        { id: 'p1', ok: true, summary: 'Added Bench' },
+        { id: 'p2', ok: false, summary: 'Kimchi stew was refused' },
+      ],
+    }),
+  );
+  await settlePromises();
+  reopen();
+  expect(await screen.findByText('Done: Added Bench')).toBeInTheDocument();
+  // The sentence and the values that were not recorded stay, so nothing has to be typed from memory (project-standards#1870).
+  const list = screen.getByRole('list', { name: 'What was recorded' });
+  expect(list).toHaveTextContent('Failed: Kimchi stew was refused');
+  expect(list).toHaveTextContent('Health log: Add meal · Name: Kimchi stew · Amount: 9000');
+  expect(list).not.toHaveTextContent('Weight: 60');
+  expect(screen.getByText('Some records could not be created. Record only the failed ones again.')).toBeInTheDocument();
+  expect(screen.getByLabelText('What did you do?')).toHaveValue('bench and lunch');
+  expect(screen.queryByRole('button', { name: /Record/ })).toBeNull();
+});
+
+test('a full record clears the sentence, but not text typed meanwhile (project-standards#1870)', async () => {
+  const results = proposals.map(({ id }) => ({ id, ok: true, summary: `Added ${id}` }));
+  let answer!: (response: Response) => void;
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json({ captureId: 'c1', proposals, note: '' }))
+    .mockResolvedValueOnce(json({ results }))
+    .mockResolvedValueOnce(json({ captureId: 'c2', proposals, note: '' }))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+  vi.stubGlobal('fetch', fetchMock);
+  openCapture();
+  const field = screen.getByLabelText('What did you do?');
+  fireEvent.change(field, { target: { value: 'bench and lunch ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record 2 items' }));
+  expect(await screen.findByText('Recorded.')).toBeInTheDocument();
+  expect(field).toHaveValue('');
+
+  fireEvent.change(field, { target: { value: 'bench and lunch' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Record 2 items' }));
+  fireEvent.change(field, { target: { value: 'the next thing' } });
+  answer(json({ results }));
+  expect(await screen.findByText('Recorded.')).toBeInTheDocument();
+  expect(field).toHaveValue('the next thing');
+});

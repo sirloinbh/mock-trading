@@ -1,8 +1,9 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/load-state/
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
-import { LoadFailed, LoadingRegion, RetryButton } from './load-state';
+import { beginActivity } from '../../lib/activity';
+import { ActivityIndicator, LoadFailed, LoadingRegion, RetryButton } from './load-state';
 
 test('a loading region is a named, busy status with hidden placeholder shapes', () => {
   const { container } = render(<LoadingRegion label="Loading entries" />);
@@ -87,4 +88,54 @@ test('without a named region focus goes to main, and an unfocused button moves n
   (document.activeElement as HTMLElement).blur();
   rerender(<main>Done again</main>);
   expect(screen.getByRole('main')).not.toHaveFocus();
+});
+
+test('the activity indicator shows a spinner only for a wait over 300 ms, then stays at least 500 ms (#313)', () => {
+  vi.useFakeTimers();
+  render(<ActivityIndicator />);
+  expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+  let end!: () => void;
+  act(() => {
+    end = beginActivity();
+  });
+  act(() => {
+    vi.advanceTimersByTime(299);
+  });
+  expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+  act(() => {
+    vi.advanceTimersByTime(1);
+  });
+  expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+  act(() => {
+    end();
+  });
+  act(() => {
+    vi.advanceTimersByTime(499);
+  });
+  expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+  act(() => {
+    vi.advanceTimersByTime(1);
+  });
+  expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+  vi.useRealTimers();
+});
+
+test('a quick piece of work never shows the activity indicator (#313)', () => {
+  vi.useFakeTimers();
+  render(<ActivityIndicator />);
+  let end!: () => void;
+  act(() => {
+    end = beginActivity();
+  });
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  act(() => {
+    end();
+  });
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
+  expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+  vi.useRealTimers();
 });

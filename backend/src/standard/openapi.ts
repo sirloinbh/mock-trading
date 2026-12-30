@@ -33,6 +33,11 @@ export type Operation = {
    * describes it as the schema's output type, and `expectResponse` (test/standard/response.ts) checks real answers against it.
    */
   response?: [name: string, schema: ZodType];
+  /**
+   * Further success statuses of the route, each with its body, or null for no body: `{ 201: ['Report', reportSchema] }` for a PUT that
+   * answers 200 or 201 (#1898). List each one in `status` too; a status after the first that is not here gets the error shape.
+   */
+  responses?: Record<number, [name: string, schema: ZodType] | null>;
   /** The success status first, then the error statuses this route documents on its own. */
   status: number[];
   /** The content type of a success body that is not JSON (for example `text/csv`), documented as a string. */
@@ -83,14 +88,23 @@ export function schemaOf(schema: ZodType, io: 'input' | 'output' = 'input'): Jso
   return json;
 }
 
+/** The success statuses of a route, the main one first. */
+export function successStatuses(op: Operation): number[] {
+  return [...op.status.slice(0, 1), ...Object.keys(op.responses ?? {}).map(Number)];
+}
+
+/** The success body of one status: its component name and Zod schema, or undefined when none is described. */
+export function responseOf(op: Operation, status: number): [name: string, schema: ZodType] | undefined {
+  return status === op.status[0] ? op.response : (op.responses?.[status] ?? undefined);
+}
+
 /**
- * The error statuses of a route besides its own success status: the ones it lists, 401 and 429 for a guarded route, and 413
+ * The error statuses of a route besides its own success statuses: the ones it lists, 401 and 429 for a guarded route, and 413
  * for a route with a body. Shared with `expectResponse` (test/standard/response.ts).
  */
 export function errorStatuses(op: Operation): number[] {
-  const [success, ...failures] = op.status as [number, ...number[]];
-  const all = new Set([...failures, ...(op.public ? [] : [401, 429]), ...(op.body ? [413] : [])]);
-  all.delete(success);
+  const all = new Set([...op.status, ...(op.public ? [] : [401, 429]), ...(op.body ? [413] : [])]);
+  for (const success of successStatuses(op)) all.delete(success);
   return [...all].sort((a, b) => a - b);
 }
 
@@ -121,6 +135,12 @@ function checkOperation(route: string, op: Operation) {
   if (op.status.length === 0) throw new Error(`${route}: status needs at least the success status`);
   if (op.response && op.produces) throw new Error(`${route}: response and produces cannot both describe the success body`);
   if (op.response && op.status[0] === 204) throw new Error(`${route}: a 204 answer has no body, so it cannot have a response schema`);
+  for (const [status, body] of Object.entries(op.responses ?? {})) {
+    if (!/^2\d\d$/.test(status)) throw new Error(`${route}: responses lists ${status}, which is not a success status`);
+    if (Number(status) === op.status[0]) throw new Error(`${route}: responses lists ${status}, the first status; describe its body with response`);
+    if (!op.status.includes(Number(status))) throw new Error(`${route}: responses lists ${status}, which is not in status`);
+    if (body && status === '204') throw new Error(`${route}: a 204 answer has no body, so it cannot have a response schema`);
+  }
   const names = [...path.matchAll(/:(\w+)/g)].map(([, name]) => name);
   const repeated = names.find((name, index) => names.indexOf(name) !== index);
   if (repeated) throw new Error(`${route}: the path parameter :${repeated} appears twice`);
@@ -176,8 +196,11 @@ export function buildOpenApi(options: OpenApiOptions) {
       });
     }
     if (op.body) schemas[op.body[0]] = schemaOf(op.body[1]);
-    if (op.response) {
-      const [name, zodSchema] = op.response;
+    const successes = successStatuses(op);
+    for (const status of successes) {
+      const body = responseOf(op, status);
+      if (!body) continue;
+      const [name, zodSchema] = body;
       const described = schemaOf(zodSchema, 'output');
       // The same name on two routes (a list and a create both answer `Item`) must mean the same schema.
       if (name in schemas && JSON.stringify(schemas[name]) !== JSON.stringify(described)) {
@@ -185,15 +208,16 @@ export function buildOpenApi(options: OpenApiOptions) {
       }
       schemas[name] = described;
     }
-    const [success] = op.status as [number, ...number[]];
     // Every guarded route can answer 401 and 429; a route with a body can also answer 413. An own entry wins.
-    const responses: Json = {
-      [success]: {
-        description: text[success] ?? String(success),
-        ...(op.produces ? { content: { [op.produces]: { schema: { type: 'string' } } } } : {}),
-        ...(op.response ? { content: { 'application/json': { schema: { $ref: `#/components/schemas/${op.response[0]}` } } } } : {}),
-      },
-    };
+    const responses: Json = {};
+    for (const status of successes) {
+      const body = responseOf(op, status);
+      responses[status] = {
+        description: text[status] ?? String(status),
+        ...(op.produces && status === op.status[0] ? { content: { [op.produces]: { schema: { type: 'string' } } } } : {}),
+        ...(body ? { content: { 'application/json': { schema: { $ref: `#/components/schemas/${body[0]}` } } } } : {}),
+      };
+    }
     for (const status of errorStatuses(op)) {
       responses[status] = { description: text[status] ?? String(status), ...errorRef };
     }

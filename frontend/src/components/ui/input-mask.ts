@@ -4,17 +4,22 @@
 
 type MaskOptions = { decimals?: number; allowNegative?: boolean };
 
-/** Raw text from whatever was typed or pasted: separators, spaces and units are dropped, extra dots and extra decimals are cut. */
+/** Raw text from whatever was typed or pasted: separators, spaces and units are dropped, extra dots and extra decimals are cut.
+ *  For whole numbers the text ends at the decimal point: `1,200.50` is 1200, not 120050 (#355). */
 export function toRaw(text: string, { decimals = 0, allowNegative = false }: MaskOptions = {}) {
   const negative = allowNegative && text.trim().startsWith('-');
   let integer = '';
   let fraction = '';
   let dot = false;
-  for (const char of text) {
+  for (const [index, char] of [...text].entries()) {
     if (char >= '0' && char <= '9') {
       if (dot) fraction += char;
       else integer += char;
-    } else if (char === '.' && decimals > 0) dot = true;
+    } else if (char === '.') {
+      if (decimals > 0) dot = true;
+      // The dot of an abbreviation before the number, as in `Rs. 1,200`, is not a decimal point.
+      else if (integer !== '' || /\d/.test(text[index + 1] ?? '')) break;
+    }
   }
   integer = integer.replace(/^0+(?=\d)/, '');
   fraction = fraction.slice(0, decimals);

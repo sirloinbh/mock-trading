@@ -2,8 +2,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
+import { RequestError } from '../../lib/api';
 import { toast, Toaster } from '../ui/sonner';
-import { toastProgress, toastSaved, toastWithUndo } from './toasts';
+import { toastError, toastInfo, toastProgress, toastSaved, toastWithUndo } from './toasts';
 
 beforeAll(() => {
   window.matchMedia ??= (query: string) =>
@@ -89,4 +90,38 @@ test('toastProgress can fail', async () => {
   await screen.findByText('Importing');
   act(() => job.fail('Import failed'));
   expect(await screen.findByText('Import failed')).toBeInTheDocument();
+});
+
+test('toastError shows the summary with the server reason under it, and Try again retries (#314)', async () => {
+  const onRetry = vi.fn();
+  render(<Toaster />);
+  act(() => {
+    toastError(new RequestError('The title is too long', 400), {
+      title: 'Could not save the entry',
+      onRetry,
+    });
+  });
+  expect(await screen.findByText('Could not save the entry')).toBeInTheDocument();
+  expect(screen.getByText('The title is too long')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(onRetry).toHaveBeenCalledOnce();
+});
+
+test('toastError without a title shows the reason, or the fallback when the error has none (#314)', async () => {
+  render(<Toaster />);
+  act(() => {
+    toastError(new Error('Cannot reach the server'));
+    toastError({}, { fallback: 'Could not delete the entry' });
+  });
+  expect(await screen.findByText('Cannot reach the server')).toBeInTheDocument();
+  expect(await screen.findByText('Could not delete the entry')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('toastInfo shows a neutral message (#314)', async () => {
+  render(<Toaster />);
+  act(() => {
+    toastInfo('A new version is ready');
+  });
+  expect(await screen.findByText('A new version is ready')).toBeInTheDocument();
 });

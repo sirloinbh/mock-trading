@@ -1,4 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/toasts/
+import { errorText } from '../../lib/use-notice';
+import { omitUndefined } from '../../lib/utils';
 import { toast } from '../ui/sonner';
 
 // Message patterns for saves, deletes and long jobs (Atlas: toast, undo, progress-toast). They wrap the shared toaster,
@@ -83,4 +85,56 @@ function toastProgress(message: string): ProgressToast {
   };
 }
 
-export { type ProgressToast, toastProgress, toastSaved, toastWithUndo, UNDO_MS };
+/** How long a failure toast stays, in milliseconds: longer than a success, so the reason can be read. */
+const ERROR_MS = 6000;
+
+/**
+ * Tells that an action failed (#314). The reason comes from what was thrown (`errorText`: a `RequestError` carries the server's
+ * message). With `title` ("Could not save the entry") the reason shows under it; without one the reason is the message. `onRetry`
+ * adds "Try again". Pass `id` to replace an earlier toast, such as a loading one. Returns the toast id.
+ */
+function toastError(
+  cause: unknown,
+  {
+    title,
+    fallback,
+    onRetry,
+    retryLabel = 'Try again',
+    id,
+  }: {
+    title?: string | undefined;
+    /** The reason when the thrown value has none. */
+    fallback?: string | undefined;
+    onRetry?: (() => void) | undefined;
+    retryLabel?: string | undefined;
+    id?: string | number | undefined;
+  } = {},
+) {
+  const reason = typeof cause === 'string' ? cause : errorText(cause, fallback);
+  const description = title && title !== reason ? reason : undefined;
+  return toast.error(
+    title ?? reason,
+    omitUndefined({
+      id,
+      duration: ERROR_MS,
+      description,
+      action: onRetry ? { label: retryLabel, onClick: onRetry } : undefined,
+    }),
+  );
+}
+
+/** A neutral message that is not a result of the person's action ("A new version is ready"). Returns the toast id. */
+function toastInfo(message: string) {
+  return toast.info(message);
+}
+
+export {
+  ERROR_MS,
+  type ProgressToast,
+  toastError,
+  toastInfo,
+  toastProgress,
+  toastSaved,
+  toastWithUndo,
+  UNDO_MS,
+};

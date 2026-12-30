@@ -8,7 +8,8 @@ import { tooltipClass } from './overlay-styles';
 // A short name or hint for a control, shown on pointer hover and keyboard focus, never on touch. So it is never the
 // only place a fact lives: an icon button keeps its aria-label, and anything a phone user needs goes on the screen.
 // The text is plain (no buttons or links; use a Popover for those). Radix links it to the control for screen readers
-// and closes it with Escape. Mount `TooltipProvider` once near the app root (it sets the delay for all tooltips).
+// and closes it with Escape. `Tooltip` brings its own provider, so it works anywhere with no setup (#335). `TooltipProvider` is optional:
+// mount it once above several tooltips to share one delay and to skip the delay when moving from one tooltip to the next.
 
 function TooltipProvider({ delayDuration = 400, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />;
@@ -29,6 +30,7 @@ function Tooltip({
   className?: string | undefined;
 }) {
   return (
+    <TooltipPrimitive.Provider delayDuration={400}>
     <TooltipPrimitive.Root data-slot="tooltip" {...props}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
@@ -42,6 +44,7 @@ function Tooltip({
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
   );
 }
 

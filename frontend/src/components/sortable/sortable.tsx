@@ -17,10 +17,9 @@ import {
 // A drag starts only on the grip button, so a card's own links and buttons keep working and a page can still be scrolled
 // by touch. The same grip is the keyboard control: Space or Enter picks the item up, the arrow keys move it (Up and Down
 // inside a list or column, Left and Right to the next column), Space or Enter drops it, Escape puts it back. Every step is
-// announced politely. Both components are controlled: they call `onChange` with the new arrangement and never keep their own copy.
+// announced politely. Both components are controlled: they call `onChange` with the new arrangement once, when the item is dropped by
+// pointer or by key. Until then the move is only a draft here, so an app can save each `onChange` (#390).
 const HELP = 'Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.';
-
-type Grab<T> = { id: string; original: Column<T>[] };
 
 /** The shared behavior; the two public components differ only in layout. */
 function useBoard<T>({
@@ -37,7 +36,7 @@ function useBoard<T>({
   horizontal: boolean;
 }) {
   const root = React.useRef<HTMLDivElement>(null);
-  const [grab, setGrab] = React.useState<Grab<T> | null>(null);
+  const [grabbed, setGrabbed] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<Column<T>[] | null>(null);
   const [message, setMessage] = React.useState('');
   const shown = draft ?? columns;
@@ -70,6 +69,19 @@ function useBoard<T>({
     setMessage(`${verb} ${getLabel(item)}, ${where}${inColumn}.`);
   };
 
+  /** Ends a move. With `commit` a changed arrangement goes to `onChange`; it is returned when it was sent. */
+  const settle = (commit: boolean): Column<T>[] | null => {
+    const result = draftRef.current;
+    draftRef.current = null;
+    setGrabbed(null);
+    setDraft(null);
+    if (!commit || !result || sameOrder(result, latest.current.columns, getId)) return null;
+    latest.current.onChange(result);
+    return result;
+  };
+
+  const drop = (id: string) => say(id, settle(true) ?? latest.current.columns, 'Dropped');
+
   const target = (id: string, x: number, y: number): Place | null => {
     const el = root.current;
     if (!el) return null;
@@ -95,7 +107,7 @@ function useBoard<T>({
 
   const props = (item: T) => {
     const id = getId(item);
-    const picked = grab?.id === id;
+    const picked = grabbed === id;
     return {
       'aria-pressed': picked,
       'aria-describedby': helpId,
@@ -104,21 +116,20 @@ function useBoard<T>({
         if (key === ' ' || key === 'Enter') {
           event.preventDefault();
           if (!picked) {
-            setGrab({ id, original: columns });
+            setGrabbed(id);
             say(id, columns, 'Picked up');
           } else {
-            setGrab(null);
-            say(id, columns, 'Dropped');
+            focusId.current = id;
+            drop(id);
           }
         } else if (picked && key === 'Escape') {
           event.preventDefault();
-          const original = grab.original;
-          setGrab(null);
           focusId.current = id;
-          onChange(original);
-          say(id, original, 'Cancelled, back to');
+          settle(false);
+          say(id, columns, 'Cancelled, back to');
         } else if (picked && key.startsWith('Arrow')) {
-          const place = findItem(columns, id, getId);
+          const current = draftRef.current ?? columns;
+          const place = findItem(current, id, getId);
           if (!place) return;
           let { column, index } = place;
           if (key === 'ArrowUp') index -= 1;
@@ -127,26 +138,30 @@ function useBoard<T>({
           else if (horizontal && key === 'ArrowRight') column += 1;
           else return;
           event.preventDefault();
-          if (column < 0 || column >= columns.length) return;
+          if (column < 0 || column >= current.length) return;
           if (
             column === place.column &&
-            (index < 0 || index >= (columns[column]?.items.length ?? 0))
+            (index < 0 || index >= (current[column]?.items.length ?? 0))
           )
             return;
-          const next = moveBetween(columns, place, { column, index });
+          const next = moveBetween(current, place, { column, index });
+          draftRef.current = next;
           focusId.current = id;
-          onChange(next);
+          setDraft(next);
           say(id, next, 'Moved');
         }
       },
       onBlur: (event: React.FocusEvent) => {
-        // Tabbing to another control drops the grip; a card that is re-created by a move has no related target.
-        if (picked && event.relatedTarget !== null) setGrab(null);
+        // Going to another control or pressing somewhere else drops the item where it is. Not when the whole window lost focus (the
+        // grip is still the active element), nor when a move re-created the card (its new grip is about to get focus).
+        if (!picked || focusId.current !== null) return;
+        if (document.activeElement !== event.currentTarget) drop(id);
       },
       onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
         if (event.button !== 0) return;
-        setGrab({ id, original: columns });
-        draftRef.current = null;
+        // A move by keyboard that is still open is dropped first.
+        if (draftRef.current && grabbed !== null) drop(grabbed);
+        setGrabbed(id);
         // Window listeners, because a card that moves to another column is re-created and would lose pointer capture.
         const move = (e: PointerEvent) => {
           const current = draftRef.current ?? latest.current.columns;
@@ -163,14 +178,8 @@ function useBoard<T>({
           window.removeEventListener('pointermove', move);
           window.removeEventListener('pointerup', up);
           window.removeEventListener('pointercancel', cancel);
-          const result = draftRef.current;
-          draftRef.current = null;
-          setGrab(null);
-          setDraft(null);
-          if (commit && result && !sameOrder(result, latest.current.columns, getId)) {
-            latest.current.onChange(result);
-            say(id, result, 'Dropped');
-          }
+          const result = settle(commit);
+          if (result) say(id, result, 'Dropped');
         };
         const up = () => finish(true);
         const cancel = () => finish(false);
@@ -181,7 +190,7 @@ function useBoard<T>({
     };
   };
 
-  return { root, shown, grab, message, helpId, props };
+  return { root, shown, grabbed, message, helpId, props };
 }
 
 function Grip({ label, className, ...props }: React.ComponentProps<'button'> & { label: string }) {
@@ -228,7 +237,7 @@ function SortableList<T>({
   getId: (item: T) => string;
   getLabel: (item: T) => string;
   renderItem: (item: T) => React.ReactNode;
-  /** Called with the new order, on each key move and when a drag is dropped. */
+  /** Called once with the new order, when an item is dropped. */
   onChange: (items: T[]) => void;
   /** Names the list for screen readers. */
   label: string;
@@ -253,10 +262,10 @@ function SortableList<T>({
             <li
               key={id}
               data-item-id={id}
-              data-dragging={board.grab?.id === id}
+              data-dragging={board.grabbed === id}
               className={cn(
                 'flex items-center gap-1 rounded-md border bg-card p-1 text-card-foreground',
-                board.grab?.id === id && 'border-ring shadow-md',
+                board.grabbed === id && 'border-ring shadow-md',
               )}
             >
               <Grip label={getLabel(item)} {...p} />
@@ -283,6 +292,7 @@ function KanbanBoard<T>({
   getId: (item: T) => string;
   getLabel: (item: T) => string;
   renderCard: (item: T) => React.ReactNode;
+  /** Called once with the new arrangement, when a card is dropped. */
   onChange: (columns: Column<T>[]) => void;
   /** Shown in an empty column. */
   emptyText?: string | undefined;
@@ -320,10 +330,10 @@ function KanbanBoard<T>({
                 <li
                   key={id}
                   data-item-id={id}
-                  data-dragging={board.grab?.id === id}
+                  data-dragging={board.grabbed === id}
                   className={cn(
                     'flex items-start gap-1 rounded-md border bg-card p-1 text-card-foreground',
-                    board.grab?.id === id && 'border-ring shadow-md',
+                    board.grabbed === id && 'border-ring shadow-md',
                   )}
                 >
                   <Grip label={getLabel(item)} {...p} />

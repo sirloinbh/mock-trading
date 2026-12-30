@@ -9,7 +9,7 @@ import { EmptyState } from '../ui/empty-state';
 // state of a list stays `EmptyState`. Each one names what happened and offers one next step; none carries explanatory text (docs/guidelines.md,
 // "Screen text rule"). They are announced politely (`role="status"`) because they appear while the person is typing, filtering or deleting.
 
-type Common = { headingLevel?: 'h2' | 'h3' | 'h4'; className?: string };
+type Common = { headingLevel?: 'h2' | 'h3' | 'h4'; className?: string | undefined };
 
 const MAX_QUERY = 40;
 const shorten = (query: string) =>

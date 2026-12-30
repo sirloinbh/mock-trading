@@ -50,8 +50,9 @@ function Gate({ origin, children }: { origin: string; children: React.ReactNode 
   const privateApp = state.status === 'owner-only';
   if (state.status === 'signed-in' && !loop)
     return <SignedInUser.Provider value={state.user}>{children}</SignedInUser.Provider>;
+  // The text here is English in every app, also in one whose page language is Korean (#1804).
   return (
-    <main className="grid min-h-dvh place-items-center bg-background p-6 text-body-sm text-muted-foreground">
+    <main lang="en" className="grid min-h-dvh place-items-center bg-background p-6 text-body-sm text-muted-foreground">
       {privateApp ? (
         <p role="alert">This app is private. It is not open to other accounts yet.</p>
       ) : failed ? (

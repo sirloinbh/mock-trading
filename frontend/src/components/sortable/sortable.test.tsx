@@ -100,10 +100,11 @@ test('Space picks an item up, the arrow keys move it, Space drops it, and each s
   expect(names()).toEqual(['b', 'c', 'a']);
   key(g, 'ArrowUp');
   expect(names()).toEqual(['b', 'a', 'c']);
+  expect(onChange).not.toHaveBeenCalled();
   key(g, ' ');
   expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
   expect(status()).toBe('Dropped Task a, position 2 of 3.');
-  expect(onChange).toHaveBeenLastCalledWith(['b', 'a', 'c']);
+  expect(onChange.mock.calls).toEqual([[['b', 'a', 'c']]]);
 });
 
 test('arrow keys do nothing before pick-up, and Left and Right do nothing in a plain list', () => {
@@ -115,8 +116,9 @@ test('arrow keys do nothing before pick-up, and Left and Right do nothing in a p
   expect(names()).toEqual(['a', 'b', 'c']);
 });
 
-test('Escape puts the item back where it was', () => {
-  render(<List />);
+test('Escape puts the item back where it was, without a change', () => {
+  const onChange = vi.fn();
+  render(<List onChange={onChange} />);
   const g = grip('Task a');
   key(g, 'Enter');
   key(g, 'ArrowDown');
@@ -125,6 +127,7 @@ test('Escape puts the item back where it was', () => {
   key(g, 'Escape');
   expect(names()).toEqual(['a', 'b', 'c']);
   expect(status()).toBe('Cancelled, back to Task a, position 1 of 3.');
+  expect(onChange).not.toHaveBeenCalled();
   expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -136,12 +139,47 @@ test('an item at the end cannot be moved past it', () => {
   expect(names()).toEqual(['a', 'b', 'c']);
 });
 
-test('tabbing away from a picked-up grip drops it', () => {
-  render(<List />);
-  const g = grip('Task a');
-  key(g, ' ');
-  fireEvent.blur(g, { relatedTarget: grip('Task b') });
+test('leaving a picked-up grip, to a control or to nothing, drops the item where it is', () => {
+  const onChange = vi.fn();
+  render(<List onChange={onChange} />);
+  act(() => grip('Task a').focus());
+  key(grip('Task a'), ' ');
+  key(grip('Task a'), 'ArrowDown');
+  act(() => grip('Task c').focus());
   expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
+  expect(grip('Task c')).toHaveFocus();
+  expect(onChange.mock.calls).toEqual([[['b', 'a', 'c']]]);
+
+  key(grip('Task c'), ' ');
+  key(grip('Task c'), 'ArrowUp');
+  act(() => grip('Task c').blur());
+  expect(onChange.mock.calls).toEqual([[['b', 'a', 'c']], [['b', 'c', 'a']]]);
+});
+
+test('a window that loses focus keeps the item picked up', () => {
+  const onChange = vi.fn();
+  render(<List onChange={onChange} />);
+  const g = grip('Task a');
+  act(() => g.focus());
+  key(g, ' ');
+  key(g, 'ArrowDown');
+  // The browser fires blur but the grip stays the active element.
+  fireEvent.blur(g);
+  expect(grip('Task a')).toHaveAttribute('aria-pressed', 'true');
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test('starting a pointer drag drops an open keyboard move first', () => {
+  const onChange = vi.fn();
+  render(<List onChange={onChange} />);
+  key(grip('Task a'), ' ');
+  key(grip('Task a'), 'ArrowDown');
+  fireEvent.pointerDown(grip('Task c'), { button: 0, pointerId: 1 });
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+  expect(onChange.mock.calls).toEqual([[['b', 'a', 'c']]]);
+  expect(names()).toEqual(['b', 'a', 'c']);
 });
 
 function rows(top: Record<string, number>, left = 0) {
@@ -213,28 +251,39 @@ test('the board names each column with its count and shows an empty column', () 
   expect(screen.getAllByRole('region')).toHaveLength(3);
 });
 
-test('on the board Left and Right move a card to the next column and keep the grip focused', () => {
-  const onChange = vi.fn();
+const ids = (columns: Column<Task>[] | undefined) => columns?.map((c) => c.items.map((t) => t.id));
+
+test('a card moved over several columns by keyboard is reported once, on drop, and the grip keeps focus (#390)', () => {
+  const onChange = vi.fn<(columns: Column<Task>[]) => void>();
   render(<Board onChange={onChange} />);
-  const g = grip('Task a');
-  g.focus();
-  key(g, ' ');
-  key(g, 'ArrowRight');
-  const last = onChange.mock.calls.at(-1)?.[0] as Column<Task>[];
-  expect(last.map((c) => c.items.map((t) => t.id))).toEqual([['b'], ['a', 'c'], []]);
+  act(() => grip('Task a').focus());
+  key(grip('Task a'), ' ');
+  key(grip('Task a'), 'ArrowRight');
   expect(status()).toBe('Moved Task a, position 1 of 2 in Doing.');
   expect(grip('Task a')).toHaveFocus();
   key(grip('Task a'), 'ArrowRight');
   key(grip('Task a'), 'ArrowRight');
-  expect((onChange.mock.calls.at(-1)?.[0] as Column<Task>[]).map((c) => c.items.length)).toEqual([
-    1, 1, 1,
-  ]);
+  expect(status()).toBe('Moved Task a, position 1 of 1 in Done.');
+  expect(onChange).not.toHaveBeenCalled();
+  key(grip('Task a'), 'Enter');
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(ids(onChange.mock.calls[0]?.[0])).toEqual([['b'], ['c'], ['a']]);
+  expect(status()).toBe('Dropped Task a, position 1 of 1 in Done.');
+  expect(grip('Task a')).toHaveFocus();
+});
+
+test('Escape after moving over columns puts the card back without a change (#390)', () => {
+  const onChange = vi.fn<(columns: Column<Task>[]) => void>();
+  render(<Board onChange={onChange} />);
+  act(() => grip('Task a').focus());
+  key(grip('Task a'), ' ');
   key(grip('Task a'), 'ArrowRight');
-  expect(onChange).toHaveBeenCalledTimes(2);
+  key(grip('Task a'), 'ArrowRight');
   key(grip('Task a'), 'Escape');
-  expect(
-    (onChange.mock.calls.at(-1)?.[0] as Column<Task>[]).map((c) => c.items.map((t) => t.id)),
-  ).toEqual([['a', 'b'], ['c'], []]);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(names()).toEqual(['a', 'b', 'c']);
+  expect(status()).toBe('Cancelled, back to Task a, position 1 of 2 in To do.');
+  expect(grip('Task a')).toHaveFocus();
 });
 
 test('dragging a card over another column moves it there on release', () => {
