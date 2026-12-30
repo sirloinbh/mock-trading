@@ -281,6 +281,7 @@ test('KakaoTalk chatbot commands against the real database', { skip: !url }, asy
         { command: 'status', result: 'unavailable' },
         { command: 'status', result: 'ok' },
         { command: 'positions', result: 'ok' },
+        { command: 'strategy', result: 'unavailable' }, // refused after 15:20 (#144)
         { command: 'strategy', result: 'ok' },
         { command: 'positions', result: 'ok' },
         { command: 'positions', result: 'ok' },
