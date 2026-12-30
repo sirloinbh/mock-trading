@@ -30,16 +30,17 @@ function AutosaveIndicator({
         className,
       )}
     >
+      {/* Each text has its own element: page translation replaces bare text, and React cannot remove it then (#340). */}
       {status === 'saving' ? (
         <>
           <Spinner size="sm" label="" role="presentation" aria-hidden />
-          Saving
+          <span>Saving</span>
         </>
       ) : null}
-      {status === 'saved' ? 'Saved' : null}
+      {status === 'saved' ? <span>Saved</span> : null}
       {status === 'error' ? (
         <>
-          Could not save
+          <span>Could not save</span>
           {onRetry ? (
             <Button type="button" variant="link" size="sm" onClick={onRetry}>
               Retry

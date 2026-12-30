@@ -67,3 +67,56 @@ export function formatDate(day: string, style: DateStyle = 'medium'): string {
 
 /** Today as `YYYY-MM-DD` in Asia/Seoul, the service time zone of every app. Pass `now` in tests. */
 export const serviceToday = (now?: Date): string => seoulToday(now);
+
+const relativeNumbers = new Intl.RelativeTimeFormat('en-US', { numeric: 'always', style: 'short' });
+const dayNumbers = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
+
+/** A moment as a `Date`; text and numbers are read as `new Date(value)`. A value that is not a moment gives null. */
+function toMoment(value: Date | string | number): Date | null {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Whole days from the service day of `now` to the service day of `date` (Asia/Seoul): -1 is yesterday. */
+function serviceDayOffset(date: Date, now: Date): number {
+  const a = parseDate(serviceToday(date));
+  const b = parseDate(serviceToday(now));
+  if (!a || !b) return 0;
+  return Math.round(
+    (Date.UTC(a.year, a.month - 1, a.day) - Date.UTC(b.year, b.month - 1, b.day)) / 86_400_000,
+  );
+}
+
+/**
+ * A recent moment for people, in English: under a minute is "just now"; then "3 min ago", "2 hr ago" (same service day
+ * in Asia/Seoul), "yesterday", and from two days back the date ("Nov 28, 2026"). A future moment mirrors this: "in 3
+ * min", "in 2 hr", "tomorrow", then the date. Pass `now` in tests. A value that is not a moment gives an empty string.
+ */
+export function formatRelative(date: Date | string | number, now: Date = new Date()): string {
+  const moment = toMoment(date);
+  if (!moment) return '';
+  const seconds = Math.round((moment.getTime() - now.getTime()) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 60) return 'just now';
+  const dayOffset = serviceDayOffset(moment, now);
+  if (abs < 3600)
+    return relativeNumbers.format(Math.sign(seconds) * Math.floor(abs / 60), 'minute');
+  if (abs < 86_400 && dayOffset === 0)
+    return relativeNumbers.format(Math.sign(seconds) * Math.floor(abs / 3600), 'hour');
+  if (dayOffset === -1 || dayOffset === 1) return dayNumbers.format(dayOffset, 'day');
+  return formatDate(serviceToday(moment));
+}
+
+/** A moment with its date and time in Asia/Seoul, "Nov 28, 2026, 3:04 PM"; the full text behind a relative time. */
+export function formatDateTime(date: Date | string | number): string {
+  const moment = toMoment(date);
+  if (!moment) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Seoul',
+  }).format(moment);
+}

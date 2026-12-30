@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   screenshots:
-    uses: sirloinbh/project-standards/.github/workflows/reusable-app-screenshots.yml@0015a41c1a22664b339585a8a3f09fbbdc50ca2c
+    uses: sirloinbh/project-standards/.github/workflows/reusable-app-screenshots.yml@c123314e8606a692a65c49a11394a0bc700ceab3
     with:
       node-version: '24.21.0'
       npm-version: '11.19.0'

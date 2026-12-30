@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/adaptive-panel/
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { Button } from '../ui/button';
@@ -10,17 +10,31 @@ afterEach(() => {
   window.matchMedia = original;
 });
 
+/** Sets the screen width; the returned function changes it later and tells the listeners, as a rotation does. */
 function screenWidth(wide: boolean) {
+  let matches = wide;
+  const listeners = new Set<() => void>();
   window.matchMedia = (query: string) => ({
-    matches: wide,
+    get matches() {
+      return matches;
+    },
     media: query,
     onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (_type: string, listener: unknown) => {
+      listeners.add(listener as () => void);
+    },
+    removeEventListener: (_type: string, listener: unknown) => {
+      listeners.delete(listener as () => void);
+    },
     addListener: () => {},
     removeListener: () => {},
     dispatchEvent: () => false,
   });
+  return (next: boolean) =>
+    act(() => {
+      matches = next;
+      listeners.forEach((listener) => listener());
+    });
 }
 
 function panel(onOpenChange?: (open: boolean) => void) {
@@ -78,4 +92,44 @@ test('without a description there is no described-by and no warning', () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(screen.getByRole('dialog', { name: 'Plain' })).not.toHaveAttribute('aria-describedby');
+});
+
+test.each([
+  ['a phone turned sideways', false, 'drawer-content', 'sheet-content'],
+  ['a window made narrow', true, 'sheet-content', 'drawer-content'],
+])(
+  '%s keeps the open panel and what was typed; the next opening uses the new layout (#362)',
+  async (_name, wide, before, after) => {
+    const setWide = screenWidth(wide);
+    render(
+      <AdaptivePanel title="Entry details" trigger={<Button>Open details</Button>}>
+        <input aria-label="Memo" />
+      </AdaptivePanel>,
+    );
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Open details' }));
+    open();
+    const field = screen.getByRole('textbox', { name: 'Memo' });
+    fireEvent.change(field, { target: { value: 'Half a sentence' } });
+    setWide(!wide);
+    expect(screen.getByRole('textbox', { name: 'Memo' })).toBe(field);
+    expect(field).toHaveValue('Half a sentence');
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-slot', before);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    open();
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-slot', after);
+  },
+);
+
+test('a panel controlled with `open` also keeps its content across the width change (#362)', () => {
+  const setWide = screenWidth(false);
+  render(
+    <AdaptivePanel title="Entry details" open onOpenChange={() => {}}>
+      <input aria-label="Memo" />
+    </AdaptivePanel>,
+  );
+  const field = screen.getByRole('textbox', { name: 'Memo' });
+  setWide(true);
+  expect(screen.getByRole('textbox', { name: 'Memo' })).toBe(field);
 });

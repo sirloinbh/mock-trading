@@ -1,8 +1,9 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/inline-edit/
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { AutosaveIndicator } from './autosave-indicator';
 import { InlineEdit } from './inline-edit';
 
@@ -56,6 +57,75 @@ test('Escape puts the old value back and does not save, even though the field th
   fireEvent.blur(field);
   expect(onSave).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Edit Name' })).toHaveTextContent('Squat');
+});
+
+// Two frames: the component moves focus in the next one, so a wrong move has happened by then.
+const frames = () =>
+  act(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+
+function renderWithNext(onSave: (value: string) => void | Promise<unknown>) {
+  render(
+    <>
+      <InlineEdit label="Name" value="Squat" onSave={onSave} />
+      <input aria-label="Next" />
+    </>,
+  );
+  open();
+  return screen.getByRole('textbox', { name: 'Next' });
+}
+
+test('after leaving by Tab or a click the next field keeps focus, saved or unchanged (#371)', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn();
+  const next = renderWithNext(onSave);
+  await user.tab();
+  await frames();
+  expect(next).toHaveFocus();
+  expect(onSave).not.toHaveBeenCalled();
+
+  open();
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), ' rack');
+  await user.click(next);
+  await frames();
+  expect(onSave).toHaveBeenCalledWith('Squat rack');
+  expect(next).toHaveFocus();
+});
+
+test.each(['Tab', 'Enter'])(
+  'an async save started by %s does not take focus from the field the person moved to (#371)',
+  async (key) => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const next = renderWithNext(() => new Promise<void>((resolve) => (finish = resolve)));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), ` rack{${key}}`);
+    await user.click(next);
+    finish();
+    await screen.findByText('Saved');
+    await frames();
+    expect(next).toHaveFocus();
+  },
+);
+
+test('Escape, and Enter inside a dialog that traps focus, return focus to the edit button (#371)', async () => {
+  const user = userEvent.setup();
+  render(
+    <Dialog open>
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>Exercise</DialogTitle>
+        <InlineEdit label="Name" value="Squat" onSave={() => {}} />
+      </DialogContent>
+    </Dialog>,
+  );
+  for (const key of ['{Escape}', ' rack{Enter}']) {
+    open();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), key);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Name' })).toHaveFocus());
+  }
 });
 
 test('validate keeps the field open with the message, linked to the field', () => {

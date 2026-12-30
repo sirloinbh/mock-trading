@@ -147,7 +147,8 @@ function FeedbackButton({
                 aria-busy={pending || undefined}
               >
                 {pending ? <Spinner size="sm" label="Sending" /> : null}
-                Send
+                {/* The label has its own element: page translation replaces bare text and React cannot insert before it (#339). */}
+                <span>Send</span>
               </Button>
             </DialogFooter>
           </form>

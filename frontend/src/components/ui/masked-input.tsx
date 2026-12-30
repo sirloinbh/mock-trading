@@ -20,6 +20,7 @@ function MaskedInput({
   prefix,
   className,
   inputMode,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'aria-label' | 'children' | 'prefix'> & {
   /** Names the field for screen readers; also use a visible label next to it. */
@@ -57,7 +58,11 @@ function MaskedInput({
       ) : null}
       <Input
         {...props}
-        ref={input}
+        ref={(node: HTMLInputElement | null) => {
+          input.current = node;
+          if (typeof ref === 'function') ref(node);
+          else if (ref) ref.current = node;
+        }}
         type="text"
         autoComplete="off"
         inputMode={inputMode ?? (decimals > 0 ? 'decimal' : 'numeric')}
@@ -67,6 +72,8 @@ function MaskedInput({
         value={display}
         onChange={(event) => {
           const typed = event.target.value;
+          // A dot typed into a whole number is refused. Read as a decimal point it would cut off the digits after the caret (#355).
+          if (decimals === 0 && (event.nativeEvent as InputEvent).data === '.') return;
           const next = toRaw(typed, { decimals, allowNegative });
           caret.current = caretFor(toDisplay(next), significantBefore(typed, event.target.selectionStart ?? typed.length));
           onValueChange(next);

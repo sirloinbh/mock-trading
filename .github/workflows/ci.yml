@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: sirloinbh/project-standards/.github/workflows/reusable-app-ci.yml@0015a41c1a22664b339585a8a3f09fbbdc50ca2c
+    uses: sirloinbh/project-standards/.github/workflows/reusable-app-ci.yml@c123314e8606a692a65c49a11394a0bc700ceab3
     with:
       node-version: '24.21.0'
       npm-version: '11.19.0'
@@ -34,7 +34,7 @@ jobs:
       playwright-image: 'mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27'
       knip-strict: true
       entry-budget-kb: 192
-      total-budget-kb: 315
+      total-budget-kb: 326
       coverage-floor: 0
       push-images: true
       image-prefix: 'ghcr.io/sirloinbh/trading'

@@ -8,7 +8,9 @@ import { CURRENT_APP } from '../../lib/apps';
 import { ROOT_DOMAIN } from '../../lib/auth-config';
 import { AssistantIcon, RetryIcon, SendIcon } from '../../lib/icons';
 import { type ToolCallView, useAiChat } from '../../lib/use-ai-chat';
+import { useCapture } from '../../lib/use-capture';
 import { Button } from '../ui/button';
+import { IconButton } from '../ui/icon-button';
 import { SegmentedControl } from '../ui/segmented-control';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../ui/sheet';
 import { Textarea } from '../ui/textarea';
@@ -148,29 +150,31 @@ function ChatPanel({
             }
           }}
         />
-        <Button type="submit" size="icon" aria-label="Send" aria-disabled={busy || !draft.trim()}>
+        <IconButton type="submit" variant="default" label="Send" aria-disabled={busy || !draft.trim()}>
           <SendIcon aria-hidden />
-        </Button>
-        <Button type="button" size="icon" variant="ghost" aria-label="New conversation" onClick={reset}>
+        </IconButton>
+        <IconButton type="button" label="New conversation" onClick={reset}>
           <RetryIcon aria-hidden />
-        </Button>
+        </IconButton>
       </form>
     </>
   );
 }
 
-// Closing the panel only hides it: the messages, a running answer and a pending confirmation stay with the button.
+// Closing the panel only hides it: the messages, a running answer, a pending confirmation and the quick capture stay
+// with the button.
 function AiShellPanel({ origin }: { origin: string }) {
   const { pathname } = useLocation();
   const chat = useAiChat(origin, { app: CURRENT_APP, page: pathname });
+  const capture = useCapture(origin);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState<'chat' | 'capture'>('chat');
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="AI assistant">
+        <IconButton label="AI assistant" side="bottom">
           <AssistantIcon aria-hidden />
-        </Button>
+        </IconButton>
       </SheetTrigger>
       <SheetContent side="right" className="w-full sm:max-w-md">
         <SheetHeader className="border-b">
@@ -187,7 +191,7 @@ function AiShellPanel({ origin }: { origin: string }) {
         {mode === 'chat' ? <ChatPanel chat={chat} draft={draft} setDraft={setDraft} /> : null}
         {/* Hidden, not unmounted, so a sentence being typed or a list waiting for confirmation survives a switch. */}
         <div hidden={mode !== 'capture'} className={mode === 'capture' ? 'flex min-h-0 flex-1 flex-col pt-3' : 'hidden'}>
-          <CapturePanel origin={origin} />
+          <CapturePanel capture={capture} />
         </div>
       </SheetContent>
     </Sheet>

@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
 import { APPS, CURRENT_APP } from '../../lib/apps';
@@ -22,4 +22,10 @@ test.skipIf(APPS.length < 2)('the menu lists every app as a link and marks the c
 test.skipIf(APPS.length >= 2)('the menu is hidden when there is no other app', () => {
   render(<AppSwitcher />);
   expect(screen.queryByRole('button', { name: 'Switch app' })).toBeNull();
+});
+
+test.skipIf(APPS.length < 2)('the switcher shows its tooltip with no TooltipProvider above it (#335)', async () => {
+  render(<AppSwitcher />);
+  act(() => screen.getByRole('button', { name: 'Switch app' }).focus());
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Switch app');
 });

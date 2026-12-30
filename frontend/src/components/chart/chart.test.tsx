@@ -244,3 +244,23 @@ test('runs splits at gaps', () => {
   expect(runs([1, null, 2, 3, null])).toEqual([[0], [2, 3]]);
   expect(runs([null, null])).toEqual([]);
 });
+
+test('with many points every nth label has the width of n columns, and all values stay in the table (#357)', () => {
+  const many = Array.from({ length: 84 }, (_, i) => ({ label: `D${i + 1}`, value: i }));
+  const { container } = render(<BarChart title="Daily" data={many} />);
+  const labels = [...container.querySelectorAll<HTMLElement>('span.truncate')].filter((el) =>
+    /^D\d+$/.test(el.textContent),
+  );
+  expect(labels.map((el) => el.textContent)).toEqual([
+    'D1',
+    'D12',
+    'D23',
+    'D34',
+    'D45',
+    'D56',
+    'D67',
+  ]);
+  expect(labels[0]?.style.flexGrow).toBe('11');
+  expect(container.querySelectorAll('[data-slot="chart-bar"]')).toHaveLength(84);
+  expect(screen.getAllByRole('rowheader')).toHaveLength(84);
+});

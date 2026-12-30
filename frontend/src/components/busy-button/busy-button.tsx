@@ -32,6 +32,9 @@ function BusyButton({
       }}
     >
       {busy && <Spinner size="sm" label={busyLabel} />}
+      {/* React inserts the spinner before this element. Page translation replaces bare text, so the text itself cannot be the anchor
+          (#339); a <span> around the children would drop the gap between an icon and its text. */}
+      <span hidden />
       {children}
     </Button>
   );

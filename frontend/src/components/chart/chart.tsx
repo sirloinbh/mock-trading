@@ -151,6 +151,9 @@ function Plot({
   const mid = (axis.lo + axis.hi) / 2;
   const step = Math.ceil(count / 8);
   const stacked = kind === 'stacked-bar';
+  // 4px beside a bar while columns are wide. With many points the space shrinks with the column, so the bars keep their
+  // width: 84 columns of fixed padding alone would be wider than a phone (#357).
+  const barSpace = `min(4px, ${15 / count}%)`;
 
   const marks =
     kind === 'line' || kind === 'area' ? (
@@ -210,17 +213,19 @@ function Plot({
           <div
             key={`${label}-${i}`}
             className={cn(
-              'flex h-full min-w-0 flex-1 items-end px-1',
-              stacked ? 'justify-center' : 'gap-1',
+              'flex h-full min-w-0 flex-1 items-end',
+              stacked ? 'justify-center' : 'gap-[min(4px,15%)]',
             )}
+            style={{ paddingInline: barSpace }}
           >
             {stacked ? (
-              <div className="flex h-full w-full max-w-16 flex-col-reverse justify-start">
+              <div className="flex h-full w-full max-w-16 min-w-px flex-col-reverse justify-start">
                 {series.map((s, k) => {
                   const value = s.data[i]?.value ?? 0;
                   return value > 0 ? (
                     <div
                       key={k}
+                      data-slot="chart-bar"
                       className={cn(
                         'w-full first:rounded-b-none last:rounded-t-sm',
                         (s.data[i]?.status && statusBar[s.data[i]?.status]) ?? lookOf(k).bar,
@@ -236,8 +241,9 @@ function Plot({
                 return point && point.value !== null ? (
                   <div
                     key={k}
+                    data-slot="chart-bar"
                     className={cn(
-                      'min-w-0 flex-1 rounded-t-sm',
+                      'min-w-px flex-1 rounded-t-sm',
                       (point.status && statusBar[point.status]) ?? lookOf(k).bar,
                     )}
                     style={{ height: `${position(point.value, axis) * 100}%` }}
@@ -326,14 +332,21 @@ function Plot({
       </div>
       <span aria-hidden="true" />
       <div className="mt-1 flex">
-        {categories.map((label, i) => (
-          <span
-            key={`${label}-${i}`}
-            className="min-w-0 flex-1 truncate text-center text-meta text-muted-foreground"
-          >
-            {i % step === 0 ? label : ''}
-          </span>
-        ))}
+        {/* Every nth label gets the width of n columns, so it stays readable when one column is a few px wide (#357). */}
+        {categories.map((label, i) =>
+          i % step === 0 ? (
+            <span
+              key={`${label}-${i}`}
+              className={cn(
+                'min-w-0 truncate text-meta text-muted-foreground',
+                step === 1 && 'text-center',
+              )}
+              style={{ flex: `${Math.min(step, count - i)} 1 0%` }}
+            >
+              {i + step <= count ? label : ''}
+            </span>
+          ) : null,
+        )}
       </div>
     </div>
   );

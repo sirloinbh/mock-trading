@@ -1,8 +1,8 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
-import { type CaptureResult, confirmCapture, nameText, proposeCapture, type Proposed, valueLines } from '../../lib/ai-capture';
-import { errorText } from '../../lib/use-notice';
+import { type CaptureProposal, nameText, valueLines } from '../../lib/ai-capture';
+import type { useCapture } from '../../lib/use-capture';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
@@ -11,61 +11,14 @@ import { Label } from '../ui/label';
 // Quick capture inside the AI shell (#1313): one sentence becomes records in the apps after one confirmation.
 // Step 1 asks shared-ai what the sentence would record (nothing runs); step 2 lists the proposals, each can be left
 // out, and only the approved ones run. The panel then lists what each one did.
+// The state lives in AiShell (`useCapture`), not here: the panel unmounts when it closes (#363).
 
-function CapturePanel({ origin }: { origin: string }) {
+/** "Workout memo: Add workout". */
+const proposalName = (proposal: CaptureProposal) => `${nameText(proposal.app)}: ${nameText(proposal.tool)}`;
+
+function CapturePanel({ capture }: { capture: ReturnType<typeof useCapture> }) {
   const inputId = useId();
-  const [text, setText] = useState('');
-  const [proposed, setProposed] = useState<Proposed | undefined>(undefined);
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const [results, setResults] = useState<CaptureResult[] | undefined>(undefined);
-  const [message, setMessage] = useState<{ kind: 'status' | 'error'; text: string } | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-
-  const reset = () => {
-    setProposed(undefined);
-    setSkipped(new Set());
-    setResults(undefined);
-    setMessage(undefined);
-  };
-
-  const ask = async () => {
-    const sentence = text.trim();
-    if (!sentence || busy) return;
-    setBusy(true);
-    reset();
-    try {
-      const answer = await proposeCapture(origin, sentence);
-      if (answer.proposals.length === 0) setMessage({ kind: 'status', text: answer.note || 'Nothing to record from that sentence.' });
-      else setProposed(answer);
-    } catch (cause) {
-      setMessage({ kind: 'error', text: errorText(cause) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirm = async () => {
-    if (!proposed || busy) return;
-    const approve = proposed.proposals.filter((p) => !skipped.has(p.id)).map((p) => p.id);
-    if (approve.length === 0) return;
-    setBusy(true);
-    setMessage(undefined);
-    try {
-      const answer = await confirmCapture(origin, proposed.captureId, approve);
-      setResults(answer.results);
-      setProposed(undefined);
-      setText('');
-      setMessage({
-        kind: 'status',
-        text: answer.results.every((r) => r.ok) ? 'Recorded.' : 'Some records could not be created. See the list.',
-      });
-    } catch (cause) {
-      setMessage({ kind: 'error', text: errorText(cause) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const { text, setText, proposed, skipped, toggle, results, message, busy, ask, confirm, cancel } = capture;
   const approved = proposed ? proposed.proposals.length - skipped.size : 0;
 
   return (
@@ -110,19 +63,11 @@ function CapturePanel({ origin }: { origin: string }) {
                   <Checkbox
                     id={id}
                     checked={!skipped.has(proposal.id)}
-                    onCheckedChange={(checked) =>
-                      setSkipped((previous) => {
-                        const next = new Set(previous);
-                        if (checked === true) next.delete(proposal.id);
-                        else next.add(proposal.id);
-                        return next;
-                      })
-                    }
+                    disabled={busy}
+                    onCheckedChange={(checked) => toggle(proposal.id, checked === true)}
                   />
                   <Label htmlFor={id} className="flex min-w-0 flex-col items-start gap-1 font-normal">
-                    <span className="font-medium">
-                      {nameText(proposal.app)}: {nameText(proposal.tool)}
-                    </span>
+                    <span className="font-medium">{proposalName(proposal)}</span>
                     <span className="text-body-sm break-words text-muted-foreground">{valueLines(proposal.input).join(' · ')}</span>
                   </Label>
                 </li>
@@ -133,7 +78,7 @@ function CapturePanel({ origin }: { origin: string }) {
             <Button type="button" aria-disabled={busy || approved === 0} onClick={() => void confirm()}>
               {busy ? 'Recording…' : `Record ${approved} ${approved === 1 ? 'item' : 'items'}`}
             </Button>
-            <Button type="button" variant="outline" onClick={reset}>
+            <Button type="button" variant="outline" aria-disabled={busy} onClick={cancel}>
               Cancel
             </Button>
           </div>
@@ -145,6 +90,11 @@ function CapturePanel({ origin }: { origin: string }) {
             <li key={result.id} className={result.ok ? 'text-foreground' : 'text-destructive'}>
               {result.ok ? 'Done: ' : 'Failed: '}
               {result.summary}
+              {!result.ok && result.proposal ? (
+                <span className="block break-words text-muted-foreground">
+                  {[proposalName(result.proposal), ...valueLines(result.proposal.input)].join(' · ')}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

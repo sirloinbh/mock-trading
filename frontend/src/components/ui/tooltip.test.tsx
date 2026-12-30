@@ -40,3 +40,15 @@ test('the control keeps its own accessible name', () => {
   render(<Hint />);
   expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
 });
+
+test('a Tooltip needs no provider above it and still shows on focus (#335)', async () => {
+  render(
+    <Tooltip content="Delete the entry">
+      <Button aria-label="Delete">x</Button>
+    </Tooltip>,
+  );
+  act(() => {
+    screen.getByRole('button', { name: 'Delete' }).focus();
+  });
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Delete the entry');
+});

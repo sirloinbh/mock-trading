@@ -52,7 +52,8 @@ function UnsavedChangesDialog({
               onClick={onSave}
             >
               {saving ? <Spinner size="sm" label="Working" /> : null}
-              {saveLabel}
+              {/* The label has its own element: page translation replaces bare text and React cannot insert before it (#339). */}
+              <span>{saveLabel}</span>
             </Button>
           ) : null}
         </DialogFooter>

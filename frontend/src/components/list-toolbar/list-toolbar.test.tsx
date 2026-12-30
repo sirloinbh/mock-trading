@@ -1,8 +1,10 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/list-toolbar/
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 
+import { formatListQuery, parseListQuery } from './list-query';
 import { ListToolbar } from './list-toolbar';
 
 const status = [
@@ -89,4 +91,51 @@ test('Reset shows only while something differs, clears it and returns focus to t
 test('submitting the form does not reload the page', () => {
   render(<Demo />);
   expect(fireEvent.submit(screen.getByRole('search'))).toBe(false);
+});
+
+// The page keeps the state in the URL, as the apps do: what is typed goes through formatListQuery and back.
+function UrlDemo() {
+  const [url, setUrl] = useState('');
+  const query = parseListQuery(url);
+  return (
+    <>
+      <ListToolbar
+        search={{
+          label: 'Search',
+          value: query.search,
+          onChange: (search) => setUrl(formatListQuery({ ...query, search })),
+        }}
+        onReset={() => setUrl('')}
+      />
+      <output>{url}</output>
+      <button type="button" onClick={() => setUrl('q=earlier')}>
+        Back
+      </button>
+    </>
+  );
+}
+
+test('a space typed between two words stays, while the URL keeps the trimmed text (#386)', async () => {
+  const user = userEvent.setup();
+  render(<UrlDemo />);
+  const field = screen.getByRole('searchbox');
+  const url = () => document.querySelector('output')?.textContent;
+  await user.type(field, 'bench ');
+  expect(field).toHaveValue('bench ');
+  expect(url()).toBe('q=bench');
+  await user.type(field, 'press');
+  expect(field).toHaveValue('bench press');
+  expect(url()).toBe('q=bench+press');
+});
+
+test('a value the page sets itself, and Reset, replace the typed text (#386)', async () => {
+  const user = userEvent.setup();
+  render(<UrlDemo />);
+  const field = screen.getByRole('searchbox');
+  await user.type(field, 'bench ');
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  expect(field).toHaveValue('earlier');
+  await user.type(field, ' ');
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveValue('');
 });

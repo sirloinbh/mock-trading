@@ -1,6 +1,7 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/ui/
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import userEvent from '@testing-library/user-event';
+import { createRef, useState } from 'react';
 import { expect, test } from 'vitest';
 
 import { MaskedInput } from './masked-input';
@@ -51,11 +52,32 @@ test('decimals allow a dot and a trailing dot stays while typing', () => {
   expect(field()).toHaveAttribute('inputmode', 'decimal');
 });
 
-test('whole numbers use the numeric keypad and refuse a dot', () => {
+test('whole numbers use the numeric keypad, and pasted decimals are cut off (#355)', async () => {
+  const user = userEvent.setup();
   render(<Harness />);
   expect(field()).toHaveAttribute('inputmode', 'numeric');
-  type('1.5');
-  expect(screen.getByTestId('raw')).toHaveTextContent('15');
+  await user.click(field());
+  await user.paste('₩12,500.00');
+  expect(screen.getByTestId('raw')).toHaveTextContent(/^12500$/);
+  expect(field()).toHaveValue('12,500');
+});
+
+test('a dot typed inside a whole number is refused and keeps every digit (#355)', async () => {
+  const user = userEvent.setup();
+  render(<Harness initial="12345" />);
+  await user.click(field());
+  field().setSelectionRange(2, 2);
+  await user.keyboard('.');
+  expect(field()).toHaveValue('12,345');
+});
+
+test('a ref passed to MaskedInput gets the input, as an object or a function (#355)', () => {
+  const object = createRef<HTMLInputElement>();
+  const { rerender } = render(<Harness ref={object} />);
+  expect(object.current).toBe(field());
+  let node: HTMLInputElement | null = null;
+  rerender(<Harness ref={(element) => { node = element; }} />);
+  expect(node).toBe(field());
 });
 
 test('a negative sign is kept only when allowed', () => {

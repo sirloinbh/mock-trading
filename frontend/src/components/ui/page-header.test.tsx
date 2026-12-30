@@ -53,3 +53,12 @@ test('backTo adds a link to the parent page above the title, and nothing is adde
   // The link comes before the h1 in reading order.
   expect(container.querySelector('[data-slot="page-header-back"]')?.nextElementSibling).toBe(screen.getByRole('heading', { level: 1 }));
 });
+
+test('the title becomes the browser tab title, unless tabTitle is false (#323)', () => {
+  document.title = 'Before';
+  const { rerender, unmount } = render(<PageHeader title="Goals" />);
+  expect(document.title).toBe('Goals');
+  rerender(<PageHeader title="Goals" tabTitle={false} />);
+  expect(document.title).toBe('Before');
+  unmount();
+});

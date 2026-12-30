@@ -123,6 +123,8 @@ export const ICON_MEANINGS = [
     alternates: ['FileQuestion', 'FileSearch', 'SearchX', 'HelpCircle', 'CircleQuestionMark'],
   },
   { name: 'LockedIcon', icon: 'Lock', alternates: ['LockKeyhole', 'ShieldAlert', 'Ban'] },
+  { name: 'SignInIcon', icon: 'LogIn', alternates: ['KeyRound', 'DoorClosed'] },
+  { name: 'ServerErrorIcon', icon: 'ServerCrash', alternates: ['ServerOff', 'CloudAlert'] },
   { name: 'TimeIcon', icon: 'Clock', alternates: ['Clock3', 'Timer', 'AlarmClock'] },
   { name: 'LightModeIcon', icon: 'Sun', alternates: ['SunMedium'] },
   { name: 'DarkModeIcon', icon: 'Moon', alternates: ['MoonStar'] },

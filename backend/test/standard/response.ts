@@ -6,12 +6,13 @@
 //   const { status, data } = await call('/api/items/1');
 //   expectResponse(operations, 'GET /api/items/:id', { status, data });
 //
-// The status must be one the route documents; a success answer must match the route's `response` Zod schema (the same one
-// the document describes) and carry no field the schema leaves out; any other answer must be the shared error shape `{ error: string }`.
+// The status must be one the route documents; a success answer must match the route's `response` Zod schema (`responses` for a
+// further success status; the same one the document describes) and carry no field the schema leaves out; any other answer must be
+// the shared error shape `{ error: string }`.
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 
-import { errorStatuses, type Operation } from '../../src/standard/openapi.js';
+import { errorStatuses, type Operation, responseOf, successStatuses } from '../../src/standard/openapi.js';
 
 export type Answer = { status: number; data: unknown };
 
@@ -19,10 +20,11 @@ export type Answer = { status: number; data: unknown };
 export function responseProblems(operations: Record<string, Operation>, route: string, answer: Answer): string[] {
   const op = operations[route];
   if (!op) return [`${route}: the route is not in the operation table`];
-  const success = op.status[0];
-  if (answer.status === success) {
-    if (!op.response) return [];
-    const result = op.response[1].safeParse(answer.data);
+  const success = successStatuses(op);
+  if (success.includes(answer.status)) {
+    const body = responseOf(op, answer.status);
+    if (!body) return [];
+    const result = body[1].safeParse(answer.data);
     if (result.success) {
       // Zod drops unknown keys while parsing, so a changed body means the answer has fields the document does not describe.
       if (isDeepStrictEqual(result.data, answer.data)) return [];
@@ -31,7 +33,7 @@ export function responseProblems(operations: Record<string, Operation>, route: s
     return result.error.issues.map((issue) => `${route} ${answer.status}: ${issue.path.join('.') || '(body)'} ${issue.message}`);
   }
   if (!errorStatuses(op).includes(answer.status)) {
-    return [`${route}: status ${answer.status} is not documented (documented: ${[success, ...errorStatuses(op)].join(', ')})`];
+    return [`${route}: status ${answer.status} is not documented (documented: ${[...success, ...errorStatuses(op)].join(', ')})`];
   }
   const data = answer.data as { error?: unknown } | null;
   if (typeof data !== 'object' || data === null || typeof data.error !== 'string') {

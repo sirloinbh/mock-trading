@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/list-toolbar/
 import type * as React from 'react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
@@ -26,7 +26,8 @@ type ListToolbarFilter = ListToolbarSelect & {
 // the values (usually in the URL, see list-query.ts) and filters its own rows, as a table or as cards. The count is a
 // polite live region that stays in the page, so a screen reader hears "12 results" after each change. Reset shows
 // only while something differs from the default, calls `onReset` (the page clears its state there) and moves focus
-// to the search field.
+// to the search field. The search field shows the text as typed while the page's value differs only in spaces around it:
+// `formatListQuery` trims, and without this a space would vanish as soon as it is typed (#386).
 function ListToolbar({
   search,
   filters = [],
@@ -57,10 +58,12 @@ function ListToolbar({
 }) {
   const id = useId();
   const searchId = `${id}-search`;
+  const [typed, setTyped] = useState('');
+  const value = search?.value ?? '';
+  const shownSearch = typed.trim() === value.trim() ? typed : value;
   const changed =
     active ??
-    ((search?.value.trim() ?? '') !== '' ||
-      filters.some((filter) => filter.value !== (filter.allValue ?? '')));
+    (value.trim() !== '' || filters.some((filter) => filter.value !== (filter.allValue ?? '')));
   return (
     <form
       role="search"
@@ -80,9 +83,12 @@ function ListToolbar({
               type="search"
               enterKeyHint="search"
               autoComplete="off"
-              value={search.value}
+              value={shownSearch}
               placeholder={search.placeholder}
-              onChange={(event) => search.onChange(event.target.value)}
+              onChange={(event) => {
+                setTyped(event.target.value);
+                search.onChange(event.target.value);
+              }}
             />
           </div>
         ) : null}
@@ -95,6 +101,7 @@ function ListToolbar({
             type="button"
             variant="outline"
             onClick={() => {
+              setTyped('');
               onReset();
               document.getElementById(searchId)?.focus();
             }}

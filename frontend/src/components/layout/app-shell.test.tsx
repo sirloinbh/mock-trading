@@ -1,10 +1,13 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { afterEach, expect, test } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { beginActivity } from '../../lib/activity';
 import { DayLogIcon, HomeIcon } from '../../lib/icons';
 import { DARK_ONLY } from '../../lib/theme-config';
+import { usePageTitle } from '../../lib/use-page-title';
+import { IconButton } from '../ui/icon-button';
 import { AppShell, type NavItem } from './app-shell';
 
 const nav: NavItem[] = [
@@ -169,7 +172,7 @@ test('with more than 5 pages the More tab opens the full menu as a sheet', () =>
   renderAdaptive('/', many);
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   const sheet = screen.getByRole('dialog', { name: 'Sample App' });
-  expect(within(sheet).getAllByRole('link')).toHaveLength(7);
+  expect(within(within(sheet).getByRole('navigation', { name: 'Main menu' })).getAllByRole('link')).toHaveLength(7);
 });
 
 function renderBottomTabs() {
@@ -226,4 +229,189 @@ test('group headings label runs of items in the sidebar and the menu sheet, and 
   cleanup();
   renderAt('/');
   expect(screen.queryByRole('group')).toBeNull();
+});
+
+function Boom(): never {
+  throw new Error('render failed');
+}
+
+test('a page that throws shows the error screen inside the frame, and another page clears it (#312)', () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  render(
+    <MemoryRouter initialEntries={['/journal']}>
+      <Routes>
+        <Route
+          path="*"
+          element={
+            <AppShell appName="Sample App" nav={nav}>
+              <Routes>
+                <Route path="/journal" element={<Boom />} />
+                <Route path="/" element={<h1>Overview page</h1>} />
+              </Routes>
+            </AppShell>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const main = screen.getByRole('main');
+  expect(within(main).getByRole('alert')).toHaveTextContent('Something went wrong');
+  expect(within(main).getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
+  // The frame still works: the menu leads to another page, which renders again.
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Overview' }));
+  expect(within(main).getByRole('heading', { name: 'Overview page' })).toBeInTheDocument();
+  expect(within(main).queryByRole('alert')).toBeNull();
+  quiet.mockRestore();
+});
+
+test('the top bar shows the loading spinner while a slow request runs (#313)', () => {
+  vi.useFakeTimers();
+  renderAt('/');
+  const header = screen.getByRole('banner');
+  expect(within(header).queryByRole('status', { name: 'Loading' })).toBeNull();
+  let end!: () => void;
+  act(() => {
+    end = beginActivity();
+  });
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
+  expect(within(header).getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+  act(() => {
+    end();
+  });
+  act(() => {
+    vi.advanceTimersByTime(500);
+  });
+  expect(within(header).queryByRole('status', { name: 'Loading' })).toBeNull();
+  vi.useRealTimers();
+});
+
+test('the top bar icon buttons show a tooltip on keyboard focus and keep their names (#325)', async () => {
+  renderAt('/');
+  for (const name of ['Open menu', 'Search this app']) {
+    const button = screen.getByRole('button', { name });
+    act(() => button.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(name);
+    act(() => button.blur());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  }
+});
+
+// The theme menu, the app switcher and the AI button depend on the app's config, so each is checked when it is there.
+test('the theme menu, the app switcher and the AI button show a tooltip and keep their names (#333)', async () => {
+  renderAt('/');
+  const names = [/^Theme: /, 'Switch app', 'AI assistant'];
+  let checked = 0;
+  for (const name of names) {
+    const button = screen.queryByRole('button', { name });
+    if (!button) continue;
+    checked += 1;
+    act(() => button.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(button.getAttribute('aria-label') ?? '');
+    act(() => button.blur());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  }
+  // The theme menu is always there unless the app is dark only.
+  if (!DARK_ONLY) expect(checked).toBeGreaterThan(0);
+});
+
+test.skipIf(DARK_ONLY)('the theme menu still opens with its tooltip in place (#333)', () => {
+  renderAt('/');
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Theme: / }), { key: 'Enter' });
+  expect(screen.getByRole('menu')).toBeInTheDocument();
+});
+
+test('the offline banner shows under the top bar while offline and is gone once back online (#321)', () => {
+  vi.useFakeTimers();
+  renderAt('/');
+  const banner = () => document.querySelector('[data-slot="offline-banner"]') as HTMLElement;
+  expect(banner()).toBeEmptyDOMElement();
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  act(() => {
+    window.dispatchEvent(new Event('offline'));
+  });
+  expect(banner()).toHaveTextContent('You are offline');
+  expect(screen.getByRole('banner').nextElementSibling).toBe(banner());
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  act(() => {
+    window.dispatchEvent(new Event('online'));
+  });
+  expect(banner()).toHaveTextContent('Back online');
+  act(() => {
+    vi.advanceTimersByTime(4000);
+  });
+  expect(banner()).toBeEmptyDOMElement();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+test('the tab title is the current menu label and the app name; a page title wins (#323)', () => {
+  document.title = 'index';
+  const { unmount } = renderAt('/journal');
+  expect(document.title).toBe('Journal · Sample App');
+  unmount();
+  expect(document.title).toBe('Sample App');
+});
+
+test('a page that sets its own title beats the menu label (#323)', () => {
+  function Page() {
+    usePageTitle('Entry 12');
+    return <p>Entry</p>;
+  }
+  render(
+    <MemoryRouter initialEntries={['/journal']}>
+      <Routes>
+        <Route
+          path="*"
+          element={
+            <AppShell appName="Sample App" nav={nav}>
+              <Page />
+            </AppShell>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(document.title).toBe('Entry 12 · Sample App');
+});
+
+test('the update prompt shows under the top bar when a new version is deployed (#322)', async () => {
+  vi.useFakeTimers();
+  document.head.innerHTML = '<script type="module" src="/assets/index-aaa.js"></script>';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        new Response('<html><head><script type="module" src="/assets/index-bbb.js"></script></head></html>'),
+      ),
+    ),
+  );
+  renderAt('/');
+  expect(document.querySelector('[data-slot="update-prompt"]')).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+  });
+  expect(document.querySelector('[data-slot="update-prompt"]')).toHaveTextContent('A new version is ready');
+  expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  document.head.innerHTML = '';
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test('an IconButton in the page content renders and shows its tooltip, with no error screen (#335)', async () => {
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AppShell appName="Sample App" nav={nav}>
+        <IconButton label="Delete entry">
+          <span aria-hidden>x</span>
+        </IconButton>
+      </AppShell>
+    </MemoryRouter>,
+  );
+  const main = screen.getByRole('main');
+  expect(within(main).queryByRole('alert')).toBeNull();
+  const button = within(main).getByRole('button', { name: 'Delete entry' });
+  act(() => button.focus());
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('Delete entry');
 });

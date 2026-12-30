@@ -59,7 +59,8 @@ function TimelineItem({
         <div className="flex flex-wrap items-baseline gap-x-3 text-body-sm">
           <span className="font-medium">
             {status ? <span className="sr-only">{status}: </span> : null}
-            {title}
+            {/* The title has its own element: page translation replaces bare text, and React cannot insert the status before it then (#340). */}
+            <span>{title}</span>
           </span>
           {time === undefined ? null : (
             <time dateTime={dateTime} className="text-muted-foreground tabular-nums">

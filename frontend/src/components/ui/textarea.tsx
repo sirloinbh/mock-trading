@@ -40,8 +40,8 @@ function Textarea({ className, limit, value, defaultValue, onChange, 'aria-descr
     <div data-slot="textarea-field" className="grid gap-2">
       {field}
       <p id={counterId} data-slot="textarea-counter" data-over={over || undefined} className={cn('text-caption text-muted-foreground', over && 'font-medium text-destructive')}>
-        {length}/{limit}
-        {over ? ` · ${length - limit} over the limit` : null}
+        {/* One string, not several: page translation replaces bare text, and React cannot remove a part of it then (#340). */}
+        {`${length}/${limit}${over ? ` · ${length - limit} over the limit` : ''}`}
       </p>
     </div>
   );

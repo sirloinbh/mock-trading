@@ -20,6 +20,8 @@ function CompletedText({
       {...props}
     >
       {done ? <span className="sr-only">Done: </span> : null}
+      {/* React inserts "Done:" before this element: page translation replaces bare text, so the text cannot be the anchor (#340). */}
+      <span hidden />
       {children}
     </span>
   );

@@ -14,6 +14,14 @@ const STATUS_TEXT: Record<UploadItem['status'], string> = {
   error: 'Failed',
 };
 
+// One string, not several: page translation replaces bare text, and React cannot remove a part of it then (#340).
+function statusText({ status, progress, error }: UploadItem): string {
+  if (status === 'uploading' && typeof progress === 'number')
+    return `${STATUS_TEXT.uploading} ${Math.round(progress)}%`;
+  if (status === 'error' && error) return `${STATUS_TEXT.error}: ${error}`;
+  return STATUS_TEXT[status];
+}
+
 // A small picture of an image file. The object URL is made and released here, so a removed item leaves nothing
 // behind. Other files, and a browser with no object URLs (tests), show no picture.
 function Preview({ file }: { file: File }) {
@@ -72,11 +80,7 @@ export function UploadQueue({
               )}
               role={item.status === 'error' ? 'alert' : undefined}
             >
-              {STATUS_TEXT[item.status]}
-              {item.status === 'uploading' && typeof item.progress === 'number'
-                ? ` ${Math.round(item.progress)}%`
-                : null}
-              {item.status === 'error' && item.error ? `: ${item.error}` : null}
+              {statusText(item)}
             </p>
           </div>
           {item.status === 'error' && onRetry ? (

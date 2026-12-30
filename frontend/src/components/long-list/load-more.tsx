@@ -49,7 +49,8 @@ function LoadMore({
           }}
         >
           {loading ? <Spinner size="sm" label="Loading more" /> : null}
-          {loading ? 'Loading' : error ? 'Try again' : label}
+          {/* The label has its own element: page translation replaces bare text and React cannot insert before it (#339). */}
+          <span>{loading ? 'Loading' : error ? 'Try again' : label}</span>
         </Button>
       ) : (
         <p role="status" className="text-body-sm text-muted-foreground">

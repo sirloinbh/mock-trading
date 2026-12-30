@@ -90,6 +90,14 @@ test('a long drag keeps the row open and a short one closes it', () => {
   expect(row.style.transform).toBe('translateX(0px)');
 });
 
+// `move` is false when the component kept the drag from the browser (preventDefault).
+const touch = {
+  start: (el: Element, y: number, x = 0) =>
+    fireEvent.touchStart(el, { touches: [{ clientX: x, clientY: y }] }),
+  move: (el: Element, y: number, x = 0) =>
+    fireEvent.touchMove(el, { touches: [{ clientX: x, clientY: y }] }),
+};
+
 test('PullToRefresh refreshes after a long pull, says each state and ignores a mouse', async () => {
   const onRefresh = vi.fn(() => Promise.resolve());
   render(
@@ -98,17 +106,17 @@ test('PullToRefresh refreshes after a long pull, says each state and ignores a m
     </PullToRefresh>,
   );
   const area = screen.getByText('Rows').parentElement as HTMLElement;
-  fireEvent.pointerDown(area, { clientY: 0, pointerType: 'mouse' });
-  fireEvent.pointerMove(area, { clientY: 300 });
-  fireEvent.pointerUp(area);
+  fireEvent.mouseDown(area, { clientY: 0 });
+  fireEvent.mouseMove(area, { clientY: 300 });
+  fireEvent.mouseUp(area);
   expect(onRefresh).not.toHaveBeenCalled();
-  fireEvent.pointerDown(area, { clientY: 0, pointerType: 'touch' });
-  fireEvent.pointerMove(area, { clientY: 60 });
+  touch.start(area, 0);
+  touch.move(area, 60);
   expect(screen.getByRole('status')).toHaveTextContent('Pull to refresh');
-  fireEvent.pointerMove(area, { clientY: 200 });
+  touch.move(area, 200);
   expect(screen.getByRole('status')).toHaveTextContent('Release to refresh');
   await act(async () => {
-    fireEvent.pointerUp(area);
+    fireEvent.touchEnd(area);
     await Promise.resolve();
   });
   expect(onRefresh).toHaveBeenCalledOnce();
@@ -123,15 +131,62 @@ test('a short pull springs back and the Refresh button does the same job', async
     </PullToRefresh>,
   );
   const area = screen.getByText('Rows').parentElement as HTMLElement;
-  fireEvent.pointerDown(area, { clientY: 0, pointerType: 'touch' });
-  fireEvent.pointerMove(area, { clientY: 40 });
-  fireEvent.pointerUp(area);
+  touch.start(area, 0);
+  touch.move(area, 40);
+  fireEvent.touchEnd(area);
   expect(onRefresh).not.toHaveBeenCalled();
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await Promise.resolve();
   });
   expect(onRefresh).toHaveBeenCalledOnce();
+});
+
+test('PullToRefresh keeps a downward drag from the browser, and leaves an upward or sideways one alone (#353)', () => {
+  render(
+    <PullToRefresh onRefresh={() => {}}>
+      <p>Rows</p>
+    </PullToRefresh>,
+  );
+  const row = screen.getByText('Rows');
+  touch.start(row, 100);
+  expect(touch.move(row, 120)).toBe(false);
+  fireEvent.touchCancel(row);
+  expect(screen.getByRole('status')).toHaveTextContent('');
+  for (const [y, x] of [
+    [80, 0],
+    [110, 40],
+  ] as const) {
+    touch.start(row, 100);
+    expect(touch.move(row, y, x)).toBe(true);
+    // The drag was given up: turning down later does not start a pull.
+    expect(touch.move(row, 300)).toBe(true);
+    fireEvent.touchEnd(row);
+  }
+  expect(screen.getByRole('status')).toHaveTextContent('');
+});
+
+test('PullToRefresh does not start while a scroll area around or inside it is scrolled down (#353)', () => {
+  render(
+    <div data-testid="outer">
+      <PullToRefresh onRefresh={() => {}}>
+        <div data-testid="inner">
+          <p>Rows</p>
+        </div>
+      </PullToRefresh>
+    </div>,
+  );
+  const row = screen.getByText('Rows');
+  for (const id of ['outer', 'inner']) {
+    const scroller = screen.getByTestId(id);
+    scroller.scrollTop = 50;
+    touch.start(row, 0);
+    expect(touch.move(row, 200)).toBe(true);
+    fireEvent.touchEnd(row);
+    scroller.scrollTop = 0;
+  }
+  touch.start(row, 0);
+  expect(touch.move(row, 200)).toBe(false);
 });
 
 test('a long press that is still running when the row unmounts never fires', () => {
