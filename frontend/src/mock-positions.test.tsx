@@ -226,6 +226,10 @@ test('the rules and that the choice is final are said before a strategy is chose
   renderWithQuery(<MockPositions />);
   const choice = await screen.findByRole('group', { name: 'Samsung Electronics strategy' });
   expect(choice).toHaveAccessibleDescription(/Day trade sells .* at \+5% or -3% of the buy price/);
+  // #144 The day counts from the choice, not from the buy.
+  expect(choice).toHaveAccessibleDescription(/only on the day you choose it/);
+  expect(choice).toHaveAccessibleDescription(/already past one of them, it sells within a minute/);
+  expect(choice).toHaveAccessibleDescription(/only on a trading day before 15:20/);
   expect(choice).toHaveAccessibleDescription(/Long hold is kept/);
   expect(choice).toHaveAccessibleDescription(/cannot be changed later/);
 });

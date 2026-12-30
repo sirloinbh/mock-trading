@@ -5,6 +5,7 @@ import { isBusinessDay } from '../prices/krx-calendar.js';
 import { requireRow } from '../rows.js';
 import { HttpError } from '../standard/http.js';
 import type { JobQueue } from '../standard/jobs.js';
+import { closeMinute, openMinute, seoulMinute } from './day-trade-hours.js';
 import { sellPosition } from './positions.js';
 import { livePrice } from './quotes.js';
 
@@ -20,13 +21,14 @@ import { livePrice } from './quotes.js';
 //   turned into a long hold (strategy_source 'auto', carried_over_at set), so the morning keep-or-sell question
 //   of #310 asks the user. The same happens at the first run of a later day to a day trade left over from an
 //   earlier day (for example the 15:20 run was missed), before any trigger is looked at.
+// - Owner's decision (#144, 2026-12-30): the day is the one the strategy was chosen on, not the one of the buy. A
+//   position bought earlier and marked today is checked today against its buy price, so it can sell within a minute.
+//   chooseStrategy refuses a day trade when no check is left that day.
 // - Trading days: the queue asks the KRX holiday calendar (#321, #134). `runDayTradeCheck` on its own takes weekdays.
 //   A closed day missing from the calendar is caught when KIS answers with an empty order book, which ends the run quietly.
 
 const TAKE_PROFIT_RATE = '1.05';
 const STOP_LOSS_RATE = '0.97';
-const openMinute = 9 * 60;
-const closeMinute = 15 * 60 + 20;
 
 type ExitReason = 'take_profit' | 'stop_loss';
 export type DayTradeRun = {
@@ -61,18 +63,6 @@ const weekday = (date: string) => {
   return day >= 1 && day <= 5;
 };
 
-/** Minutes since midnight in Asia/Seoul. */
-function seoulMinute(now: Date) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  return part('hour') * 60 + part('minute');
-}
-
 type Open = { id: number; symbol: string; buy_price: string };
 
 /**
@@ -100,12 +90,12 @@ export async function runDayTradeCheck(
     return { ...run, skipped: 'not_trading_day' };
   if (minute < openMinute || minute > closeMinute) return { ...run, skipped: 'outside_hours' };
 
-  // A day trade left over from an earlier day is not a day trade any more: it is asked about like a long hold.
+  // A day trade chosen on an earlier day is not a day trade any more: it is asked about like a long hold.
   const stale = await pool.query<{ id: number }>(
     `UPDATE mock_positions SET strategy = 'long_hold', strategy_chosen_at = now(), strategy_source = 'auto',
        carried_over_at = now()
      WHERE closed_at IS NULL AND strategy = 'day_trade'
-       AND (opened_at AT TIME ZONE 'Asia/Seoul')::date < $1::date
+       AND (strategy_chosen_at AT TIME ZONE 'Asia/Seoul')::date < $1::date
        AND account_id IN (SELECT id FROM mock_accounts WHERE closed_at IS NULL)
      RETURNING id`,
     [day],

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 
 import { accountReturn, benchmarkReturns } from '../benchmark.js';
+import { noDayTradeCheckLeft } from '../mock/day-trade-hours.js';
 import { accountValue } from '../mock/holdings.js';
 import { answerQuestion, seoulClock } from '../mock/long-hold.js';
 import { chooseStrategy } from '../mock/positions.js';
@@ -204,12 +205,17 @@ const strategyReplies = ['단타', '장투'] as const;
 const answerReplies = ['유지', '매도'] as const;
 const strategyName = { day_trade: 'Day trade', long_hold: 'Long hold' } as const;
 const strategyRule = {
-  day_trade: 'It sells by itself at +5% or -3% of the buy price.',
+  day_trade:
+    'It sells by itself at +5% or -3% of the buy price until 15:20 today, within a minute if the price is already there. After that it becomes a long hold.',
   long_hold: 'It is kept; I ask again each morning whether to keep or sell.',
 } as const;
 
 /** Chooses the strategy of every open position that is still undecided. With all-in buys that is usually one. */
-async function choose(pool: Pool, strategy: 'day_trade' | 'long_hold'): Promise<CommandReply> {
+async function choose(
+  pool: Pool,
+  strategy: 'day_trade' | 'long_hold',
+  now: Date,
+): Promise<CommandReply> {
   const id = await openAccountId(pool);
   if (id === undefined) return noAccount();
   const { rows } = await pool.query<{ id: number; symbol: string; name: string | null }>(
@@ -222,11 +228,13 @@ async function choose(pool: Pool, strategy: 'day_trade' | 'long_hold'): Promise<
   const chosen: string[] = [];
   for (const row of rows) {
     try {
-      await chooseStrategy(pool, row.id, strategy, 'kakao');
+      await chooseStrategy(pool, row.id, strategy, 'kakao', now);
       chosen.push(`${row.name ?? row.symbol} (${row.symbol})`);
     } catch (error) {
       // Sold or chosen elsewhere between the list and the update: skip it, the rest still apply.
       if (!(error instanceof HttpError && error.status === 409)) throw error;
+      // #144 The hour or the day refuses every position alike, so the reason is the whole answer.
+      if (error.message === noDayTradeCheckLeft) return unavailable(`${error.message}.`);
     }
   }
   if (chosen.length === 0)
@@ -334,7 +342,7 @@ export function runCommand(
       return returns(sources);
     case 'day_trade':
     case 'long_hold':
-      return choose(context.pool, name);
+      return choose(context.pool, name, context.now);
     case 'keep':
     case 'sell':
       return answer(context.pool, context.kis, context.now, name);

@@ -60,7 +60,8 @@ test('the day trade sale message against the real database', { skip: !url }, asy
       requestKey: randomUUID(),
       expectedAsk: '70100',
     });
-    await chooseStrategy(pool, bought.position!.id, 'day_trade', 'web');
+    const chosenAt = new Date('2026-11-24T09:30:00+09:00');
+    await chooseStrategy(pool, bought.position!.id, 'day_trade', 'web', chosenAt);
     return bought.position!.id;
   };
   const wire = (kis: KisSource, messenger: ReturnType<typeof fakeMessenger>) => {

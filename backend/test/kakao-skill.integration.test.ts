@@ -151,7 +151,13 @@ test('KakaoTalk chatbot commands against the real database', { skip: !url }, asy
   });
 
   await t.test('단타 chooses a day trade for the waiting position, once', async () => {
-    const answer = await ask('단타');
+    // #144 After 15:20 no check is left: the answer says so and promises no sale.
+    const late = await ask('단타', { now: () => new Date('2026-11-06T07:00:00Z') });
+    assert.match(textOf(late), /^Day trade cannot start now: .*15:20/);
+    assert.doesNotMatch(textOf(late), /sells by itself/);
+    assert.equal((await strategyRow()).strategy, 'undecided');
+    // 10:00 KST on Friday.
+    const answer = await ask('단타', { now: () => new Date('2026-11-06T01:00:00Z') });
     assert.equal(answer.status, 200);
     assert.match(textOf(answer), /^Day trade: Samsung Electronics \(005930\)\n.*\+5% or -3%/);
     assert.deepEqual(await strategyRow(), { strategy: 'day_trade', strategy_source: 'kakao' });
@@ -275,6 +281,7 @@ test('KakaoTalk chatbot commands against the real database', { skip: !url }, asy
         { command: 'status', result: 'unavailable' },
         { command: 'status', result: 'ok' },
         { command: 'positions', result: 'ok' },
+        { command: 'strategy', result: 'unavailable' }, // refused after 15:20 (#144)
         { command: 'strategy', result: 'ok' },
         { command: 'positions', result: 'ok' },
         { command: 'positions', result: 'ok' },

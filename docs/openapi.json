@@ -2588,7 +2588,7 @@
     },
     "/api/mock/positions/{id}/strategy": {
       "post": {
-        "summary": "Choose day trade or long hold for an open position that is still undecided",
+        "summary": "Choose day trade or long hold for an open position that is still undecided (409 for a day trade when no price check is left that day)",
         "parameters": [
           {
             "name": "id",
