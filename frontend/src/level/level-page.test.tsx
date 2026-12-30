@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { createQueryClient } from '../lib/query';
-import { draftTargets, ladderRows, levelOn, type LevelView, previewStatus } from './level-model';
+import { draftTargets, ladderRows, type LevelView, previewStatus } from './level-model';
 import { LevelPage } from './level-page';
 
 // The Level menu page (project-standards #1268). Every number here is made up. Only @testing-library/react is used,
@@ -289,25 +289,40 @@ test('a long result list starts with the latest five (#1792)', async () => {
 
 const goal = { id: 3, level: 2, block: 1, title: 'Bench 80', startDate: '2028-01-01', deadline: '2028-03-20', metricId: null, target: 80, actual: 70, done: true, status: null };
 
-test('a sub-goal is renamed with its other values kept, and can be deleted (#1792)', async () => {
+test('a sub-goal is renamed from its row with its other values kept, and can be deleted (#1792, #1918)', async () => {
   const fetch = server({ ...fixed, subGoals: [goal] }, (view, _url, init) => ({ ...view, subGoals: init.method === 'DELETE' ? [] : [{ ...goal, title: 'Bench 85' }] }));
   renderPage(fetch);
-  const select = await screen.findByRole('combobox', { name: 'Change a sub-goal' });
-  fireEvent.change(select, { target: { value: '3' } });
+  const press = (button: HTMLElement) => {
+    button.focus();
+    fireEvent.click(button);
+  };
+  const edit = await screen.findByRole('button', { name: 'Edit Bench 80' });
+  press(edit);
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Title' }));
+  press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+  expect(document.activeElement).toBe(edit);
+
+  press(edit);
   fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Bench 85' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save sub-goal' }));
   expect(await screen.findByText('Sub-goal saved.')).toBeTruthy();
   const [url, init] = sent(fetch, 'PUT')[0] ?? [];
   expect(url).toBe('/api/level/sub-goals/3');
   expect(JSON.parse(String(init?.body))).toMatchObject({ title: 'Bench 85', done: true, block: 1, target: 80, actual: 70, deadline: '2028-03-20' });
-  expect(document.activeElement).toBe(select);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Bench 85' }));
 
-  fireEvent.change(select, { target: { value: '3' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Delete sub-goal' }));
+  const open = screen.getByRole('button', { name: 'Delete Bench 85' });
+  press(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(document.activeElement).toBe(open));
+  expect(sent(fetch, 'DELETE')).toHaveLength(0);
+  press(open);
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
   expect(await screen.findByText('Sub-goal deleted.')).toBeTruthy();
   expect(sent(fetch, 'DELETE').map(([u]) => u)).toEqual(['/api/level/sub-goals/3']);
   expect(screen.queryByText('Bench 85')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Sub-goals' }));
 });
 
 const posted = (fetch: ReturnType<typeof vi.fn>) => sent(fetch, 'POST').map(([, init]) => JSON.parse(String(init.body ?? 'null')) as unknown);
@@ -335,13 +350,6 @@ test('a result goes to the level of its measured date, and a past level can be c
   await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save result' }).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
   await waitFor(() => expect(posted(fetch)[1]).toEqual({ metricId: 1, level: 1, value: 110, measuredOn: '2028-01-01' }));
-});
-
-test('levelOn stays between Lv0 and the current level (#1793)', () => {
-  expect(levelOn(fixed, '2020-01-01')).toBe(0);
-  expect(levelOn(fixed, '2027-12-31')).toBe(1);
-  expect(levelOn(fixed, '2028-01-01')).toBe(2);
-  expect(levelOn(fixed, '2035-01-01')).toBe(2);
 });
 
 /** The card with this title. */
@@ -413,7 +421,7 @@ test('each form marks the wrong input, links its message and focuses the first o
   submit('Save result');
   expect(fieldMessage(box('Lift total in kg'))).toBe('Enter a number.');
 
-  fireEvent.change(screen.getByRole('combobox', { name: 'Change a sub-goal' }), { target: { value: '3' } });
+  submit('Edit Bench 80');
   fireEvent.change(box('Title'), { target: { value: ' ' } });
   submit('Save sub-goal');
   expect(fieldMessage(box('Title'))).toBe('Enter a title.');

@@ -102,7 +102,7 @@ function AccountMenu({
           data-slot="account-menu-trigger"
           aria-label={`Account menu for ${label}`}
           className={cn(
-            'inline-flex size-10 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:size-12',
+            'inline-flex size-10 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:size-12',
             className,
           )}
         >

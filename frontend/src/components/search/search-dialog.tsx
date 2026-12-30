@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 
 import { plural } from '../../lib/format';
 import { SearchIcon } from '../../lib/icons';
+import { useScrollActiveOption } from '../../lib/use-scroll-active-option';
 import { cn } from '../../lib/utils';
 import { safeWebUrl } from '../external-link/web-link';
 import { LoadFailed, LoadingRegion } from '../load-state/load-state';
@@ -96,6 +97,7 @@ function SearchDialog({
   const trimmed = query.trim();
   // The navigation of a chosen result that waits for the dialog to close, when `guardNavigation` is set.
   const pendingLeave = useRef<(() => void) | null>(null);
+  const input = useRef<HTMLInputElement>(null);
   const recent = useRecentSearches(recentKey ?? 'search-dialog:unused');
 
   // A closed dialog starts empty next time.
@@ -156,6 +158,8 @@ function SearchDialog({
   useEffect(() => setActive(0), [results.length, trimmed]);
 
   const optionId = (index: number) => `${listId}-option-${index}`;
+  const activeId = results.length > 0 ? optionId(active) : undefined;
+  const scrollToActive = useScrollActiveOption(activeId);
   const waiting =
     Boolean(searchContent) &&
     trimmed !== '' &&
@@ -192,9 +196,11 @@ function SearchDialog({
     if (results.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
+      scrollToActive();
       setActive((i) => (i + 1) % results.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
+      scrollToActive();
       setActive((i) => (i - 1 + results.length) % results.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -228,15 +234,16 @@ function SearchDialog({
         <DialogDescription className="sr-only">
           Search the menus, pages and content of this app
         </DialogDescription>
-        <div className="flex items-center gap-2 rounded-md border bg-background px-3 focus-within:ring-[3px] focus-within:ring-ring/50">
+        <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:ring-[3px] focus-within:ring-ring">
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
+            ref={input}
             type="text"
             role="combobox"
             aria-label="Search this app"
             aria-expanded={results.length > 0}
             aria-controls={listId}
-            aria-activedescendant={results.length > 0 ? optionId(active) : undefined}
+            aria-activedescendant={activeId}
             aria-autocomplete="list"
             autoComplete="off"
             value={query}
@@ -307,9 +314,19 @@ function SearchDialog({
         {recentKey && trimmed === '' ? (
           <RecentSearches
             items={recent.items}
-            onSelect={setQuery}
-            onRemove={recent.remove}
-            onClear={recent.clear}
+            // Each of these removes the pressed button, so focus goes back to the field first (#374).
+            onSelect={(item) => {
+              input.current?.focus();
+              setQuery(item);
+            }}
+            onRemove={(item) => {
+              input.current?.focus();
+              recent.remove(item);
+            }}
+            onClear={() => {
+              input.current?.focus();
+              recent.clear();
+            }}
           />
         ) : null}
         {waiting ? <LoadingRegion label="Searching content" rows={2} /> : null}

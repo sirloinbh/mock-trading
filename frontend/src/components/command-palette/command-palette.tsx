@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 
 import { SearchIcon } from '../../lib/icons';
+import { useScrollActiveOption } from '../../lib/use-scroll-active-option';
 import { cn } from '../../lib/utils';
 import { matchesQuery } from '../search/search-match';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
@@ -61,6 +62,8 @@ function CommandPalette({
   useEffect(() => setActive(0), [shown.length, trimmed]);
 
   const optionId = (index: number) => `${listId}-option-${index}`;
+  const activeId = shown.length > 0 ? optionId(active) : undefined;
+  const scrollToActive = useScrollActiveOption(activeId);
   const run = (command: Command) => {
     onOpenChange(false);
     command.onSelect();
@@ -87,7 +90,7 @@ function CommandPalette({
         <DialogDescription className="sr-only">
           Type to find a command, then press Enter to run it
         </DialogDescription>
-        <div className="flex items-center gap-2 rounded-md border bg-background px-3 focus-within:ring-[3px] focus-within:ring-ring/50">
+        <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:ring-[3px] focus-within:ring-ring">
           <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
             type="text"
@@ -95,7 +98,7 @@ function CommandPalette({
             aria-label="Command"
             aria-expanded={shown.length > 0}
             aria-controls={listId}
-            aria-activedescendant={shown.length > 0 ? optionId(active) : undefined}
+            aria-activedescendant={activeId}
             aria-autocomplete="list"
             autoComplete="off"
             value={query}
@@ -104,9 +107,11 @@ function CommandPalette({
               if (event.nativeEvent.isComposing || shown.length === 0) return;
               if (event.key === 'ArrowDown') {
                 event.preventDefault();
+                scrollToActive();
                 setActive((i) => (i + 1) % shown.length);
               } else if (event.key === 'ArrowUp') {
                 event.preventDefault();
+                scrollToActive();
                 setActive((i) => (i - 1 + shown.length) % shown.length);
               } else if (event.key === 'Enter') {
                 event.preventDefault();

@@ -11,9 +11,12 @@ export function nextSort(current: SortState, id: string): SortState {
   return current.direction === 'asc' ? { id, direction: 'desc' } : null;
 }
 
+// One collator for every comparison: `localeCompare` with options builds a new one each time (#366).
+const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
 function compare(a: CellValue, b: CellValue) {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
-  return String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
+  return collator.compare(String(a), String(b));
 }
 
 /** Sorts a copy. Empty values (`null`) stay last in both directions; equal values keep their original order. */

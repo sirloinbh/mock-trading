@@ -77,3 +77,29 @@ test('ToolApproval can use custom button words and skip the autofocus', () => {
   );
   expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveFocus();
 });
+
+test('a destructive ToolApproval starts on Refuse, not on the approve button (#373)', () => {
+  render(
+    <ToolApproval
+      tool="delete_entry"
+      summary="Delete one entry."
+      destructive
+      approveLabel="Delete"
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Refuse' })).toHaveFocus();
+});
+
+test('ToolApproval leaves focus in a field the person types in and announces the request (#373)', () => {
+  const view = (asking: boolean) => (
+    <>
+      <textarea aria-label="Message" />
+      {asking ? <ToolApproval tool="add_entry" summary="Add a food entry." /> : null}
+    </>
+  );
+  const { rerender } = render(view(false));
+  screen.getByRole('textbox', { name: 'Message' }).focus();
+  rerender(view(true));
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+  expect(screen.getByRole('alert')).toHaveTextContent('Approval needed: Add a food entry.');
+});

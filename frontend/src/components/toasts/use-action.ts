@@ -1,6 +1,7 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/toasts/
 import { useCallback, useEffect, useRef } from 'react';
 
+import { newIdempotencyKey } from '../../lib/retry-keys';
 import { useBusy } from '../busy-button/use-busy';
 import { toast } from '../ui/sonner';
 import { toastError } from './toasts';
@@ -24,6 +25,9 @@ export type ActionMessages<T> = {
  * toast with the reason and "Try again", and a loading toast when the task is slow. `run` resolves with the task's result, or
  * `undefined` when it failed (the toast already told the person) or when another run was still busy. Pass `busy` to a
  * `BusyButton`. Mount `<Toaster />` once at the app root.
+ *
+ * The task gets an idempotency key that stays the same when "Try again" runs it again (#365). Send it as the `Idempotency-Key`
+ * header when the task creates something: after a timeout the first try may have been saved.
  */
 export function useAction() {
   const { busy, run: runBusy } = useBusy();
@@ -37,8 +41,9 @@ export function useAction() {
 
   const run = useCallback(
     async <T>(
-      task: () => Promise<T> | T,
+      task: (key: string) => Promise<T> | T,
       messages: ActionMessages<T> = {},
+      key: string = newIdempotencyKey(),
     ): Promise<T | undefined> => {
       const outcome = await runBusy(async () => {
         let pendingId: string | number | undefined;
@@ -48,7 +53,7 @@ export function useAction() {
             }, PENDING_TOAST_DELAY_MS)
           : undefined;
         try {
-          const value = await task();
+          const value = await task(key);
           const text =
             typeof messages.success === 'function' ? messages.success(value) : messages.success;
           if (text) toast.success(text, pendingId === undefined ? {} : { id: pendingId });
@@ -58,12 +63,12 @@ export function useAction() {
           toastError(cause, {
             title: messages.error,
             id: pendingId,
-            // A retry runs the same task with the same messages; nothing happens once the screen is gone.
+            // A retry runs the same task with the same messages and key; nothing happens once the screen is gone.
             onRetry:
               messages.retry === false
                 ? undefined
                 : () => {
-                    if (mounted.current) void run(task, messages);
+                    if (mounted.current) void run(task, messages, key);
                   },
           });
           return { ok: false as const };

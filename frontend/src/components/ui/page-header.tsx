@@ -44,7 +44,7 @@ function PageHeader({
           <Link
             to={backTo.to}
             data-slot="page-header-back"
-            className="-ml-2 inline-flex min-h-11 w-fit cursor-pointer items-center gap-1 rounded-md px-2 text-body-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12"
+            className="-ml-2 inline-flex min-h-11 w-fit cursor-pointer items-center gap-1 rounded-md px-2 text-body-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12"
           >
             <BackIcon aria-hidden="true" className="size-4" />
             {backTo.label}

@@ -30,7 +30,7 @@ type Multiple = Shared & {
 };
 
 const chip =
-  'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-input bg-background px-4 text-body-sm font-medium transition-colors outline-none pointer-coarse:min-h-12 hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+  'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full border border-input bg-background px-4 text-body-sm font-medium transition-colors outline-none pointer-coarse:min-h-12 hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
 
 // A row of chips that can be switched on and off. It differs from SegmentedControl, which always has exactly one
 // choice: here `single` allows none (clicking the chosen chip clears it) and `multiple` allows any number. `single`

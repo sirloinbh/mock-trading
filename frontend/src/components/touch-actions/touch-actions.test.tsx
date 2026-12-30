@@ -239,3 +239,28 @@ test('SwipeToDelete captures the pointer at the first horizontal move and ends t
   fireEvent.pointerMove(row, { clientX: 400 });
   expect(row.style.transform).toBe('translateX(-88px)');
 });
+
+test('a row with its own Delete has one Delete button while closed, and two once a drag opened it (#463)', () => {
+  const onDelete = vi.fn();
+  const row = (hasOwnDelete?: boolean) => (
+    <SwipeToDelete itemLabel="Lunch" onDelete={onDelete} hasOwnDelete={hasOwnDelete}>
+      <p>Lunch 12 USD</p>
+    </SwipeToDelete>
+  );
+  const { rerender } = render(row(true));
+  const behind = screen.getByText('Delete').parentElement as HTMLElement;
+  const content = screen.getByText('Lunch 12 USD').parentElement as HTMLElement;
+  expect(behind).toHaveAttribute('inert');
+  fireEvent.pointerDown(content, { clientX: 300 });
+  fireEvent.pointerMove(content, { clientX: 200 });
+  fireEvent.pointerUp(content);
+  expect(behind).not.toHaveAttribute('inert');
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Lunch' }));
+  expect(onDelete).toHaveBeenCalledOnce();
+  fireEvent.pointerDown(content, { clientX: 300 });
+  fireEvent.pointerMove(content, { clientX: 400 });
+  fireEvent.pointerUp(content);
+  expect(behind).toHaveAttribute('inert');
+  rerender(row());
+  expect(behind).not.toHaveAttribute('inert');
+});

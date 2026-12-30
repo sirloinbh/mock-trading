@@ -11,10 +11,26 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatNumber(count)} ${Math.abs(count) === 1 ? one : many}`;
 }
 
+// Building an Intl formatter is slow, so each one is made once and kept (#366).
+function cached<K, F>(cache: Map<K, F>, key: K, make: () => F): F {
+  let format = cache.get(key);
+  if (!format) {
+    format = make();
+    cache.set(key, format);
+  }
+  return format;
+}
+
+const numberFormats = new Map<number, Intl.NumberFormat>();
+
 /** A number with thousands separators ("1,234.5"). A value that is not a finite number gives an empty string. */
 export function formatNumber(value: number, maximumFractionDigits = 2): string {
   if (!Number.isFinite(value)) return '';
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits }).format(value);
+  return cached(
+    numberFormats,
+    maximumFractionDigits,
+    () => new Intl.NumberFormat('en-US', { maximumFractionDigits }),
+  ).format(value);
 }
 
 const currencyFormats = new Map<string, Intl.NumberFormat>();
@@ -25,12 +41,11 @@ const currencyFormats = new Map<string, Intl.NumberFormat>();
  */
 export function formatCurrency(value: number, currency = 'KRW'): string {
   if (!Number.isFinite(value)) return '';
-  let format = currencyFormats.get(currency);
-  if (!format) {
-    format = new Intl.NumberFormat('en-US', { style: 'currency', currency });
-    currencyFormats.set(currency, format);
-  }
-  return format.format(value);
+  return cached(
+    currencyFormats,
+    currency,
+    () => new Intl.NumberFormat('en-US', { style: 'currency', currency }),
+  ).format(value);
 }
 
 /**
@@ -47,6 +62,7 @@ export function formatDuration(totalMinutes: number): string {
 
 export type DateStyle = 'short' | 'medium' | 'long';
 
+const dateFormats = new Map<DateStyle, Intl.DateTimeFormat>();
 const dateOptions: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   short: { month: 'short', day: 'numeric' },
   medium: { year: 'numeric', month: 'short', day: 'numeric' },
@@ -62,7 +78,11 @@ export function formatDate(day: string, style: DateStyle = 'medium'): string {
   if (!parts) return day;
   const date = new Date(0);
   date.setUTCFullYear(parts.year, parts.month - 1, parts.day);
-  return new Intl.DateTimeFormat('en-US', { ...dateOptions[style], timeZone: 'UTC' }).format(date);
+  return cached(
+    dateFormats,
+    style,
+    () => new Intl.DateTimeFormat('en-US', { ...dateOptions[style], timeZone: 'UTC' }),
+  ).format(date);
 }
 
 /** Today as `YYYY-MM-DD` in Asia/Seoul, the service time zone of every app. Pass `now` in tests. */
@@ -107,16 +127,17 @@ export function formatRelative(date: Date | string | number, now: Date = new Dat
   return formatDate(serviceToday(moment));
 }
 
+const momentFormat = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Asia/Seoul',
+});
+
 /** A moment with its date and time in Asia/Seoul, "Nov 28, 2026, 3:04 PM"; the full text behind a relative time. */
 export function formatDateTime(date: Date | string | number): string {
   const moment = toMoment(date);
-  if (!moment) return '';
-  return new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'Asia/Seoul',
-  }).format(moment);
+  return moment ? momentFormat.format(moment) : '';
 }

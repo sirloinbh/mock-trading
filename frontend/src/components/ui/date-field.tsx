@@ -42,7 +42,7 @@ type FieldProps = Omit<
 >;
 
 const cell =
-  'flex size-10 cursor-pointer items-center justify-center rounded-md text-body-sm outline-none pointer-coarse:size-12 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 group-aria-selected:bg-primary group-aria-selected:text-primary-foreground aria-[current=date]:font-semibold aria-[current=date]:underline';
+  'flex size-10 cursor-pointer items-center justify-center rounded-md text-body-sm outline-none pointer-coarse:size-12 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 group-aria-selected:bg-primary group-aria-selected:text-primary-foreground aria-[current=date]:font-semibold aria-[current=date]:underline';
 
 function Month({
   value,

@@ -80,7 +80,7 @@ function SearchScopeTabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(scope.value)}
               className={cn(
-                '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-2 border-b-2 px-4 text-body-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12',
+                '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-2 border-b-2 px-4 text-body-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12',
                 selected
                   ? 'border-primary text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground',

@@ -64,6 +64,7 @@ function BlockView({ block, headingStart }: { block: Block; headingStart: number
       const List = block.ordered ? 'ol' : 'ul';
       return (
         <List
+          {...(block.start === undefined ? {} : { start: block.start })}
           className={cn('flex flex-col gap-1 pl-6', block.ordered ? 'list-decimal' : 'list-disc')}
         >
           {block.items.map((item, index) => (
@@ -119,7 +120,7 @@ function InlineView({ nodes }: { nodes: Inline[] }) {
                 href={node.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative cursor-pointer rounded-sm text-primary underline underline-offset-4 outline-none after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="relative cursor-pointer rounded-sm text-primary underline underline-offset-4 outline-none after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring"
               >
                 <InlineView nodes={node.children} />{' '}
                 <span className="sr-only">(opens in a new tab)</span>

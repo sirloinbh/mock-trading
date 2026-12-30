@@ -104,8 +104,8 @@ export const weekdayOf = (day: string) => {
 };
 
 // Today in Asia/Seoul, the service time zone of every app. `en-CA` writes YYYY-MM-DD.
-export const seoulToday = (now = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now);
+const seoulDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' });
+export const seoulToday = (now = new Date()) => seoulDay.format(now);
 
 // `HH:MM` on a 24-hour clock as parts, or null.
 export function parseTime(text: string) {

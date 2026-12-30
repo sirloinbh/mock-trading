@@ -48,7 +48,7 @@ function RecentSearches({
             <button
               type="button"
               onClick={() => onSelect(item)}
-              className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-3 text-left text-body-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12"
+              className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-3 text-left text-body-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12"
             >
               <TimeIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <span className="truncate">{item}</span>

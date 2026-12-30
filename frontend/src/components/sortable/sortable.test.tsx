@@ -220,6 +220,28 @@ test('dragging a grip down reorders live and commits once on release', () => {
   expect(grip('Task a')).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('Escape during a pointer drag cancels it, and moving on or releasing changes nothing (#358)', () => {
+  const onChange = vi.fn();
+  rows({ a: 0, b: 50, c: 100 });
+  render(<List onChange={onChange} />);
+  const move = (clientY: number) =>
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY }));
+    });
+  fireEvent.pointerDown(grip('Task a'), { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
+  move(135);
+  expect(names()).toEqual(['b', 'c', 'a']);
+  key(grip('Task a'), 'Escape');
+  expect(names()).toEqual(['a', 'b', 'c']);
+  expect(status()).toBe('Cancelled, back to Task a, position 1 of 3.');
+  move(140);
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+  expect(names()).toEqual(['a', 'b', 'c']);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
 test('a drag that ends where it started, or is cancelled, changes nothing', () => {
   const onChange = vi.fn();
   rows({ a: 0, b: 50, c: 100 });
@@ -316,4 +338,35 @@ test('dragging into an empty column drops the card there', () => {
   expect(
     (onChange.mock.calls.at(-1)?.[0] as Column<Task>[]).map((c) => c.items.map((t) => t.id)),
   ).toEqual([['a', 'b'], [], ['c']]);
+});
+
+test('every text of the board can be set by the app (#391)', () => {
+  const a = task('a');
+  render(
+    <KanbanBoard
+      columns={[
+        { id: 'todo', title: 'A faire', items: [a] },
+        { id: 'done', title: 'Fini', items: [] },
+      ]}
+      getId={(t) => t.id}
+      getLabel={(t) => t.name}
+      renderCard={(t) => t.name}
+      onChange={() => {}}
+      emptyText="Rien"
+      labels={{
+        help: 'Espace pour prendre',
+        grip: (item) => `Ranger ${item}`,
+        announce: ({ step, item, position, count, column }) =>
+          [step, item, position, count, column].join(' '),
+      }}
+    />,
+  );
+  const button = screen.getByRole('button', { name: 'Ranger Task a' });
+  expect(button).toHaveAccessibleDescription('Espace pour prendre');
+  key(button, ' ');
+  expect(status()).toBe('picked Task a 1 1 A faire');
+  key(button, 'ArrowRight');
+  expect(status()).toBe('moved Task a 1 1 Fini');
+  key(screen.getByRole('button', { name: 'Ranger Task a' }), 'Escape');
+  expect(status()).toBe('cancelled Task a 1 1 A faire');
 });

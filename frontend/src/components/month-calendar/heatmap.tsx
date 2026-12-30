@@ -89,7 +89,7 @@ function Heatmap({
         role="region"
         aria-label={label}
         tabIndex={onSelect ? undefined : 0}
-        className="overflow-x-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="overflow-x-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
       >
         <div ref={grid} className="flex w-max gap-2">
           <div
@@ -141,7 +141,7 @@ function Heatmap({
                           }}
                           className={cn(
                             shade,
-                            'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                            'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
                             picked && 'ring-2 ring-foreground',
                           )}
                         />

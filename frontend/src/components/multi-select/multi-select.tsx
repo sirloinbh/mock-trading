@@ -2,10 +2,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { ConfirmIcon } from '../../lib/icons';
+import { useScrollActiveOption } from '../../lib/use-scroll-active-option';
 import { cn } from '../../lib/utils';
 import { looseText } from '../ui/combobox-filter';
 import { Input } from '../ui/input';
 import { TagChip } from './tag-chip';
+import { useChipFocus } from './use-chip-focus';
 
 // Several choices from a fixed list (Atlas: multi-select). The chosen values show as removable chips; the field filters
 // the list, and picking an option toggles it and keeps the list open so you can pick more. It follows the WAI-ARIA
@@ -43,11 +45,14 @@ function MultiSelect({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const chips = useChipFocus(value, input);
 
   const typed = looseText(query);
   const shown = options.filter((option) => looseText(option).includes(typed));
   const activeIndex = Math.min(active, shown.length - 1);
   const optionId = (i: number) => `${listId}-${i}`;
+  const activeId = open && shown.length > 0 ? optionId(activeIndex) : undefined;
+  const scrollToActive = useScrollActiveOption(activeId);
   const toggle = (option: string) =>
     onValueChange(value.includes(option) ? value.filter((v) => v !== option) : [...value, option]);
 
@@ -67,9 +72,17 @@ function MultiSelect({
   return (
     <div data-slot="multi-select" className={cn('flex flex-col gap-2', className)}>
       {value.length > 0 ? (
-        <ul aria-label="Selected" className="flex flex-wrap gap-2">
-          {value.map((item) => (
-            <TagChip key={item} label={item} disabled={disabled} onRemove={() => toggle(item)} />
+        <ul ref={chips.list} aria-label="Selected" className="flex flex-wrap gap-2">
+          {value.map((item, i) => (
+            <TagChip
+              key={item}
+              label={item}
+              disabled={disabled}
+              onRemove={() => {
+                chips.removing(i);
+                toggle(item);
+              }}
+            />
           ))}
         </ul>
       ) : null}
@@ -83,7 +96,7 @@ function MultiSelect({
           aria-autocomplete="list"
           aria-expanded={open && shown.length > 0}
           aria-controls={listId}
-          aria-activedescendant={open && shown.length > 0 ? optionId(activeIndex) : undefined}
+          aria-activedescendant={activeId}
           disabled={disabled}
           placeholder={placeholder}
           value={query}
@@ -99,6 +112,7 @@ function MultiSelect({
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
               event.preventDefault();
               if (!shown.length) return;
+              scrollToActive();
               const step = event.key === 'ArrowDown' ? 1 : -1;
               setActive(open ? (activeIndex + step + shown.length) % shown.length : activeIndex);
               setOpen(true);
@@ -107,7 +121,13 @@ function MultiSelect({
               event.preventDefault();
               const option = shown[activeIndex];
               if (option !== undefined) toggle(option);
-            } else if (event.key === 'Backspace' && query === '' && value.length > 0) {
+            } else if (
+              // A held key clears the text and stops there.
+              event.key === 'Backspace' &&
+              !event.repeat &&
+              query === '' &&
+              value.length > 0
+            ) {
               onValueChange(value.slice(0, -1));
             }
           }}

@@ -47,7 +47,7 @@ function SearchSuggestions({
               type="button"
               onClick={() => onSelect(suggestion)}
               className={cn(
-                'flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-body-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12',
+                'flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-body-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12',
               )}
             >
               <SearchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

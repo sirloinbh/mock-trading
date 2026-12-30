@@ -19,7 +19,7 @@ function TagChip({
     <li
       data-slot="tag-chip"
       className={cn(
-        'inline-flex min-h-8 items-center gap-1 rounded-full border border-input bg-muted pr-1 pl-3 text-body-sm',
+        'inline-flex min-h-8 items-center gap-1 rounded-full border bg-muted pr-1 pl-3 text-body-sm',
         className,
       )}
     >
@@ -29,7 +29,7 @@ function TagChip({
         disabled={disabled}
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className="flex size-8 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-10"
+        className="flex size-8 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-10"
       >
         <CloseIcon className="size-4" aria-hidden />
       </button>

@@ -1,15 +1,48 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/query/frontend/src/level/
-// The recorded results of one metric on the Level page, so a wrong one can be found and deleted (project-standards #1792).
+// Records a result of one metric, on the Level page and for Lv0 on the setup screen, and lists the recorded ones, so a wrong one
+// can be found and deleted (project-standards #1792, #1793).
 import { useRef, useState } from 'react';
 
 import { levelName } from '../components/goal-level/level-format';
+import { LevelResultEntry } from '../components/goal-level/level-result-entry';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { Notice } from '../components/ui/notice';
 import { formatDate } from '../lib/format';
 import { apiKey, useApiMutation } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
-import { formatValue, LEVEL_PATH, type LevelMetric, type LevelResult, type LevelView } from './level-model';
+import { formatValue, LEVEL_PATH, type LevelMetric, type LevelResult, type LevelView, previewStatus } from './level-model';
+
+type NewResult = { level: number; value: number; date: string };
+
+/** `level` fixes the level and hides the choice. Without it a past level can be completed late (ADR-0032 section 4). */
+export function RecordResult({ view, metric, level }: { view: LevelView; metric: LevelMetric; level?: number }) {
+  const { notice, status, error, clear } = useNotice();
+  const record = useApiMutation<unknown, NewResult>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: metric.id, level: r.level, value: r.value, measuredOn: r.date } }), {
+    invalidate: [apiKey(LEVEL_PATH)],
+    onSuccess: (_, r) => status(`Result saved for ${levelName(r.level)}.`),
+    onError: error,
+  });
+  return (
+    <div className="flex flex-col gap-4">
+      <LevelResultEntry
+        metric={metric.label}
+        level={level ?? view.currentLevel}
+        levels={level === undefined ? view.ladder.slice(0, view.currentLevel + 1) : undefined}
+        unit={metric.unit || 'value'}
+        step={metric.roundingUnit ?? 1}
+        today={view.today}
+        previewStatus={(value, at) => previewStatus(view, metric, at, value)}
+        onSubmit={(result) => {
+          clear();
+          return record.mutateAsync(result);
+        }}
+        busy={record.isPending}
+      />
+      <Notice notice={notice} />
+    </div>
+  );
+}
 
 /** Rows shown before "Show all": a metric measured every week has hundreds of them. */
 const FIRST = 5;

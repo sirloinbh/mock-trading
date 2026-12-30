@@ -139,3 +139,17 @@ test('a quick piece of work never shows the activity indicator (#313)', () => {
   expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
   vi.useRealTimers();
 });
+
+test('the retry text and the one announced while it runs can be set by the app (#391)', () => {
+  render(
+    <LoadFailed
+      message="Echec"
+      retryLabel="Reessayer"
+      pendingLabel="Nouvel essai"
+      pending
+      onRetry={() => {}}
+    />,
+  );
+  expect(screen.getByRole('button', { name: /Reessayer/ })).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: 'Nouvel essai' })).toBeInTheDocument();
+});

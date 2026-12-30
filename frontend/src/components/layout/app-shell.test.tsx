@@ -237,13 +237,14 @@ function Boom(): never {
 
 test('a page that throws shows the error screen inside the frame, and another page clears it (#312)', () => {
   const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const onError = vi.fn();
   render(
     <MemoryRouter initialEntries={['/journal']}>
       <Routes>
         <Route
           path="*"
           element={
-            <AppShell appName="Sample App" nav={nav}>
+            <AppShell appName="Sample App" nav={nav} onError={onError}>
               <Routes>
                 <Route path="/journal" element={<Boom />} />
                 <Route path="/" element={<h1>Overview page</h1>} />
@@ -257,6 +258,11 @@ test('a page that throws shows the error screen inside the frame, and another pa
   const main = screen.getByRole('main');
   expect(within(main).getByRole('alert')).toHaveTextContent('Something went wrong');
   expect(within(main).getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
+  // The app can report the crash (#382).
+  expect(onError).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ message: 'render failed' }),
+    expect.objectContaining({ componentStack: expect.any(String) as string }),
+  );
   // The frame still works: the menu leads to another page, which renders again.
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Overview' }));
   expect(within(main).getByRole('heading', { name: 'Overview page' })).toBeInTheDocument();

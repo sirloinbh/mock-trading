@@ -63,7 +63,7 @@ function VirtualizedList<T>({
       onScroll={(event) => setTop(event.currentTarget.scrollTop)}
       style={{ height }}
       className={cn(
-        'overflow-y-auto rounded-md border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'overflow-y-auto rounded-md border outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
         className,
       )}
       {...props}

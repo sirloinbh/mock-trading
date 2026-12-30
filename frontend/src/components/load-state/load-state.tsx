@@ -65,11 +65,15 @@ function RetryButton({
   onRetry,
   pending = false,
   children = 'Try again',
+  pendingLabel = 'Trying again',
   className,
 }: {
   onRetry: () => void;
   pending?: boolean | undefined;
+  /** The button's text. */
   children?: ReactNode | undefined;
+  /** Announced with the spinner while the retry runs. */
+  pendingLabel?: string | undefined;
   className?: string | undefined;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -97,7 +101,7 @@ function RetryButton({
         if (!pending) onRetry();
       }}
     >
-      {pending && <Spinner size="sm" label="Trying again" />}
+      {pending && <Spinner size="sm" label={pendingLabel} />}
       {/* React inserts the spinner before this element: page translation replaces bare text, so the text cannot be the anchor (#339). */}
       <span hidden />
       {children}
@@ -111,6 +115,7 @@ function LoadFailed({
   onRetry,
   pending,
   retryLabel,
+  pendingLabel,
   className,
 }: {
   message: ReactNode;
@@ -118,6 +123,8 @@ function LoadFailed({
   onRetry?: (() => void) | undefined;
   pending?: boolean | undefined;
   retryLabel?: ReactNode | undefined;
+  /** Announced while the retry runs. */
+  pendingLabel?: string | undefined;
   className?: string | undefined;
 }) {
   return (
@@ -126,7 +133,7 @@ function LoadFailed({
       className={cn(className)}
       action={
         onRetry && (
-          <RetryButton onRetry={onRetry} pending={pending}>
+          <RetryButton onRetry={onRetry} pending={pending} pendingLabel={pendingLabel}>
             {retryLabel}
           </RetryButton>
         )

@@ -29,9 +29,10 @@ export function share(value: number, axisMax: number) {
   return Math.min(1, Math.max(0, value / axisMax));
 }
 
+const valueFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
 /** "1,200" or "12.5"; plain English number formatting regardless of the browser language. */
-export const formatValue = (value: number) =>
-  new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+export const formatValue = (value: number) => valueFormat.format(value);
 
 /** The labels (taken from the first series that has each position) and the series a chart draws. */
 export function resolveSeries({

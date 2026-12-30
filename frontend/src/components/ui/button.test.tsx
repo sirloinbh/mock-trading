@@ -81,4 +81,6 @@ test('a destructive button takes its text color from the destructive-foreground 
   render(<Button variant="destructive">Delete</Button>);
   expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('text-destructive-foreground');
   expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveClass('text-white');
+  // The token pair passes in both modes on its own (#377).
+  expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveClass('dark:bg-destructive/60');
 });

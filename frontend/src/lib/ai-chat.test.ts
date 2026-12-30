@@ -5,6 +5,7 @@ import { aiOrigin, ChatError, type ChatEvent, confirmToolCall, parseEventBlock, 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 function sse(...events: unknown[]) {
@@ -107,4 +108,53 @@ test('confirmToolCall sends the answer and reports an error from the server', as
   await expect(
     confirmToolCall({ origin: base.origin, conversationId: 'c1', callId: 'x', approve: true }),
   ).rejects.toBeInstanceOf(ChatError);
+});
+
+// A connection that never answers, and fails like a real fetch when it is aborted.
+const stalled = (_url: string, init: RequestInit) =>
+  new Promise<Response>((_resolve, reject) => {
+    init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  });
+
+test('confirmToolCall ends with an error when the service does not answer (#381)', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', vi.fn(stalled));
+  const result = expect(
+    confirmToolCall({ origin: base.origin, conversationId: 'c1', callId: 't1', approve: true }),
+  ).rejects.toThrow('The AI service did not answer in time. Try again.');
+  await vi.advanceTimersByTimeAsync(30_000);
+  await result;
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('streamChat ends after a minute of silence; keep-alive comments start the minute again (#381)', async () => {
+  vi.useFakeTimers();
+  let body!: ReadableStreamDefaultController<Uint8Array>;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((_url: string, init: RequestInit) => {
+      const stream = new ReadableStream<Uint8Array>({ start: (c) => void (body = c) });
+      init.signal?.addEventListener('abort', () => body.error(new DOMException('Aborted', 'AbortError')));
+      return Promise.resolve(new Response(stream, { status: 200 }));
+    }),
+  );
+  let ended = false;
+  const turn = streamChat({ ...base, onEvent: () => {} }).finally(() => (ended = true));
+  const result = expect(turn).rejects.toThrow('The AI service stopped answering. Try again.');
+  for (let i = 0; i < 4; i += 1) {
+    await vi.advanceTimersByTimeAsync(50_000);
+    body.enqueue(new TextEncoder().encode(': keep-alive\n\n'));
+  }
+  await vi.advanceTimersByTimeAsync(59_000);
+  expect(ended).toBe(false);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await result;
+});
+
+test('streamChat still says when the caller cancelled it (#381)', async () => {
+  vi.stubGlobal('fetch', vi.fn(stalled));
+  const controller = new AbortController();
+  const turn = streamChat({ ...base, signal: controller.signal, onEvent: () => {} });
+  controller.abort();
+  await expect(turn).rejects.toThrow('The request was cancelled');
 });

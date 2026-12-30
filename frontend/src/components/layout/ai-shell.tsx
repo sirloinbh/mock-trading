@@ -73,7 +73,7 @@ function ChatPanel({
   draft: string;
   setDraft: (value: string) => void;
 }) {
-  const { messages, busy, error, limit, send, answer, reset } = chat;
+  const { messages, busy, error, consentUrl, limit, send, answer, reset } = chat;
   const log = useRef<HTMLDivElement>(null);
   // Follow the newest text, unless the user scrolled up to read an earlier part.
   const following = useRef(true);
@@ -128,6 +128,11 @@ function ChatPanel({
           <p role="alert" className="rounded-md border border-destructive/50 p-2 text-body-sm text-destructive">
             {error}
           </p>
+        ) : null}
+        {consentUrl ? (
+          <Button asChild size="sm" variant="outline" className="self-start">
+            <a href={consentUrl}>Open the consent page</a>
+          </Button>
         ) : null}
       </div>
       <form

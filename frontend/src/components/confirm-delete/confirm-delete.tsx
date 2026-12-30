@@ -15,7 +15,10 @@ function ConfirmDelete<T>({
   onConfirm,
   onClose,
   description,
+  title = (name) => `Delete ${name}?`,
   confirmLabel = 'Delete',
+  cancelLabel,
+  workingLabel,
   returnFocusRef,
 }: {
   item: T | null;
@@ -23,7 +26,12 @@ function ConfirmDelete<T>({
   onConfirm: (item: T) => void | Promise<unknown>;
   onClose: () => void;
   description?: React.ReactNode | undefined;
+  /** The question, from the item's `label`. Default: "Delete Bench press?". */
+  title?: ((name: string) => string) | undefined;
   confirmLabel?: string | undefined;
+  cancelLabel?: string | undefined;
+  /** Announced while `onConfirm` runs. */
+  workingLabel?: string | undefined;
   returnFocusRef?: React.RefObject<HTMLElement | null> | undefined;
 }) {
   // While the dialog fades out the item is already cleared, so keep the last one for the title.
@@ -36,9 +44,11 @@ function ConfirmDelete<T>({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={shown === null ? 'Delete?' : `Delete ${label(shown)}?`}
+      title={shown === null ? '' : title(label(shown))}
       description={description}
       confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel}
+      workingLabel={workingLabel}
       returnFocusRef={returnFocusRef}
       onConfirm={() => (item === null ? undefined : onConfirm(item))}
     />

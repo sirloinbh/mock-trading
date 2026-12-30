@@ -34,7 +34,7 @@ function ContextPills({
               type="button"
               aria-label={`Remove ${item.label}`}
               onClick={item.onRemove}
-              className="relative mr-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-2.5 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="relative mr-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-2.5 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               <CloseIcon aria-hidden className="size-3" />
             </button>

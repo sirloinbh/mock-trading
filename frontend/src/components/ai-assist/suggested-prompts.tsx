@@ -30,7 +30,7 @@ function SuggestedPrompts({
           key={prompt}
           type="button"
           onClick={() => onSelect(prompt)}
-          className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-input bg-background px-4 text-left text-body-sm transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12"
+          className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-input bg-background px-4 text-left text-body-sm transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12"
         >
           {prompt}
         </button>

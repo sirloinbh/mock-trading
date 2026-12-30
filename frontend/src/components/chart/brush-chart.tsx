@@ -160,7 +160,7 @@ function BrushChart({
                   aria-label={`${point.label}: ${point.value === null ? 'no value' : format(point.value)}`}
                   data-index={i}
                   className={cn(
-                    'group relative flex h-full min-w-6 flex-1 touch-pan-x touch-pan-y items-end rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'group relative flex h-full min-w-6 flex-1 touch-pan-x touch-pan-y items-end rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
                     inside && 'bg-accent',
                   )}
                   onPointerDown={(event) => {

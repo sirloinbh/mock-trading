@@ -43,6 +43,6 @@ test('a switch shows a pointer cursor (#1126)', () => {
 
 test('a switch has a data-slot, the shared focus ring and an invalid look (ui-spec)', () => {
   render(<Switch aria-label="Auto" />);
-  expect(screen.getByRole('switch', { name: 'Auto' })).toHaveClass('focus-visible:ring-ring/50', 'aria-invalid:border-destructive');
+  expect(screen.getByRole('switch', { name: 'Auto' })).toHaveClass('focus-visible:ring-ring', 'aria-invalid:border-destructive');
   expect(screen.getByRole('switch', { name: 'Auto' })).toHaveAttribute('data-slot', 'switch');
 });

@@ -62,9 +62,19 @@ test('leaving the field adds the text that was typed', () => {
   expect(out()).toBe('draft');
 });
 
-test('the limit stops new tags and disables the field', () => {
-  render(<Harness initial={['a', 'b']} maxTags={2} />);
-  expect(field()).toBeDisabled();
+test('at the limit the field keeps focus, takes no text and says why (#367)', () => {
+  render(<Harness initial={['a']} maxTags={2} />);
+  const status = screen.getByText('', { selector: '[role="status"]:not(output)' });
+  field().focus();
+  fireEvent.change(field(), { target: { value: 'b' } });
+  fireEvent.keyDown(field(), { key: 'Enter' });
+  expect(field()).toHaveFocus();
+  expect(field()).toHaveAttribute('readonly');
+  expect(status).toHaveTextContent('Limit of 2 tags reached');
+  fireEvent.keyDown(field(), { key: 'Backspace' });
+  expect(out()).toBe('a');
+  expect(field()).not.toHaveAttribute('readonly');
+  expect(status).toBeEmptyDOMElement();
 });
 
 test('the tag list is named and onValueChange gets a new array', () => {
@@ -73,4 +83,25 @@ test('the tag list is named and onValueChange gets a new array', () => {
   expect(screen.getByRole('list', { name: 'Tags' })).toHaveTextContent('x');
   fireEvent.click(screen.getByRole('button', { name: 'Remove x' }));
   expect(onValueChange).toHaveBeenCalledWith([]);
+});
+
+test('removing a chip moves focus to the next chip, then the last one, then the field (#367)', () => {
+  render(<Harness initial={['a', 'b', 'c']} />);
+  const press = (name: string) => {
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+  };
+  press('Remove a');
+  expect(screen.getByRole('button', { name: 'Remove b' })).toHaveFocus();
+  press('Remove c');
+  expect(screen.getByRole('button', { name: 'Remove b' })).toHaveFocus();
+  press('Remove b');
+  expect(field()).toHaveFocus();
+});
+
+test('a held Backspace removes no chip (#367)', () => {
+  render(<Harness initial={['a', 'b']} />);
+  fireEvent.keyDown(field(), { key: 'Backspace', repeat: true });
+  expect(out()).toBe('a|b');
 });

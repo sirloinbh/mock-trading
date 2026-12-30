@@ -17,19 +17,23 @@ export function newIdempotencyKey(): string {
 }
 
 /**
- * Keeps the key of the last request. `keyFor(request)` gives the same key while `request` (any string that identifies
- * the action, such as the path and body) stays the same; call `answered()` when the server answered, success or refusal.
+ * Keeps one key per request until the server answers it. `keyFor(request)` gives the same key while `request` (any string that
+ * identifies the action, such as the path and body) has no answer; call `answered(request)` when the server answered, success or
+ * refusal. Requests that overlap keep their own keys (#365). `answered()` without a request forgets every key, which is only
+ * right when one request runs at a time.
  */
 export function createRetryKeys(newKey: () => string = newIdempotencyKey) {
-  let last: { request: string; key: string } | undefined;
+  const keys = new Map<string, string>();
   return {
     keyFor(request: string) {
-      if (last?.request !== request) last = { request, key: newKey() };
-      return last.key;
+      const key = keys.get(request) ?? newKey();
+      keys.set(request, key);
+      return key;
     },
-    /** The server answered: the next request is a new action. */
-    answered() {
-      last = undefined;
+    /** The server answered this request: sending it again is a new action. */
+    answered(request?: string) {
+      if (request === undefined) keys.clear();
+      else keys.delete(request);
     },
   };
 }

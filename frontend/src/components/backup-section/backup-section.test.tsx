@@ -64,6 +64,8 @@ test('cancelling the confirmation imports nothing', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(onImport).not.toHaveBeenCalled();
+  // The file field is the import button (#374).
+  await waitFor(() => expect(screen.getByLabelText('Import data')).toHaveFocus());
 });
 
 test('the section is named by its title, and the texts can be overridden', () => {

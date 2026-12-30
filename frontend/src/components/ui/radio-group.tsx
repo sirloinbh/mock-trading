@@ -20,7 +20,7 @@ function RadioGroupItem({ className, ...props }: ComponentProps<typeof RadioGrou
     <RadioGroupPrimitive.Item
       data-slot="radio-group-item"
       className={cn(
-        'peer relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary dark:bg-input/30',
+        'peer relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive data-[state=checked]:border-primary dark:bg-foreground/5',
         "after:absolute after:-inset-[15px] after:content-['']",
         className,
       )}
@@ -65,7 +65,7 @@ function RadioCard({
     <label
       data-slot="radio-card"
       className={cn(
-        'flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-border p-4 text-body-sm transition-colors hover:bg-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted-foreground has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:ring-1 has-[[data-state=checked]]:ring-primary',
+        'flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-border p-4 text-body-sm transition-colors hover:bg-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted-foreground has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:ring-1 has-[[data-state=checked]]:ring-primary',
         className,
       )}
     >

@@ -32,5 +32,16 @@ test('a different request gets a new key', () => {
   const keys = createRetryKeys(() => `key-${++count}`);
   expect(keys.keyFor('POST /meals {a}')).toBe('key-1');
   expect(keys.keyFor('POST /meals {b}')).toBe('key-2');
+  // The first one has no answer yet, so sending it again is still a retry (#365).
+  expect(keys.keyFor('POST /meals {a}')).toBe('key-1');
+});
+
+test('requests that overlap keep their own keys until each is answered (#365)', () => {
+  let count = 0;
+  const keys = createRetryKeys(() => `key-${++count}`);
+  keys.keyFor('POST /meals {a}');
+  keys.keyFor('POST /meals {b}');
+  keys.answered('POST /meals {a}');
+  expect(keys.keyFor('POST /meals {b}')).toBe('key-2');
   expect(keys.keyFor('POST /meals {a}')).toBe('key-3');
 });

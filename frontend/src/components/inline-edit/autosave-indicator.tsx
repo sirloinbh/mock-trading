@@ -8,15 +8,24 @@ import { Spinner } from '../ui/spinner';
 // `onRetry` adds a Retry button. The words carry the state; the spinner is only decoration.
 
 type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+type AutosaveLabels = {
+  saving?: string | undefined;
+  saved?: string | undefined;
+  error?: string | undefined;
+  retry?: string | undefined;
+};
 
 function AutosaveIndicator({
   status,
   onRetry,
+  labels = {},
   className,
 }: {
   status: AutosaveStatus;
   /** Shown after an error. */
   onRetry?: (() => void) | undefined;
+  /** Other words for the states, for an app in another language. A text left out stays English. */
+  labels?: AutosaveLabels | undefined;
   className?: string | undefined;
 }) {
   return (
@@ -34,16 +43,16 @@ function AutosaveIndicator({
       {status === 'saving' ? (
         <>
           <Spinner size="sm" label="" role="presentation" aria-hidden />
-          <span>Saving</span>
+          <span>{labels.saving ?? 'Saving'}</span>
         </>
       ) : null}
-      {status === 'saved' ? <span>Saved</span> : null}
+      {status === 'saved' ? <span>{labels.saved ?? 'Saved'}</span> : null}
       {status === 'error' ? (
         <>
-          <span>Could not save</span>
+          <span>{labels.error ?? 'Could not save'}</span>
           {onRetry ? (
             <Button type="button" variant="link" size="sm" onClick={onRetry}>
-              Retry
+              {labels.retry ?? 'Retry'}
             </Button>
           ) : null}
         </>
@@ -53,4 +62,4 @@ function AutosaveIndicator({
 }
 
 export { AutosaveIndicator };
-export type { AutosaveStatus };
+export type { AutosaveLabels, AutosaveStatus };

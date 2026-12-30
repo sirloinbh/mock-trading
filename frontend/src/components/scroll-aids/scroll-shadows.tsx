@@ -56,7 +56,7 @@ function ScrollShadows({
         data-edge-start={edges.start || undefined}
         data-edge-end={edges.end || undefined}
         className={cn(
-          'h-full w-full rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+          'h-full w-full rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
           horizontal ? 'overflow-x-auto' : 'overflow-y-auto',
         )}
         {...props}

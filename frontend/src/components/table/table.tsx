@@ -26,7 +26,7 @@ function Table({
       tabIndex={0}
       data-slot="table-wrapper"
       className={cn(
-        'relative w-full overflow-x-auto rounded-md border border-border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'relative w-full overflow-x-auto rounded-md border border-border outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
         wrapperClassName,
       )}
     >

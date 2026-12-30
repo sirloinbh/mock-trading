@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/backup-section/
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { cn } from '../../lib/utils';
 import { downloadBlob } from '../file-field/download-blob';
@@ -48,6 +48,7 @@ function BackupSection({
   className?: string | undefined;
 }) {
   const [file, setFile] = useState<File | null>(null);
+  const importField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const message = (error: unknown) =>
@@ -96,7 +97,7 @@ function BackupSection({
         >
           {exportLabel}
         </Button>
-        <FileField accept={accept} onFiles={(files) => setFile(files[0] ?? null)}>
+        <FileField ref={importField} accept={accept} onFiles={(files) => setFile(files[0] ?? null)}>
           {importLabel}
         </FileField>
       </div>
@@ -115,6 +116,7 @@ function BackupSection({
         description={confirmDescription}
         confirmLabel={confirmLabel}
         onConfirm={importFile}
+        returnFocusRef={importField}
       />
     </section>
   );

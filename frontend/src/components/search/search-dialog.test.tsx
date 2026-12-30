@@ -229,9 +229,12 @@ test('recent searches are saved when a result is opened, shown while the box is 
   const recent = screen.getByRole('region', { name: 'Recent searches' });
   fireEvent.click(screen.getByRole('button', { name: 'journal' }));
   expect(searchBox()).toHaveValue('journal');
+  expect(searchBox()).toHaveFocus();
   expect(screen.queryByRole('region', { name: 'Recent searches' })).toBeNull();
   fireEvent.change(searchBox(), { target: { value: '' } });
+  screen.getByRole('button', { name: 'Remove journal' }).focus();
   fireEvent.click(screen.getByRole('button', { name: 'Remove journal' }));
+  expect(searchBox()).toHaveFocus();
   expect(window.localStorage.getItem('test:search')).toBe('[]');
   expect(recent).toBeDefined();
 });
@@ -391,4 +394,22 @@ test('with useUnsavedChanges, staying returns focus to the edited field and leav
   chooseJournal();
   fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/journal'));
+});
+
+test('the arrow keys keep the highlighted option in view, the pointer does not scroll (#372)', () => {
+  // jsdom has no scrollIntoView (#372).
+  const scroll = vi.fn<(this: Element, options: unknown) => void>();
+  Element.prototype.scrollIntoView = scroll;
+  renderShell();
+  openSearch();
+  fireEvent.change(searchBox(), { target: { value: 'o' } });
+  for (const option of screen.getAllByRole('option')) {
+    fireEvent.mouseEnter(option);
+    fireEvent.mouseMove(option);
+  }
+  expect(scroll).not.toHaveBeenCalled();
+  fireEvent.keyDown(searchBox(), { key: 'ArrowDown' });
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+  const active = searchBox().getAttribute('aria-activedescendant');
+  expect(scroll.mock.contexts[0]?.id).toBe(active);
 });

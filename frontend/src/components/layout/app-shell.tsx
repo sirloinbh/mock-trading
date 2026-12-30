@@ -36,7 +36,7 @@ import { ThemeToggle } from './theme-toggle';
 export type { NavItem };
 
 const MENU_ITEM =
-  'flex min-h-10 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-12 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50';
+  'flex min-h-10 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-12 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring';
 
 /** Whether the app has an app switcher or a theme choice at all. */
 const HAS_APPS = APPS.length >= 2;
@@ -157,6 +157,7 @@ function AppShell({
   searchHighlight,
   searchRecentKey,
   guardNavigation,
+  onError,
   navigation = 'sidebar',
   actions,
   footer,
@@ -177,6 +178,8 @@ function AppShell({
    * Pass `guard` from `useUnsavedChanges` while a form has unsaved changes (#404).
    */
   guardNavigation?: ((leave: () => void) => void) | undefined;
+  /** Called when a page throws while it renders, for example to send the error to the app's log. The error screen shows either way (#382). */
+  onError?: React.ComponentProps<typeof AppErrorBoundary>['onError'];
   /**
    * `sidebar` (default): the sidebar from md, a menu sheet below it. `adaptive`: a bottom tab bar under md (768px), a
    * navigation rail from md up to xl (1280px) and the sidebar from xl; the menu sheet is the bar's "More" tab.
@@ -259,7 +262,7 @@ function AppShell({
             to="/"
             aria-label={appName}
             title={appName}
-            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center pointer-coarse:min-h-12 pointer-coarse:min-w-12 max-[359px]:min-w-0 rounded-md px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center pointer-coarse:min-h-12 pointer-coarse:min-w-12 max-[359px]:min-w-0 rounded-md px-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           >
             <CurrentAppIcon className={ICON_SIZE.feature} aria-hidden />
           </Link>
@@ -325,7 +328,7 @@ function AppShell({
             className="mx-auto w-full max-w-[var(--content-max)] flex-1 px-[max(var(--page-x),env(safe-area-inset-left))] py-6 outline-none"
           >
             {/* A page that throws shows the error screen inside the frame; another page clears it (#312). */}
-            <AppErrorBoundary resetKey={pathname}>{children}</AppErrorBoundary>
+            <AppErrorBoundary resetKey={pathname} onError={onError}>{children}</AppErrorBoundary>
           </main>
           <footer
             className={cn(
@@ -342,7 +345,7 @@ function AppShell({
         <BottomTabBar
           label="Main menu"
           items={nav}
-          more={{ onClick: openMenu, icon: MoreIcon }}
+          more={{ onClick: openMenu, icon: MoreIcon, active: menuOpen || undefined }}
           className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] md:hidden"
         />
       ) : null}

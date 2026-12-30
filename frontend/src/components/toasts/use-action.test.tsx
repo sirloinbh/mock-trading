@@ -32,7 +32,7 @@ function SaveButton({
   task,
   messages,
 }: {
-  task: () => Promise<unknown>;
+  task: (key: string) => Promise<unknown>;
   messages: ActionMessages<unknown>;
 }) {
   const { busy, run } = useAction();
@@ -93,6 +93,28 @@ test('a failed action shows the summary with the server reason, and Try again ru
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Entry saved')).toBeInTheDocument();
   expect(task).toHaveBeenCalledTimes(2);
+});
+
+test('Try again gives the task the same key, and a new press gives a new one (#365)', async () => {
+  const task = vi
+    .fn<(key: string) => Promise<string>>()
+    .mockRejectedValueOnce(new RequestError('The request timed out', 0))
+    .mockResolvedValue('ok');
+  render(
+    <>
+      <Toaster />
+      <SaveButton task={task} messages={{ success: 'Entry saved' }} />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  await screen.findByText('Entry saved');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(task).toHaveBeenCalledTimes(3));
+  const [first, retry, next] = task.mock.calls.map(([key]) => key);
+  expect(first).toBeTruthy();
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
 });
 
 test('without an error summary the reason is the message, and retry can be turned off (#314)', async () => {

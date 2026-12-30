@@ -3,13 +3,14 @@
 // date and month pickers. One source, so a change to the border, shadow or layer reaches all of them.
 // The layer is a token (`--z-popover`), above dialogs' content so a menu inside a dialog is visible.
 
+// `!` because `data-[state=open]:animate-in` is the more specific rule and wins over a plain `motion-reduce:animate-none` (#449).
 const motion =
-  'data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95';
+  'data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none!';
 
 /** A panel with room to hold content: popover, hover card, picker panels. */
 export const popupClass = 'z-[var(--z-popover)] rounded-md border bg-popover p-3 text-popover-foreground shadow-md outline-none';
 
-/** The popup panel with the open and close motion (it stops under reduced motion through the global rule). */
+/** The popup panel with the open and close motion (none under reduced motion). */
 export const popupMotionClass = `${popupClass} ${motion}`;
 
 /** A short label on a dark chip; it carries no controls. */

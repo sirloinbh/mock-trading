@@ -70,3 +70,22 @@ test('This month and Clear work, and Clear is hidden when required', () => {
   open();
   expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
 });
+
+test('a range that ended years ago opens on its last year, and the years can be walked (#359)', () => {
+  render(<Harness min="2020-04" max="2023-10" />);
+  open();
+  expect(screen.getByRole('group', { name: 'Months of 2023' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Next year' })).toBeDisabled();
+  for (let i = 0; i < 3; i += 1) fireEvent.click(screen.getByRole('button', { name: 'Previous year' }));
+  expect(screen.getByRole('button', { name: 'Previous year' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Next year' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'May' }));
+  expect(screen.getByLabelText('Month')).toHaveValue('2020-05');
+});
+
+test('a range that starts years ahead opens on its first year, also from a value outside it (#359)', () => {
+  render(<Harness initial="2025-01" min="2030-02" />);
+  open();
+  expect(screen.getByRole('group', { name: 'Months of 2030' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Previous year' })).toBeDisabled();
+});
