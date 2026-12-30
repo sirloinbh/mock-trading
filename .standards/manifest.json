@@ -1,5 +1,5 @@
 {
-  "centralSha": "087d84cadd40ba0d374b31425c114ca376afb014",
+  "centralSha": "bd71f183b59f72078c49c7f94bb42019ca70b70d",
   "profile": "app",
   "project": "mock-trading",
   "files": {
@@ -145,17 +145,17 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "40a8500bce00b4f7bc6252691c4a3238c70d92de3e4c84d4e33ce7c9a143f5bb",
+      "sha256": "0b4bc0b6b923e01d8d2c0f4c82b0d6d950aa4025b596dc9de57f012d5de26d9a",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".github/workflows/dependabot-auto-merge.yml": {
       "mode": "full",
-      "sha256": "2b45685a99e6056f5492f2b0ce30bdec388685b62a7ff441e44bd07faaffd61f",
+      "sha256": "669569e924f13859417557aba6494e133a0870a042e643cb222116c9564f0163",
       "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".github/workflows/screenshots.yml": {
       "mode": "full",
-      "sha256": "8b65308189e75ce35921783d83618808dbd8fdd8db3cc77d1866421f645002f5",
+      "sha256": "764ba2b113c5362a4581bb72af834e2159ccf4d4ba1512640b9542667e6d6af9",
       "source": "templates/screenshots/.github/workflows/screenshots.yml.tmpl"
     },
     ".gitignore": {
@@ -285,7 +285,7 @@
     },
     "AGENTS.md": {
       "mode": "full",
-      "sha256": "1b6ad3e570eb6bc5f1e33ebdf6adaf9a094e1bc7ee4f20f61f9da49207f93897",
+      "sha256": "d2dd18f5a8f6b4c5db31c41cfdd15d54c57dc3a955d4ab15820aeb929e1f1125",
       "source": "templates/app/AGENTS.md.tmpl"
     },
     "backend/.gitignore": {
@@ -346,7 +346,7 @@
     },
     "backend/src/standard/http.ts": {
       "mode": "full",
-      "sha256": "6332509e675a7f26ddf2bb37d8b46818849cfad7e16683f6025f61015a853f04",
+      "sha256": "d9366b0a9fab044653811f04ee1add1f290505764cf27590406a643e32159cce",
       "source": "templates/app/backend/src/standard/http.ts"
     },
     "backend/src/standard/jobs.ts": {
@@ -361,8 +361,13 @@
     },
     "backend/src/standard/level.ts": {
       "mode": "full",
-      "sha256": "e451ff2f9536bf0948b4cabd9dd9eabd298a308dc4be527b4ab602633f2c4353",
+      "sha256": "698b6e8039c86fddafb4b6d8d667439b09e7d4b610f35cabeaa0310db81d098a",
       "source": "templates/app/backend/src/standard/level.ts"
+    },
+    "backend/src/standard/me-summary-operations.ts": {
+      "mode": "full",
+      "sha256": "1f8cfed79fbe04fff59c2ad663fe7d49ae25a6b594750104c637500b4f32817e",
+      "source": "templates/me-summary/backend/src/standard/me-summary-operations.ts"
     },
     "backend/src/standard/me-summary.ts": {
       "mode": "full",
@@ -404,6 +409,11 @@
       "sha256": "520dcc7a1f0039583cd76d6cc1833d7fea4333c4518fb7d00d26871ddcc7f6b9",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
+    "backend/src/standard/user-settings-operations.ts": {
+      "mode": "full",
+      "sha256": "96fd1440de5261ef022da2b0bceb26b071a2f5897f5d874f9bea267f6086cb68",
+      "source": "templates/user-settings/backend/src/standard/user-settings-operations.ts"
+    },
     "backend/src/standard/user-settings.ts": {
       "mode": "full",
       "sha256": "a9a2bbcc02cb87b8958dada5cdde29e3585ac522ae1949a4cd7abb7a1d1d471b",
@@ -416,7 +426,7 @@
     },
     "backend/test/standard-level.test.ts": {
       "mode": "full",
-      "sha256": "6039eb15388058563a56ab1a4e54c76e7ce8184149532a7ddc34efd076315a26",
+      "sha256": "02ab1b818cb0ac45d8ea584175a562d5875f40b6e7733a508523b0d9fbdf9ecf",
       "source": "templates/app/backend/test/standard-level.test.ts"
     },
     "backend/test/standard-migrations.test.ts": {
@@ -650,7 +660,7 @@
     },
     "frontend/public/sw.js": {
       "mode": "full",
-      "sha256": "f21299e1b65d15b6f4faeca257eaf9ef20ce4df8a87d35c49ea9916769a2e0d0",
+      "sha256": "b40323fa9a632eed25dc2b3dc754ad186371f7f90c6469b309999fb7e39c45f5",
       "source": "templates/app/frontend/public/sw.js.tmpl"
     },
     "frontend/public/theme-init.js": {
@@ -2315,12 +2325,12 @@
     },
     "frontend/src/level/level-page.test.tsx": {
       "mode": "full",
-      "sha256": "c709417c0e8af2e260d1673466c265560251cc3ec6bbb51fe7b10e30873e05dc",
+      "sha256": "f394d3c2d6b3460c902124c794b477d804f92b69b1775673b4f118c96cb36f2d",
       "source": "templates/query/frontend/src/level/level-page.test.tsx"
     },
     "frontend/src/level/level-page.tsx": {
       "mode": "full",
-      "sha256": "344cb1a1d83320667e1edea83ae9c97c355d6d03752878b11c243b7e47bad7a2",
+      "sha256": "06851a1a6666c69dd5f50a2f1d99d121dd09042d5991d3c5c22f3094274df389",
       "source": "templates/query/frontend/src/level/level-page.tsx"
     },
     "frontend/src/level/level-results.tsx": {

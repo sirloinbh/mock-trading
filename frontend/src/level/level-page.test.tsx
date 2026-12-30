@@ -68,6 +68,7 @@ function renderPage(fetch: ReturnType<typeof vi.fn>) {
 afterEach(async () => {
   cleanup();
   focusManager.setFocused(undefined);
+  window.history.replaceState(null, '', '/');
   await new Promise((resolve) => setTimeout(resolve, 0));
   vi.unstubAllGlobals();
 });
@@ -533,4 +534,23 @@ test('another metric replaces the entry form and the result list of the first on
   expect(await screen.findByRole('form', { name: 'Record a result of Run' })).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Record a result of Lift total' })).toBeNull();
   expect(screen.getAllByRole('heading', { name: 'Recorded results' })).toHaveLength(1);
+});
+
+test('a link to a level scrolls to it and focuses it once the ladder is shown (#1798)', async () => {
+  const scrolled: string[] = [];
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.id);
+  };
+  try {
+    window.history.replaceState(null, '', '/level#lv3');
+    const client = renderPage(vi.fn((_url: string) => Promise.resolve(json(fixed))));
+    await waitFor(() => expect(document.activeElement?.id).toBe('lv3'));
+    expect(scrolled).toEqual(['lv3']);
+    await client.refetchQueries();
+    expect(scrolled).toEqual(['lv3']);
+  } finally {
+    if (original) Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+    else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  }
 });

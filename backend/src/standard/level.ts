@@ -193,6 +193,66 @@ export type LevelView = {
   links: LevelLink[];
 };
 
+// What the routes send, for the API document and `expectResponse` (#1926). `satisfies` keeps each schema equal to the type.
+// The list limits are those of the input schemas (20 metrics, 200 items) and of a Level table in a backup.
+const MAX_ROWS = 100_000;
+const status = z.enum(['over', 'met', 'partial', 'missed']).nullable();
+const planItem = z.object({ key: z.string(), title: z.string(), level: z.int() });
+const metricAnswer = z.object({
+  id: z.int(),
+  key: z.string(),
+  label: z.string(),
+  kind: z.enum(['curve', 'hold', 'milestone']),
+  direction: z.enum(['up', 'down']),
+  unit: z.string(),
+  roundingUnit: z.number().nullable(),
+  curve: z.enum(['log', 'linear', 'exponential', 'geometric', 'table']).nullable(),
+  baseline: z.number().nullable(),
+  final: z.number().nullable(),
+  table: z.array(z.number()).max(LAST_LEVEL + 1).nullable(),
+  bandMin: z.number().nullable(),
+  bandMax: z.number().nullable(),
+  items: z.array(planItem).max(200),
+}) satisfies z.ZodType<LevelMetric>;
+const metricAtLevel = z.object({ metricId: z.int(), target: z.number().nullable(), actual: z.number().nullable(), rate: z.number().nullable(), status, measuredOn: z.string().nullable() });
+
+export const levelViewAnswer = z.object({
+  today: z.string(),
+  fixed: z.boolean(),
+  fixedOn: z.string().nullable(),
+  lv0Start: z.string(),
+  lv1Start: z.string(),
+  currentLevel: z.int(),
+  version: z.int(),
+  metrics: z.array(metricAnswer).max(20),
+  plan: z.array(z.object({ metricId: z.int(), level: z.int(), start: z.string(), end: z.string(), target: z.number().nullable(), items: z.array(planItem).max(200) })).max(20 * (LAST_LEVEL + 1)),
+  results: z.array(z.object({ id: z.int(), metricId: z.int(), level: z.int(), value: z.number(), itemKey: z.string().nullable(), measuredOn: z.string() })).max(MAX_ROWS),
+  ladder: z.array(z.object({ level: z.int(), start: z.string(), end: z.string(), rate: z.number().nullable(), status, late: z.boolean(), metrics: z.array(metricAtLevel).max(20) })).max(LAST_LEVEL + 1),
+  revisions: z
+    .array(
+      z.object({ id: z.int(), version: z.int(), metricId: z.int().nullable(), level: z.int().nullable(), field: z.string(), from: z.string(), to: z.string(), reason: z.string(), date: z.string() }),
+    )
+    .max(MAX_ROWS),
+  subGoals: z
+    .array(
+      z.object({
+        id: z.int(),
+        level: z.int(),
+        block: z.int().nullable(),
+        title: z.string(),
+        startDate: z.string(),
+        deadline: z.string(),
+        metricId: z.int().nullable(),
+        target: z.number().nullable(),
+        actual: z.number().nullable(),
+        done: z.boolean(),
+        status,
+      }),
+    )
+    .max(MAX_ROWS),
+  links: z.array(z.object({ id: z.int(), level: z.int(), targetProject: z.string(), targetLevel: z.int(), kind: z.enum(['prerequisite', 'related']), label: z.string() })).max(MAX_ROWS),
+}) satisfies z.ZodType<LevelView>;
+
 /** The level whose dates contain `today`: 0 before Lv1 starts, 11 after the last level ends. */
 export function currentLevelOf(dates: { level: number; start: string; end: string }[], today: string) {
   const found = dates.find((d) => d.start <= today && today < d.end);
@@ -463,7 +523,7 @@ async function metricById(db: Db, id: number) {
 export const LEVEL_TABLES = ['goal_settings', 'goal_metrics', 'level_plans', 'level_results', 'plan_revisions', 'sub_goals', 'goal_links'] as const;
 export type LevelTable = (typeof LEVEL_TABLES)[number];
 
-const backupRows = z.array(z.record(z.string(), z.unknown()), { error: 'Each Level table in the backup is a list of rows.' }).max(100_000, 'A Level table in the backup has too many rows.');
+const backupRows = z.array(z.record(z.string(), z.unknown()), { error: 'Each Level table in the backup is a list of rows.' }).max(MAX_ROWS, 'A Level table in the backup has too many rows.');
 
 /** The `level` section of an app backup. Postgres checks every value again on restore. */
 export const levelBackup = z.object(
@@ -547,19 +607,23 @@ async function matchMetrics(db: Db, input: z.output<typeof levelSetupInput>): Pr
 
 // ---- Routes ---------------------------------------------------------------------------------------------------------
 
+const view: Operation['response'] = ['LevelView', levelViewAnswer];
+const created: Operation['response'] = ['LevelCreated', z.object({ id: z.int() })];
+const done: Operation['response'] = ['LevelDone', z.object({ ok: z.literal(true) })];
+
 export const levelOperations: Record<string, Operation> = {
-  'GET /api/level': { summary: 'The goal, its metrics, the current plan, results, ladder with computed status, plan changes, sub-goals and links', status: [200] },
-  'PUT /api/level/setup': { summary: 'Save the Lv0 setup (dates and metrics) while the plan is not fixed', body: ['LevelSetup', levelSetupInput], status: [200, 400, 409] },
-  'POST /api/level/plan': { summary: 'Fix the plan: version 1 from the Lv0 setup', status: [200, 400, 409] },
-  'POST /api/level/results': { summary: 'Record an actual value of a metric at a level → 201', body: ['LevelResult', levelResultInput], status: [201, 400, 404] },
-  'DELETE /api/level/results/:id': { summary: 'Delete a recorded result', status: [200, 404] },
-  'POST /api/level/targets': { summary: 'Change one target with a reason: a new plan version', body: ['LevelTarget', levelTargetInput], status: [200, 400, 404, 409] },
-  'POST /api/level/replan': { summary: 'Re-plan a metric from its latest result: a new plan version', body: ['LevelReplan', levelReplanInput], status: [200, 400, 404, 409] },
-  'POST /api/level/sub-goals': { summary: 'Add a sub-goal → 201', body: ['LevelSubGoal', levelSubGoalInput], status: [201, 400] },
-  'PUT /api/level/sub-goals/:id': { summary: 'Update a sub-goal', body: ['LevelSubGoal', levelSubGoalInput], status: [200, 400, 404] },
-  'DELETE /api/level/sub-goals/:id': { summary: 'Delete a sub-goal', status: [200, 404] },
-  'POST /api/level/links': { summary: 'Link a level to a level of this or another app → 201', body: ['LevelLink', levelLinkInput], status: [201, 400, 409] },
-  'DELETE /api/level/links/:id': { summary: 'Delete a link', status: [200, 404] },
+  'GET /api/level': { summary: 'The goal, its metrics, the current plan, results, ladder with computed status, plan changes, sub-goals and links', response: view, status: [200] },
+  'PUT /api/level/setup': { summary: 'Save the Lv0 setup (dates and metrics) while the plan is not fixed', body: ['LevelSetup', levelSetupInput], response: view, status: [200, 400, 409] },
+  'POST /api/level/plan': { summary: 'Fix the plan: version 1 from the Lv0 setup', response: view, status: [200, 400, 409] },
+  'POST /api/level/results': { summary: 'Record an actual value of a metric at a level → 201', body: ['LevelResult', levelResultInput], response: created, status: [201, 400, 404] },
+  'DELETE /api/level/results/:id': { summary: 'Delete a recorded result', response: done, status: [200, 404] },
+  'POST /api/level/targets': { summary: 'Change one target with a reason: a new plan version', body: ['LevelTarget', levelTargetInput], response: view, status: [200, 400, 404, 409] },
+  'POST /api/level/replan': { summary: 'Re-plan a metric from its latest result: a new plan version', body: ['LevelReplan', levelReplanInput], response: view, status: [200, 400, 404, 409] },
+  'POST /api/level/sub-goals': { summary: 'Add a sub-goal → 201', body: ['LevelSubGoal', levelSubGoalInput], response: created, status: [201, 400] },
+  'PUT /api/level/sub-goals/:id': { summary: 'Update a sub-goal', body: ['LevelSubGoal', levelSubGoalInput], response: done, status: [200, 400, 404] },
+  'DELETE /api/level/sub-goals/:id': { summary: 'Delete a sub-goal', response: done, status: [200, 404] },
+  'POST /api/level/links': { summary: 'Link a level to a level of this or another app → 201', body: ['LevelLink', levelLinkInput], response: created, status: [201, 400, 409] },
+  'DELETE /api/level/links/:id': { summary: 'Delete a link', response: done, status: [200, 404] },
 };
 
 /** Registers the Level menu routes. Call it in createApp after express.json and the sign-in middleware. */

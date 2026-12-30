@@ -4,7 +4,7 @@
 //
 //   <Route path="/level" element={<LevelPage goal="Strength and running" />} />
 import { levelBlocks } from '@sirloinbh/goal-levels';
-import { type FormEvent, Fragment, useState } from 'react';
+import { type FormEvent, Fragment, useEffect, useState } from 'react';
 
 import { BusyButton } from '../components/busy-button/busy-button';
 import { LevelCard } from '../components/goal-level/level-card';
@@ -385,7 +385,23 @@ function Links({ view }: { view: LevelView }) {
   );
 }
 
+/**
+ * A link from another app ends in `#lv<n>` (linkHref). The browser looks for that item before the levels are loaded, so the page
+ * goes there itself once the ladder is on the screen (#1798). Only on arrival: a later refresh does not move the page.
+ */
+function useLinkedLevel() {
+  useEffect(() => {
+    const id = /^#(lv\d+)$/.exec(window.location.hash)?.[1];
+    const item = id ? document.getElementById(id) : null;
+    if (!item) return;
+    item.tabIndex = -1;
+    item.scrollIntoView();
+    item.focus({ preventScroll: true });
+  }, []);
+}
+
 function Overview({ view, goal }: { view: LevelView; goal: string }) {
+  useLinkedLevel();
   const [metricKey, setMetricKey] = useState(view.metrics[0]?.key ?? '');
   const metric = view.metrics.find((m) => m.key === metricKey) ?? view.metrics[0];
   const current = view.ladder[view.currentLevel];

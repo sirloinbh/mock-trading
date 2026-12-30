@@ -169,7 +169,7 @@ function zodIssues(error: ErrorFields) {
 }
 
 // PostgreSQL errors (SQLSTATE) caused by what the client sent: a 400 with a short message that never repeats the
-// database's own text (#673). 23505 (duplicate) is a 409 and 22021 (NUL) has its own message below.
+// database's own text (#673). 23505 (duplicate) is a 409; 22021 and 22P05 (NUL) have their own message below.
 const PG_INPUT_ERRORS: Record<string, string> = {
   '23503': 'A related item does not exist or is still in use',
   '23514': 'Input is not allowed',
@@ -210,8 +210,9 @@ function handleError(err: unknown, res: Response, next: NextFunction, withFields
     sendError(res, error.status, 'Cannot process the request');
     return;
   }
-  // PostgreSQL text cannot hold a NUL character. That is the client's input, not a server fault.
-  if (error.code === '22021') {
+  // PostgreSQL text cannot hold a NUL character: 22021 for a text value, 22P05 for a \u0000 escape inside JSON cast to jsonb
+  // (#1824). That is the client's input, not a server fault.
+  if (error.code === '22021' || error.code === '22P05') {
     sendError(res, 400, 'Input contains a character that is not allowed (NUL)');
     return;
   }

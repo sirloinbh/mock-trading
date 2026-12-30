@@ -25,7 +25,7 @@ Answering questions, giving recommendations, and read-only investigation do not 
 - Dates use `YYYY-MM-DD`, and the service time zone is `Asia/Seoul`.
 - Do not commit `.env`, auth tokens, real backups, or Terraform state, and do not record them in docs, PRs, or logs.
 - Do not overwrite user changes. Stage only the files you need, by name.
-- **Install or remove npm packages only after the user reconfirms, and prefer `--ignore-scripts`.** `npm ci` (installs from the lockfile), `npm run <script>`, `npm ls`, and `npm view` are allowed.
+- **Install npm packages only with install scripts off and an exact version.** `npm ci` and `npm install --ignore-scripts` (lockfile only), `npm run <script>`, `npm ls`, and `npm view` are allowed. Add a package or change its version with `npm install --ignore-scripts --save-exact <package>@<version>`, only after the checks of the [dependency policy](https://github.com/sirloinbh/project-standards/blob/main/docs/dependency-policy.md) (exact version, at least 14 days old, no install scripts, official publisher), and record them in the issue; a package outside what the user already approved needs the user's approval there. Removing or updating packages (`npm uninstall`, `npm update`) and `npx`, `npm exec`, pnpm, yarn or bun need the user's reconfirmation.
 - Do GitHub remote work with the `scripts/gh-project.ps1` wrapper for the personal account `sirloinbh`. Do not make remote changes with the default work account `gh`.
 - This repository is the only source and the only deploy repository (ADR-0022): do not push directly to `main`; it changes only through PRs. AWS infrastructure is managed in the shared repo `sirloinbh/shared-aws-infrastructure`.
 
