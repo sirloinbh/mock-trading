@@ -6,8 +6,9 @@ import { Button } from '../ui/button';
 
 // A request to run a tool that changes data (Atlas: tool-approval). It says which tool and app, shows what will change
 // as a list of label and value rows (`changes`), and asks Allow or Refuse. The decision is final: after it the buttons
-// give way to a line with the outcome. Focus moves to Allow when the request appears, so a keyboard user can answer at
-// once; Escape is not a shortcut for either answer. Read-only tools do not need approval; show them as an AgentStep.
+// give way to a line with the outcome. Focus moves to Allow when the request appears, or to Refuse for a `destructive` one, so
+// a stray key press cannot approve a permanent change. While the person types in a field, focus stays there and the request is
+// announced instead (#373). Escape is not a shortcut for either answer. Read-only tools do not need approval; show them as an AgentStep.
 type ToolApprovalChange = { label: string; value: React.ReactNode };
 
 type ToolApprovalProps = Omit<React.ComponentProps<'section'>, 'children' | 'title'> & {
@@ -43,9 +44,15 @@ function ToolApproval({
   ...props
 }: ToolApprovalProps) {
   const headingId = React.useId();
-  const allow = React.useRef<HTMLButtonElement>(null);
+  const first = React.useRef<HTMLButtonElement>(null);
+  const [typing, setTyping] = React.useState(false);
   React.useEffect(() => {
-    if (autoFocus && status === 'waiting') allow.current?.focus();
+    if (!autoFocus || status !== 'waiting') return;
+    const busy = document.activeElement?.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    );
+    setTyping(Boolean(busy));
+    if (!busy) first.current?.focus();
   }, [autoFocus, status]);
   return (
     <section
@@ -76,17 +83,27 @@ function ToolApproval({
           ))}
         </dl>
       ) : null}
+      {typing && status === 'waiting' ? (
+        <p role="alert" className="sr-only">
+          {`Approval needed: ${summary}`}
+        </p>
+      ) : null}
       {status === 'waiting' ? (
         <div className="flex gap-2" role="group" aria-label={`Confirm ${tool}`}>
           <Button
-            ref={allow}
+            ref={destructive ? undefined : first}
             size="sm"
             variant={destructive ? 'destructive' : 'default'}
             onClick={onApprove}
           >
             {approveLabel}
           </Button>
-          <Button size="sm" variant="outline" onClick={onRefuse}>
+          <Button
+            ref={destructive ? first : undefined}
+            size="sm"
+            variant="outline"
+            onClick={onRefuse}
+          >
             {refuseLabel}
           </Button>
         </div>

@@ -33,7 +33,7 @@ function FilterChip({
         type="button"
         aria-label={`Remove filter ${text}`}
         onClick={onRemove}
-        className="relative mx-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-2.5 hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="relative mx-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-full outline-none after:absolute after:-inset-2.5 hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
       >
         <CloseIcon aria-hidden className="size-3" />
       </button>

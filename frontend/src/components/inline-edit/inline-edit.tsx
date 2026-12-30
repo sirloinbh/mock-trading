@@ -138,7 +138,7 @@ function InlineEdit({
           aria-label={`Edit ${label}`}
           onClick={begin}
           className={cn(
-            'group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1 text-left text-body hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none pointer-coarse:min-h-12',
+            'group flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1 text-left text-body hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-12',
             value === '' && 'text-muted-foreground',
           )}
         >

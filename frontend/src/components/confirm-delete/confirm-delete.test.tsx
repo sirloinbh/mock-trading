@@ -73,3 +73,23 @@ test('the labels can be changed', async () => {
   expect(dialog).toHaveAccessibleDescription('The sets go too.');
   expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
 });
+
+test('every text can be set by the app, also the one announced while it works (#391)', async () => {
+  render(
+    <ConfirmDelete
+      item={bench}
+      label={(w) => w.name}
+      title={(name) => `Supprimer ${name} ?`}
+      confirmLabel="Supprimer"
+      cancelLabel="Annuler"
+      workingLabel="En cours"
+      onConfirm={() => new Promise(() => {})}
+      onClose={() => {}}
+    />,
+  );
+  expect(await screen.findByRole('dialog', { name: 'Supprimer Bench press ?' })).toHaveTextContent(
+    'Annuler',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+  expect(await screen.findByRole('status', { name: 'En cours' })).toBeInTheDocument();
+});

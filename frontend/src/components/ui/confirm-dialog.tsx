@@ -18,6 +18,8 @@ type ConfirmDialogProps = {
   description?: React.ReactNode | undefined;
   confirmLabel?: string | undefined;
   cancelLabel?: string | undefined;
+  /** Announced with the spinner while `onConfirm` runs. */
+  workingLabel?: string | undefined;
   /** Destructive actions (the default) get the destructive button style. */
   destructive?: boolean | undefined;
   onConfirm: () => void | Promise<unknown>;
@@ -33,6 +35,7 @@ function ConfirmDialog({
   description,
   confirmLabel = 'Delete',
   cancelLabel = 'Cancel',
+  workingLabel = 'Working',
   destructive = true,
   onConfirm,
   trigger,
@@ -91,7 +94,7 @@ function ConfirmDialog({
             </Button>
           </DialogClose>
           <Button variant={destructive ? 'destructive' : 'default'} aria-disabled={pending || undefined} aria-busy={pending || undefined} onClick={confirm}>
-            {pending ? <Spinner size="sm" label="Working" /> : null}
+            {pending ? <Spinner size="sm" label={workingLabel} /> : null}
             {/* The label has its own element: page translation replaces bare text and React cannot insert before it (#339). */}
             <span>{confirmLabel}</span>
           </Button>

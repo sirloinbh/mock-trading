@@ -35,6 +35,8 @@ export class RequestError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+// The limit covers sending the body, and a photo or backup on a slow phone connection takes minutes (#380).
+const UPLOAD_TIMEOUT_MS = 10 * 60_000;
 
 // The `fields` of an error body, keeping only well-formed entries (an older server sends none).
 function fieldErrors(data: unknown): FieldError[] {
@@ -51,7 +53,7 @@ export type RequestOptions = {
   headers?: Record<string, string> | undefined;
   /** Aborting rejects with a RequestError of kind `abort`. */
   signal?: AbortSignal | undefined;
-  /** Milliseconds before the request is cancelled (kind `timeout`). Default 30 s; 0 disables it. */
+  /** Milliseconds before the request is cancelled (kind `timeout`). Default 30 s, 10 minutes for `requestForm`; 0 disables it. */
   timeoutMs?: number | undefined;
   /** Leave the request out of the app's loading indicator (polling, prefetching). Default false (#313). */
   background?: boolean | undefined;
@@ -66,14 +68,22 @@ let unauthorizedHandler: (() => void) | undefined;
 /**
  * Registers the one function called whenever a request answers 401 (#669): the sign-in gate uses it to send
  * a visitor whose session ended to sign-in. The request still rejects with its RequestError. Returns a
- * function that removes the handler again. Only requestJson and requestForm report here; code that calls
- * `fetch` directly is not watched.
+ * function that removes the handler again. requestJson, requestForm and the AI clients report here; other code
+ * that calls `fetch` directly calls `reportUnauthorized` itself.
  */
 export function onUnauthorized(handler: () => void): () => void {
   unauthorizedHandler = handler;
   return () => {
     if (unauthorizedHandler === handler) unauthorizedHandler = undefined;
   };
+}
+
+/**
+ * Tells the sign-in gate that a request answered 401. For code that calls `fetch` directly (#387):
+ * `if (response.status === 401) reportUnauthorized();`
+ */
+export function reportUnauthorized(): void {
+  unauthorizedHandler?.();
 }
 
 async function send<T>(
@@ -116,7 +126,7 @@ async function send<T>(
       }
       throw new RequestError('Cannot reach the server', undefined, 'network');
     }
-    if (response.status === 401) unauthorizedHandler?.();
+    if (response.status === 401) reportUnauthorized();
     if (response.status === 204) return undefined as T;
     let data: unknown;
     let readable = true;
@@ -173,5 +183,9 @@ export function requestForm<T>(
   form: FormData,
   init: RequestOptions = {},
 ): Promise<T> {
-  return send<T>(path, { method: init.method ?? 'POST', headers: init.headers, body: form }, init);
+  return send<T>(
+    path,
+    { method: init.method ?? 'POST', headers: init.headers, body: form },
+    { ...init, timeoutMs: init.timeoutMs ?? UPLOAD_TIMEOUT_MS },
+  );
 }

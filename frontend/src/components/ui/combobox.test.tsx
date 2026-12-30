@@ -154,3 +154,20 @@ test('renderOption draws each option, and the option keeps its plain text as its
   fireEvent.keyDown(field, { key: 'Enter' });
   expect(field).toHaveValue('Greek yogurt');
 });
+
+test('the arrow keys keep the highlighted option in view, the pointer does not scroll (#372)', () => {
+  // jsdom has no scrollIntoView (#372).
+  const scroll = vi.fn<(this: Element, options: unknown) => void>();
+  Element.prototype.scrollIntoView = scroll;
+  render(<Exercise />);
+  fireEvent.click(field());
+  for (const option of screen.getAllByRole('option')) {
+    fireEvent.mouseEnter(option);
+    fireEvent.mouseMove(option);
+  }
+  expect(scroll).not.toHaveBeenCalled();
+  fireEvent.keyDown(field(), { key: 'ArrowDown' });
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+  const active = field().getAttribute('aria-activedescendant');
+  expect(scroll.mock.contexts[0]?.id).toBe(active);
+});

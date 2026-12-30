@@ -8,7 +8,15 @@ import {
   proposeCapture,
   type Proposed,
 } from './ai-capture';
+import { ChatError } from './ai-chat';
 import { errorText } from './use-notice';
+
+/** What to show for a failed request, with the consent page when that is the reason (#399). */
+const failure = (cause: unknown) => ({
+  kind: 'error' as const,
+  text: errorText(cause),
+  consentUrl: cause instanceof ChatError ? cause.consentUrl : undefined,
+});
 
 /** A result with the proposal it came from, so a failed one can still show its values. */
 type Recorded = CaptureResult & { proposal: CaptureProposal | undefined };
@@ -25,9 +33,9 @@ export function useCapture(origin: string) {
   // The sentence the proposals came from: the input is cleared only while it still holds it.
   const [submitted, setSubmitted] = useState('');
   const [results, setResults] = useState<Recorded[] | undefined>(undefined);
-  const [message, setMessage] = useState<{ kind: 'status' | 'error'; text: string } | undefined>(
-    undefined,
-  );
+  const [message, setMessage] = useState<
+    { kind: 'status' | 'error'; text: string; consentUrl?: string | undefined } | undefined
+  >(undefined);
   const [busy, setBusy] = useState(false);
 
   const reset = () => {
@@ -54,7 +62,7 @@ export function useCapture(origin: string) {
         setProposed(answer);
       }
     } catch (cause) {
-      setMessage({ kind: 'error', text: errorText(cause) });
+      setMessage(failure(cause));
     } finally {
       setBusy(false);
     }
@@ -85,7 +93,7 @@ export function useCapture(origin: string) {
           : 'Some records could not be created. Record only the failed ones again.',
       });
     } catch (cause) {
-      setMessage({ kind: 'error', text: errorText(cause) });
+      setMessage(failure(cause));
     } finally {
       setBusy(false);
     }

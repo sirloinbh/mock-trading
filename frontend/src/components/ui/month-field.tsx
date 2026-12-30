@@ -5,7 +5,7 @@ import { type ComponentProps, useState } from 'react';
 import { CalendarIcon, NextIcon, PreviousIcon } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
-import { monthNames, seoulToday } from './date-fields';
+import { clampDate, monthNames, seoulToday } from './date-fields';
 import { formatMonth, monthOf, parseMonth } from './date-range';
 import { Input } from './input';
 import { popupClass } from './overlay-styles';
@@ -40,18 +40,18 @@ function MonthField({
 }) {
   const [open, setOpen] = useState(false);
   const current = monthOf(`${value}-01`) || monthOf(today);
-  const [year, setYear] = useState(() => parseMonth(current)?.year ?? 2000);
+  // The nearest allowed month, so a range far from today opens on a year with months to pick (#359).
+  const startYear = () => parseMonth(clampDate(current, min, max))?.year ?? 2000;
+  const [year, setYear] = useState(startYear);
   const selected = parseMonth(value);
   const thisMonth = today.slice(0, 7);
   const out = (month: string) => (min !== undefined && month < min) || (max !== undefined && month > max);
-  const yearOut = (y: number) =>
-    (min !== undefined && formatMonth(y, 12) < min) || (max !== undefined && formatMonth(y, 1) > max);
   const lower = `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   return (
     <PopoverPrimitive.Root
       open={open}
       onOpenChange={(next) => {
-        if (next) setYear(parseMonth(current)?.year ?? 2000);
+        if (next) setYear(startYear());
         setOpen(next);
       }}
     >
@@ -90,7 +90,7 @@ function MonthField({
               variant="ghost"
               size="icon"
               aria-label="Previous year"
-              disabled={yearOut(year - 1)}
+              disabled={min !== undefined && formatMonth(year - 1, 12) < min}
               onClick={() => setYear(year - 1)}
             >
               <PreviousIcon aria-hidden />
@@ -103,7 +103,7 @@ function MonthField({
               variant="ghost"
               size="icon"
               aria-label="Next year"
-              disabled={yearOut(year + 1)}
+              disabled={max !== undefined && formatMonth(year + 1, 1) > max}
               onClick={() => setYear(year + 1)}
             >
               <NextIcon aria-hidden />

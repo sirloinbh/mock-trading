@@ -2,6 +2,7 @@
 import type * as React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { useScrollActiveOption } from '../../lib/use-scroll-active-option';
 import { cn } from '../../lib/utils';
 import { type ComboboxGroup, filterComboboxGroups, maxComboboxOptions } from './combobox-filter';
 import { Input } from './input';
@@ -64,6 +65,8 @@ function Combobox({
   // The list can shrink while it is open (new options, more typing), leaving `active` past its end.
   const activeIndex = active < shown.length ? active : -1;
   const optionId = (i: number) => `${listId}-${i}`;
+  const activeId = expanded && activeIndex >= 0 ? optionId(activeIndex) : undefined;
+  const scrollToActive = useScrollActiveOption(activeId);
 
   // Esc closes the open list only. A dialog around the field listens for Esc on the document
   // in the capture phase, so the key is caught earlier, on the window, while the list is open.
@@ -88,6 +91,7 @@ function Combobox({
   };
   const move = (step: number) => {
     if (!flat.length) return;
+    scrollToActive();
     setOpen(true);
     setActive(() => (!open || activeIndex < 0 ? (step > 0 ? 0 : flat.length - 1) : (activeIndex + step + flat.length) % flat.length));
   };
@@ -134,7 +138,7 @@ function Combobox({
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
-        aria-activedescendant={expanded && activeIndex >= 0 ? optionId(activeIndex) : undefined}
+        aria-activedescendant={activeId}
         value={value}
         onChange={(event) => {
           onChange?.(event);

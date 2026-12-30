@@ -19,7 +19,7 @@ import { Textarea } from '../components/ui/textarea';
 import { apiKey, useApiMutation } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
 import { type CurveName, draftTargets, formatValue, latestResult, LEVEL_PATH, type LevelMetric, type LevelView, type MetricKind, plannedMetric } from './level-model';
-import { ResultForm } from './result-form';
+import { RecordResult } from './level-results';
 import { numberError } from './use-field-errors';
 
 /** One metric being edited: numbers stay text until they are saved. */
@@ -362,7 +362,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
                     <p className="text-body-sm">
                       {m.label}: {last ? `latest ${formatValue(last.value, m.unit)} on ${last.measuredOn}` : 'nothing recorded yet'}
                     </p>
-                    <ResultForm view={view} metric={m} level={0} />
+                    <RecordResult view={view} metric={m} level={0} />
                   </div>
                 );
               })}

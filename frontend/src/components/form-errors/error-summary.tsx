@@ -66,7 +66,7 @@ function ErrorSummary({
       aria-labelledby={titleId}
       data-slot="error-summary"
       className={cn(
-        'rounded-md border border-l-4 border-destructive/40 border-l-destructive bg-destructive/10 px-4 py-3 text-body-sm text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'rounded-md border border-l-4 border-destructive/40 border-l-destructive bg-destructive/10 px-4 py-3 text-body-sm text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
         className,
       )}
     >
@@ -79,7 +79,7 @@ function ErrorSummary({
             <a
               href={`#${fieldErrorId(error.name)}`}
               onClick={(event) => go(event, error.name)}
-              className="inline-flex min-h-10 items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12"
+              className="inline-flex min-h-10 items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12"
             >
               {error.label ? `${error.label}: ${error.message}` : error.message}
             </a>

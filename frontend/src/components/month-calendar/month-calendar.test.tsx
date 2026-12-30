@@ -33,11 +33,7 @@ test('the week can start on Monday, and days of other months are blank cells', (
   );
   expect(screen.getAllByRole('columnheader')[0]).toHaveTextContent('Mon');
   // 30 days in November, no button for October or December days.
-  expect(
-    screen
-      .getAllByRole('button')
-      .filter((b) => /^November/.test(b.getAttribute('aria-label') ?? '')),
-  ).toHaveLength(30);
+  expect(screen.getAllByRole('button', { name: /^November/ })).toHaveLength(30);
   expect(screen.queryByRole('button', { name: 'October 31, 2026' })).toBeNull();
 });
 
@@ -103,9 +99,13 @@ test('renderDay puts content under each day, and a month without data still rend
       renderDay={(day) => (day === '2026-11-12' ? <span>3 entries</span> : null)}
     />,
   );
+  // The content is part of the name, so a screen reader tells which days hold data (#376).
   expect(
-    within(screen.getByRole('button', { name: 'November 12, 2026' })).getByText('3 entries'),
+    within(screen.getByRole('button', { name: 'November 12, 2026 3 entries' })).getByText(
+      '3 entries',
+    ),
   ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'November 13, 2026' })).toBeInTheDocument();
   rerender(<MonthCalendar month="2026-02-01" onMonthChange={() => {}} onSelect={() => {}} />);
   expect(screen.getAllByRole('button', { name: /^February/ })).toHaveLength(28);
 });

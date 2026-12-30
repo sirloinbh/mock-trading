@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/goal-level/
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { LevelCard } from './level-card';
@@ -149,7 +149,7 @@ test('result entry previews the status, refuses an empty value, and submits the 
   fireEvent.change(input, { target: { value: '150' } });
   expect(screen.getByText('Met')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
-  expect(onSubmit).toHaveBeenCalledWith({ value: 150, date: '2028-06-01' });
+  expect(onSubmit).toHaveBeenCalledWith({ value: 150, date: '2028-06-01', level: 2 });
 });
 
 test('revision history shows old and new values and the re-plan action', () => {
@@ -244,4 +244,150 @@ test('without onToggle the sub-goals are read-only', () => {
     />,
   );
   expect(screen.getByRole('checkbox', { name: 'Read' })).toBeDisabled();
+});
+
+test('LevelResultEntry refuses typed values the pickers do not offer (#360)', () => {
+  const onSubmit = vi.fn();
+  render(
+    <LevelResultEntry
+      metric="Total"
+      level={2}
+      unit="kg"
+      min={10}
+      today="2028-06-01"
+      onSubmit={onSubmit}
+    />,
+  );
+  const value = screen.getByRole('textbox', { name: 'Total in kg' });
+  const date = screen.getByRole('textbox', { name: 'Measured on' });
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+
+  fireEvent.change(value, { target: { value: '0x10' } });
+  save();
+  expect(screen.getByText('Enter a number.')).toBeInTheDocument();
+  fireEvent.change(value, { target: { value: '9' } });
+  save();
+  expect(screen.getByText('Enter 10 or more.')).toBeInTheDocument();
+  fireEvent.change(value, { target: { value: '10' } });
+  fireEvent.change(date, { target: { value: '2028-06-02' } });
+  save();
+  expect(screen.getByText('Enter today or an earlier date.')).toBeInTheDocument();
+  expect(date).toHaveAttribute('aria-invalid', 'true');
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  fireEvent.change(date, { target: { value: '2028-05-31' } });
+  save();
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+    value: 10,
+    date: '2028-05-31',
+    level: 2,
+  });
+});
+
+const entryLevels = [
+  { level: 0, start: '2026-11-29', end: '2027-01-01' },
+  { level: 1, start: '2027-01-01', end: '2028-01-01' },
+  { level: 2, start: '2028-01-01', end: '2029-01-01' },
+];
+
+test('the measured day has a visible label that names the field once (#454)', () => {
+  render(
+    <LevelResultEntry metric="Total" level={1} unit="kg" onSubmit={vi.fn()} today="2026-11-20" />,
+  );
+  const date = screen.getByRole('textbox', { name: 'Measured on' });
+  expect(screen.getByText('Measured on')).toHaveAttribute('for', date.id);
+});
+
+test('the level follows the measured day until one is chosen, and a saved form starts again (#424)', async () => {
+  const onSubmit = vi.fn(() => Promise.resolve());
+  const previewStatus = vi.fn(() => 'met' as const);
+  render(
+    <LevelResultEntry
+      metric="Total"
+      level={2}
+      levels={entryLevels}
+      unit="kg"
+      today="2028-01-01"
+      previewStatus={previewStatus}
+      onSubmit={onSubmit}
+    />,
+  );
+  const value = screen.getByRole('textbox', { name: 'Total in kg' });
+  const date = screen.getByRole('textbox', { name: 'Measured on' });
+  const level = screen.getByRole('combobox', { name: 'For level' });
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+
+  expect(level).toHaveValue('2');
+  fireEvent.change(date, { target: { value: '2027-12-31' } });
+  expect(level).toHaveValue('1');
+  fireEvent.change(date, { target: { value: '2026-01-01' } });
+  expect(level).toHaveValue('0');
+
+  fireEvent.change(level, { target: { value: '1' } });
+  fireEvent.change(date, { target: { value: '2028-01-01' } });
+  expect(level).toHaveValue('1');
+  fireEvent.change(value, { target: { value: '150' } });
+  expect(previewStatus).toHaveBeenLastCalledWith(150, 1);
+  save();
+  expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ value: 150, date: '2028-01-01', level: 1 });
+  await waitFor(() => expect(value).toHaveValue(''));
+  expect(level).toHaveValue('2');
+});
+
+test('a failed save keeps what was typed (#424)', async () => {
+  const saving = Promise.reject(new Error('offline'));
+  render(
+    <LevelResultEntry
+      metric="Total"
+      level={2}
+      unit="kg"
+      today="2028-06-01"
+      onSubmit={() => saving}
+    />,
+  );
+  const value = screen.getByRole('textbox', { name: 'Total in kg' });
+  fireEvent.change(value, { target: { value: '150' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  await act(() => saving.catch(() => {}));
+  expect(value).toHaveValue('150');
+});
+
+test('while a save runs, the pressed button keeps focus and a second press does nothing (#424)', () => {
+  const onSubmit = vi.fn();
+  const onReplan = vi.fn();
+  const view = (busy: boolean) => (
+    <>
+      <LevelResultEntry metric="Total" level={2} unit="kg" busy={busy} onSubmit={onSubmit} />
+      <RevisionHistory revisions={[]} busy={busy} onReplan={onReplan} />
+    </>
+  );
+  const { rerender } = render(view(false));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Total in kg' }), {
+    target: { value: '150' },
+  });
+  for (const name of [/Save result/, /Re-plan/]) {
+    rerender(view(false));
+    screen.getByRole('button', { name }).focus();
+    rerender(view(true));
+    expect(screen.getByRole('button', { name })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+  fireEvent.submit(screen.getByRole('form'));
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(onReplan).not.toHaveBeenCalled();
+});
+
+test('sub-goal rows have edit and delete buttons named after the goal, only when asked for (#424)', () => {
+  const groups = [
+    { key: 'p', title: 'Plan 1', goals: [{ id: 'a', title: 'Squat 3 times a week', done: false }] },
+  ];
+  const onEdit = vi.fn();
+  const onDelete = vi.fn();
+  const { rerender } = render(<SubGoalList groups={groups} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  rerender(<SubGoalList groups={groups} onEdit={onEdit} onDelete={onDelete} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Squat 3 times a week' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Squat 3 times a week' }));
+  expect(onEdit).toHaveBeenCalledExactlyOnceWith('a');
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith('a');
 });

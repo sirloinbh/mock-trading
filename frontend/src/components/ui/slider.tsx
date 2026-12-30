@@ -63,7 +63,7 @@ function Slider({
             key={name}
             aria-label={name}
             aria-valuetext={format(value[index] ?? 0)}
-            className="relative block size-5 cursor-pointer rounded-full border border-primary bg-background shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed after:absolute after:-inset-3 after:content-['']"
+            className="relative block size-5 cursor-pointer rounded-full border border-primary bg-background shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed after:absolute after:-inset-3 after:content-['']"
           />
         ))}
       </SliderPrimitive.Root>

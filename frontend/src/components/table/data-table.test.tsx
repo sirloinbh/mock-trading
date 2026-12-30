@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/table/
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { type Column, DataTable, Pagination } from './data-table';
 
@@ -239,4 +239,24 @@ test('selected rows that are removed no longer count and the bulk bar goes away'
     />,
   );
   expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
+});
+
+test('a page change and a ticked row do not filter or sort again (#366)', () => {
+  const value = vi.fn((r: Fruit) => r.name);
+  setup({
+    columns: [{ id: 'name', header: 'Name', cell: (r) => r.name, value }],
+    initialSort: { id: 'name', direction: 'asc' },
+    pageSize: 2,
+    selectable: true,
+  });
+  expect(names()).toEqual(['Apple', 'Fig']);
+  value.mockClear();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select b' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(names()).toEqual(['Pear']);
+  expect(value).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Name' }));
+  expect(names()).toEqual(['Pear', 'Fig']);
+  expect(value).toHaveBeenCalled();
 });

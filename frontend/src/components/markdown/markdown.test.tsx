@@ -44,6 +44,30 @@ test('bullet and numbered lists', () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(4);
 });
 
+test('blank lines between items keep one numbered list (#361)', () => {
+  render(<Markdown>{'1. a\n\n2. b\n\n\n3. c\n\nafter'}</Markdown>);
+  const list = screen.getByRole('list');
+  expect(list).not.toHaveAttribute('start');
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['a', 'b', 'c']);
+  expect(screen.getByText('after').tagName).toBe('P');
+});
+
+test('a numbered list counts from its first number (#361)', () => {
+  render(<Markdown>{'3. three\n4. four\n\ntext\n\n5) five'}</Markdown>);
+  const [first, second] = screen.getAllByRole('list');
+  expect(first).toHaveAttribute('start', '3');
+  expect(first?.children).toHaveLength(2);
+  expect(second).toHaveAttribute('start', '5');
+});
+
+test('another kind of list, or a rule, after a blank line ends the list (#361)', () => {
+  expect(parseBlocks('* a\n\n* b\n\n* * *\n\n1. c').map((block) => block.type)).toEqual([
+    'list',
+    'rule',
+    'list',
+  ]);
+});
+
 test('block quote', () => {
   const { container } = render(<Markdown>{'> quoted **text**'}</Markdown>);
   expect(container.querySelector('blockquote strong')).toHaveTextContent('text');

@@ -37,7 +37,10 @@ function MonthCalendar({
   selected?: string | null | undefined;
   /** Without it the days are not buttons. */
   onSelect?: ((day: string) => void) | undefined;
-  /** Content under the day number, for example a dot or a count. A month with no data still renders. */
+  /**
+   * Content under the day number, for example a dot or a count. A month with no data still renders. Its text is part of the day
+   * button's name ("November 12, 2026 3 entries"), so give a bare dot a text alternative (#376).
+   */
   renderDay?: ((day: string) => ReactNode) | undefined;
   minDate?: string | undefined;
   maxDate?: string | undefined;
@@ -108,7 +111,11 @@ function MonthCalendar({
                 const isSelected = day === selected;
                 const face = (
                   <>
-                    <span className="tabular-nums">{Number(day.slice(8))}</span>
+                    {/* The button is named by its content: the full date is read instead of the bare number. */}
+                    {onSelect ? <span className="sr-only">{longDate(day)}</span> : null}{' '}
+                    <span className="tabular-nums" aria-hidden={onSelect ? true : undefined}>
+                      {Number(day.slice(8))}
+                    </span>
                     {renderDay?.(day)}
                   </>
                 );
@@ -121,14 +128,13 @@ function MonthCalendar({
                     {onSelect ? (
                       <button
                         type="button"
-                        aria-label={longDate(day)}
                         aria-pressed={isSelected}
                         aria-current={day === today ? 'date' : undefined}
                         disabled={off}
                         onClick={() => onSelect(day)}
                         className={cn(
                           cell,
-                          'cursor-pointer outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-primary aria-pressed:text-primary-foreground',
+                          'relative cursor-pointer outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-primary aria-pressed:text-primary-foreground',
                         )}
                       >
                         {face}

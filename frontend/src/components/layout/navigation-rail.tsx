@@ -12,7 +12,7 @@ function RailItem({ to, label, icon: Icon, end, activePaths }: NavItem) {
       to={to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-caption outline-none focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
+        'group flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-caption outline-none focus-visible:ring-[3px] focus-visible:ring-sidebar-ring',
         active ? 'font-medium text-sidebar-accent-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
     >

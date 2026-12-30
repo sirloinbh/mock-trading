@@ -1,5 +1,5 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/table/
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState } from 'react';
 
 import { FilterIcon, NextIcon, PreviousIcon, SearchIcon, SortIcon } from '../../lib/icons';
 import { cn } from '../../lib/utils';
@@ -153,11 +153,20 @@ function DataTable<Row>({
   );
 
   const visible = columns.filter((c) => !hidden.has(c.id));
-  const searchable = columns.flatMap((c) => (c.value ? [c.value] : []));
-  const sortColumn = columns.find((c) => c.id === sort?.id);
-  const filtered = filterRows(rows, text, searchable);
-  const sorted =
-    sort && sortColumn?.value ? sortRows(filtered, sortColumn.value, sort.direction) : filtered;
+  // Kept between renders, so a page change or a ticked row does not filter and sort again (#366).
+  const filtered = useMemo(
+    () =>
+      filterRows(
+        rows,
+        text,
+        columns.flatMap((c) => (c.value ? [c.value] : [])),
+      ),
+    [rows, text, columns],
+  );
+  const sorted = useMemo(() => {
+    const value = columns.find((c) => c.id === sort?.id)?.value;
+    return sort && value ? sortRows(filtered, value, sort.direction) : filtered;
+  }, [filtered, sort, columns]);
   const pages = pageCount(sorted.length, pageSize);
   const current = Math.min(page, pages);
   const shown = pageRows(sorted, current, pageSize);
@@ -337,7 +346,7 @@ function DataTable<Row>({
                           <button
                             type="button"
                             className={cn(
-                              'inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12',
+                              'inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12',
                               c.numeric && 'flex-row-reverse',
                             )}
                             onClick={() => {

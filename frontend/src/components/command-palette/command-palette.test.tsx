@@ -128,3 +128,19 @@ test('the shortcuts dialog lists each group with keys and actions', () => {
   expect(within(nav).getByText('Ctrl+K').tagName).toBe('KBD');
   expect(within(dialog).getByRole('region', { name: 'Help' })).toHaveTextContent('Show shortcuts');
 });
+
+test('the arrow keys keep the highlighted option in view, the pointer does not scroll (#372)', () => {
+  // jsdom has no scrollIntoView (#372).
+  const scroll = vi.fn<(this: Element, options: unknown) => void>();
+  Element.prototype.scrollIntoView = scroll;
+  render(<Palette />);
+  for (const option of screen.getAllByRole('option')) {
+    fireEvent.mouseEnter(option);
+    fireEvent.mouseMove(option);
+  }
+  expect(scroll).not.toHaveBeenCalled();
+  fireEvent.keyDown(field(), { key: 'ArrowDown' });
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+  const active = field().getAttribute('aria-activedescendant');
+  expect(scroll.mock.contexts[0]?.id).toBe(active);
+});

@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { APPS, CURRENT_APP } from '../../lib/apps';
 import { AppSwitcher } from './app-switcher';
@@ -19,9 +19,13 @@ test.skipIf(APPS.length < 2)('the menu lists every app as a link and marks the c
   expect(within(menu).getByRole('menuitem', { name: current?.label ?? '' })).toHaveAttribute('aria-current', 'page');
 });
 
-test.skipIf(APPS.length >= 2)('the menu is hidden when there is no other app', () => {
-  render(<AppSwitcher />);
-  expect(screen.queryByRole('button', { name: 'Switch app' })).toBeNull();
+test('the menu is hidden when there is no other app', async () => {
+  vi.resetModules();
+  vi.doMock('../../lib/apps', () => ({ APPS: APPS.slice(0, 1), CURRENT_APP }));
+  const { AppSwitcher: Alone } = await import('./app-switcher');
+  vi.doUnmock('../../lib/apps');
+  const { container } = render(<Alone />);
+  expect(container).toBeEmptyDOMElement();
 });
 
 test.skipIf(APPS.length < 2)('the switcher shows its tooltip with no TooltipProvider above it (#335)', async () => {

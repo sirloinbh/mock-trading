@@ -40,7 +40,7 @@ export function SegmentedControl<T extends string>({
         <ToggleGroup.Item
           key={option.value}
           value={option.value}
-          className="min-h-10 pointer-coarse:min-h-12 cursor-pointer rounded-sm px-3 text-body-sm text-foreground/70 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=on]:bg-card data-[state=on]:font-medium data-[state=on]:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-10 pointer-coarse:min-h-12 cursor-pointer rounded-sm px-3 text-body-sm text-foreground/70 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[state=on]:bg-card data-[state=on]:font-medium data-[state=on]:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
           {option.label}
         </ToggleGroup.Item>

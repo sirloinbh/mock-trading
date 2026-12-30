@@ -15,7 +15,8 @@ export type Block =
   | { type: 'heading'; level: 1 | 2 | 3 | 4; children: Inline[] }
   | { type: 'paragraph'; children: Inline[] }
   | { type: 'quote'; children: Block[] }
-  | { type: 'list'; ordered: boolean; items: Inline[][] }
+  // `start` is the first number of a numbered list, left out when it is 1.
+  | { type: 'list'; ordered: boolean; start?: number | undefined; items: Inline[][] }
   | { type: 'code'; text: string }
   | { type: 'rule' };
 
@@ -75,11 +76,21 @@ export function parseBlocks(source: string): Block[] {
     const kind = bullet.test(line) ? bullet : numbered.test(line) ? numbered : null;
     if (kind) {
       const items: Inline[][] = [];
+      const start = kind === numbered ? parseInt(line, 10) : 1;
       while (i < lines.length && kind.test(lines[i] ?? '')) {
         items.push(parseInline(kind.exec(lines[i] ?? '')?.[1] ?? ''));
         i += 1;
+        // Blank lines between items do not end the list (#361). `* * *` looks like an item but is a rule.
+        let next = i;
+        while (next < lines.length && (lines[next] ?? '').trim() === '') next += 1;
+        if (kind.test(lines[next] ?? '') && !rule.test(lines[next] ?? '')) i = next;
       }
-      blocks.push({ type: 'list', ordered: kind === numbered, items });
+      blocks.push({
+        type: 'list',
+        ordered: kind === numbered,
+        ...(start === 1 ? {} : { start }),
+        items,
+      });
       continue;
     }
     const text: string[] = [];

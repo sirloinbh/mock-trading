@@ -85,7 +85,7 @@ export function LevelCard({
                 <li key={link.href}>
                   <a
                     href={link.href}
-                    className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md text-body-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-12"
+                    className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md text-body-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring pointer-coarse:min-h-12"
                   >
                     {link.label}
                     <span className="text-caption text-muted-foreground">

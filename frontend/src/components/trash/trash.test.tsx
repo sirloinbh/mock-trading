@@ -1,5 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/trash/
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
 
 import { TrashList } from './trash';
@@ -82,4 +83,38 @@ test('a second Restore is ignored while the first one runs', async () => {
   expect(onRestore).toHaveBeenCalledOnce();
   finish();
   await screen.findByRole('button', { name: 'Restore Squat' });
+});
+
+test('focus returns to the button after a cancel, and to the trash after a delete (#374)', async () => {
+  function Harness() {
+    const [left, setLeft] = useState(items);
+    return (
+      <TrashList
+        items={left}
+        now={now}
+        onRestore={() => {}}
+        onDeleteForever={(item) => setLeft((all) => all.filter((one) => one.id !== item.id))}
+        onEmpty={() => setLeft([])}
+      />
+    );
+  }
+  render(<Harness />);
+  const ask = async (name: string, answer: string) => {
+    screen.getByRole('button', { name }).focus();
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: answer }),
+    );
+  };
+  await ask('Delete Bench press forever', 'Cancel');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Delete Bench press forever' })).toHaveFocus(),
+  );
+  await ask('Empty trash', 'Cancel');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Empty trash' })).toHaveFocus());
+  await ask('Delete Bench press forever', 'Delete forever');
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Trash' })).toHaveFocus());
+  await ask('Empty trash', 'Empty trash');
+  expect(await screen.findByText('Trash is empty')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Trash' })).toHaveFocus());
 });

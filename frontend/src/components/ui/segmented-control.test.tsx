@@ -86,7 +86,7 @@ test('a disabled group cannot be changed and looks disabled (ui-spec)', () => {
   render(<SegmentedControl label="Period" options={options} value="week" onValueChange={onValueChange} disabled />);
   const segment = screen.getByRole('radio', { name: '1 month' });
   expect(segment).toBeDisabled();
-  expect(segment).toHaveClass('disabled:opacity-50', 'disabled:cursor-not-allowed', 'focus-visible:ring-ring/50');
+  expect(segment).toHaveClass('disabled:opacity-50', 'disabled:cursor-not-allowed', 'focus-visible:ring-ring');
   fireEvent.click(segment);
   expect(onValueChange).not.toHaveBeenCalled();
 });

@@ -1,8 +1,10 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/goal-level/
 import { useId } from 'react';
 
+import { DeleteIcon, EditIcon } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import { Checkbox } from '../ui/checkbox';
+import { IconButton } from '../ui/icon-button';
 import { Label } from '../ui/label';
 import type { LevelStatus } from './level-format';
 import { LevelStatusBadge } from './level-status';
@@ -23,54 +25,67 @@ export type SubGoal = {
 /** A 12-week plan or a review week of a level, for example "Plan 1 · Jan 1 to Mar 24". */
 export type SubGoalGroup = { key: string; title: string; goals: SubGoal[] };
 
-function SubGoalItem({
-  goal,
-  onToggle,
-}: {
-  goal: SubGoal;
+type RowActions = {
   onToggle?: ((id: SubGoal['id'], done: boolean) => void) | undefined;
-}) {
+  /** Adds an Edit button to every row. */
+  onEdit?: ((id: SubGoal['id']) => void) | undefined;
+  /** Adds a Delete button to every row. It does not ask first: open a `ConfirmDialog`, or delete and offer Undo. */
+  onDelete?: ((id: SubGoal['id']) => void) | undefined;
+};
+
+function SubGoalItem({ goal, onToggle, onEdit, onDelete }: RowActions & { goal: SubGoal }) {
   const id = useId();
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-      <div className="flex min-h-10 items-center gap-3 pointer-coarse:min-h-12">
-        <Checkbox
-          id={id}
-          checked={goal.done}
-          disabled={!onToggle}
-          onCheckedChange={(checked) => onToggle?.(goal.id, checked === true)}
-        />
-        <Label
-          htmlFor={id}
-          className={cn(
-            'cursor-pointer leading-snug',
-            goal.done && 'text-muted-foreground line-through',
-          )}
-        >
-          {goal.title}
-        </Label>
-      </div>
-      {goal.target !== undefined && (
-        <div className="flex flex-wrap items-center gap-2 pl-7 text-meta text-muted-foreground">
-          <span className="tabular-nums">
-            {/* One string, not several: page translation replaces bare text, and React cannot remove a part of it then (#340). */}
-            {`Target ${goal.target}${goal.actual ? ` · actual ${goal.actual}` : ''}`}
-          </span>
-          <LevelStatusBadge status={goal.status} />
+    <li className="flex items-center gap-1 py-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex min-h-10 items-center gap-3 pointer-coarse:min-h-12">
+          <Checkbox
+            id={id}
+            checked={goal.done}
+            disabled={!onToggle}
+            onCheckedChange={(checked) => onToggle?.(goal.id, checked === true)}
+          />
+          <Label
+            htmlFor={id}
+            className={cn(
+              'cursor-pointer leading-snug',
+              goal.done && 'text-muted-foreground line-through',
+            )}
+          >
+            {goal.title}
+          </Label>
         </div>
-      )}
+        {goal.target !== undefined && (
+          <div className="flex flex-wrap items-center gap-2 pl-7 text-meta text-muted-foreground">
+            <span className="tabular-nums">
+              {/* One string, not several: page translation replaces bare text, and React cannot remove a part of it then (#340). */}
+              {`Target ${goal.target}${goal.actual ? ` · actual ${goal.actual}` : ''}`}
+            </span>
+            <LevelStatusBadge status={goal.status} />
+          </div>
+        )}
+      </div>
+      {onEdit ? (
+        <IconButton type="button" label={`Edit ${goal.title}`} onClick={() => onEdit(goal.id)}>
+          <EditIcon aria-hidden />
+        </IconButton>
+      ) : null}
+      {onDelete ? (
+        <IconButton type="button" label={`Delete ${goal.title}`} onClick={() => onDelete(goal.id)}>
+          <DeleteIcon aria-hidden />
+        </IconButton>
+      ) : null}
     </li>
   );
 }
 
-/** The sub-goals of a level grouped by 12-week plan and review week (#109). Without `onToggle` the list is read-only. */
+/** The sub-goals of a level grouped by 12-week plan and review week (#109). Without `onToggle` the marks are read-only. */
 export function SubGoalList({
   groups,
-  onToggle,
   className,
-}: {
+  ...actions
+}: RowActions & {
   groups: SubGoalGroup[];
-  onToggle?: ((id: SubGoal['id'], done: boolean) => void) | undefined;
   className?: string | undefined;
 }) {
   return (
@@ -92,7 +107,7 @@ export function SubGoalList({
             ) : (
               <ul className="divide-y">
                 {group.goals.map((goal) => (
-                  <SubGoalItem key={goal.id} goal={goal} onToggle={onToggle} />
+                  <SubGoalItem key={goal.id} goal={goal} {...actions} />
                 ))}
               </ul>
             )}

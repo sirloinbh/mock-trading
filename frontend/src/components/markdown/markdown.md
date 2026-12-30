@@ -11,8 +11,8 @@ Shows user-written text safely. The parser (`parse.ts`) builds plain data and th
 | `**bold**`, `__bold__`        | Strong                                                                           |
 | `*soft*`, `_soft_`            | Emphasis (not inside a word, so `snake_case` stays text)                         |
 | `` `code` ``                  | Inline code                                                                      |
-| `- item`, `* item`, `+ item`  | Bullet list (one level)                                                          |
-| `1. item`, `1) item`          | Numbered list (one level)                                                        |
+| `- item`, `* item`, `+ item`  | Bullet list (one level). Blank lines between items keep one list                 |
+| `1. item`, `1) item`          | Numbered list (one level), counted from its first number; blank lines as above   |
 | `> quote`                     | Block quote (may hold other blocks)                                              |
 | ` ``` ` fence                 | Code block, shown exactly; an unclosed fence runs to the end                     |
 | `---`, `***`, `___`           | Horizontal rule                                                                  |

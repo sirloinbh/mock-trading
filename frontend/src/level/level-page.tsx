@@ -4,7 +4,7 @@
 //
 //   <Route path="/level" element={<LevelPage goal="Strength and running" />} />
 import { levelBlocks } from '@sirloinbh/goal-levels';
-import { type FormEvent, Fragment, useEffect, useState } from 'react';
+import { type FormEvent, Fragment, useEffect, useRef, useState } from 'react';
 
 import { BusyButton } from '../components/busy-button/busy-button';
 import { LevelCard } from '../components/goal-level/level-card';
@@ -16,6 +16,7 @@ import { SubGoalList } from '../components/goal-level/sub-goal-list';
 import { LoadFailed, LoadingRegion } from '../components/load-state/load-state';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Checkbox } from '../components/ui/checkbox';
+import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { DateField } from '../components/ui/date-field';
 import { FieldError } from '../components/ui/field';
 import { Input } from '../components/ui/input';
@@ -28,11 +29,10 @@ import { APPS, CURRENT_APP } from '../lib/apps';
 import { formatDate } from '../lib/format';
 import { apiKey, useApiMutation, useApiQuery } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
-import { actualText, ladderRows, LEVEL_PATH, type LevelMetric, LEVELS, type LevelView, linkHref, targetText } from './level-model';
-import { RecordedResults } from './level-results';
+import { actualText, ladderRows, LEVEL_PATH, type LevelMetric, LEVELS, type LevelSubGoal, type LevelView, linkHref, targetText } from './level-model';
+import { RecordedResults, RecordResult } from './level-results';
 import { LevelSetup } from './level-setup';
-import { ResultForm } from './result-form';
-import { SubGoalEditor } from './sub-goal-editor';
+import { SubGoalForm } from './sub-goal-form';
 import { dateError, deadlineError, numberError, textError, useFieldErrors } from './use-field-errors';
 import { useFocusAfterRemoval } from './use-focus-after-removal';
 
@@ -199,15 +199,35 @@ function SubGoals({ view }: { view: LevelView }) {
     onError: error,
   });
   // Its own message, beside the list and not under the form for a new sub-goal.
-  const toggled = useNotice();
+  const listed = useNotice();
   const toggle = useApiMutation<unknown, { id: number; done: boolean }>(
     ({ id, done }) => {
       const g = view.subGoals.find((s) => s.id === id);
       return { path: `${LEVEL_PATH}/sub-goals/${id}`, method: 'PUT', body: { ...g, done } };
     },
-    { invalidate, onSuccess: toggled.clear, onError: toggled.error },
+    { invalidate, onSuccess: listed.clear, onError: listed.error },
   );
   const mine = view.subGoals.filter((g) => g.level === view.currentLevel);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const editing = mine.find((g) => g.id === editingId);
+  const [deleting, setDeleting] = useState<LevelSubGoal | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // Focus goes back to the button of the row, and to the list after a delete, which removes the row.
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const openRow = (id: string | number) => {
+    listed.clear();
+    returnFocus.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : list.current;
+    return mine.find((g) => g.id === id);
+  };
+  const closeEdit = () => {
+    setEditingId(null);
+    returnFocus.current?.focus();
+  };
+  const remove = useApiMutation<unknown, number>((id) => ({ path: `${LEVEL_PATH}/sub-goals/${id}`, method: 'DELETE' }), {
+    invalidate,
+    onSuccess: () => listed.status('Sub-goal deleted.'),
+    onError: listed.error,
+  });
   const groups = [
     { key: 'level', title: `${levelName(view.currentLevel)} as a whole`, block: null as number | null },
     ...blocks.filter((b) => b.kind === 'plan').map((b) => ({ key: `plan-${b.index}`, title: `Plan ${b.index} · ${formatDate(b.start)} to ${formatDate(b.end)}`, block: b.index })),
@@ -239,9 +259,38 @@ function SubGoals({ view }: { view: LevelView }) {
   };
   return (
     <div className="flex flex-col gap-4">
-      <SubGoalList groups={groups} onToggle={(id, done) => toggle.mutate({ id: Number(id), done })} />
-      <Notice notice={toggled.notice} />
-      <SubGoalEditor goals={mine} />
+      <div ref={list} role="group" aria-label="Sub-goals" tabIndex={-1} className="outline-none">
+        <SubGoalList
+          groups={groups}
+          onToggle={(id, done) => toggle.mutate({ id: Number(id), done })}
+          onEdit={(id) => setEditingId(openRow(id)?.id ?? null)}
+          onDelete={(id) => setDeleting(openRow(id) ?? null)}
+        />
+      </div>
+      {editing && (
+        <SubGoalForm
+          key={editing.id}
+          goal={editing}
+          onSaved={() => {
+            closeEdit();
+            listed.status('Sub-goal saved.');
+          }}
+          onCancel={closeEdit}
+        />
+      )}
+      <Notice notice={listed.notice} />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        returnFocusRef={returnFocus}
+        title="Delete this sub-goal?"
+        description={deleting ? `${deleting.title} is removed from the level. This cannot be undone.` : undefined}
+        onConfirm={() => {
+          if (!deleting || remove.isPending) return;
+          returnFocus.current = list.current;
+          remove.mutate(deleting.id);
+        }}
+      />
       <form aria-label="Add a sub-goal" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2 sm:col-span-2">
           <Label htmlFor="sub-goal-title">Sub-goal</Label>
@@ -439,7 +488,7 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
           ) : (
             // One key for both: two siblings with the same key would leave the first one behind when the metric changes.
             <Fragment key={metric.id}>
-              <ResultForm view={view} metric={metric} />
+              <RecordResult view={view} metric={metric} />
               <RecordedResults view={view} metric={metric} />
             </Fragment>
           )}

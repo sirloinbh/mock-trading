@@ -20,9 +20,10 @@ let counter = 0;
 const nextId = (prefix: string) => `${prefix}-${++counter}`;
 
 /**
- * Confirms a delete (or any change that can be reverted) and offers "Undo" for a few seconds. `onUndo` runs when the
- * button is pressed. `onExpire` runs when the toast goes away without an undo, which is the moment to make the change
- * permanent (for example, to call the delete API). Returns the toast id.
+ * Confirms a delete (or any change that can be reverted) and offers "Undo" for a few seconds. Make the change on the
+ * server first, then call this; `onUndo` restores it (docs/trash-recipe.md). `onExpire` runs when the toast goes away
+ * without an undo. It is for local cleanup only: it does not run when the page closes or reloads (#364). Returns the
+ * toast id.
  */
 function toastWithUndo({
   message,

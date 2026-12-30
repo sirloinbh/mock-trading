@@ -57,6 +57,8 @@ export function useAiChat(origin: string, context: ChatContext) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set with an error that the person can clear by accepting the current terms (#399).
+  const [consentUrl, setConsentUrl] = useState<string | undefined>(undefined);
   const [limit, setLimit] = useState<string | null>(null);
   const conversationId = useRef<string | undefined>(undefined);
   const nextId = useRef(1);
@@ -65,6 +67,11 @@ export function useAiChat(origin: string, context: ChatContext) {
   contextRef.current = context;
 
   useEffect(() => () => abort.current?.abort(), []);
+
+  const fail = useCallback((caught: unknown) => {
+    setError(caught instanceof ChatError ? caught.message : 'Something went wrong');
+    setConsentUrl(caught instanceof ChatError ? caught.consentUrl : undefined);
+  }, []);
 
   const updateLast = useCallback((fn: (message: ChatMessage) => ChatMessage) => {
     setMessages((all) => {
@@ -78,6 +85,7 @@ export function useAiChat(origin: string, context: ChatContext) {
       const message = text.trim();
       if (!message || busy) return;
       setError(null);
+      setConsentUrl(undefined);
       setLimit(null);
       setBusy(true);
       setMessages((all) => [
@@ -103,15 +111,13 @@ export function useAiChat(origin: string, context: ChatContext) {
           },
         });
       } catch (caught) {
-        if (!controller.signal.aborted) {
-          setError(caught instanceof ChatError ? caught.message : 'Something went wrong');
-        }
+        if (!controller.signal.aborted) fail(caught);
       } finally {
         // A turn that reset() cancelled settles later: it must not clear the busy state of the turn that replaced it.
         if (abort.current === controller) setBusy(false);
       }
     },
-    [busy, origin, updateLast],
+    [busy, fail, origin, updateLast],
   );
 
   const answer = useCallback(
@@ -122,19 +128,29 @@ export function useAiChat(origin: string, context: ChatContext) {
         setError('This conversation has no ID yet. Start a new conversation and try again.');
         return;
       }
-      const patch = (status: ToolCallStatus) =>
+      setError(null);
+      setConsentUrl(undefined);
+      const patch = (from: ToolCallStatus, to: ToolCallStatus) =>
         setMessages((all) =>
-          all.map((m) => ({ ...m, calls: m.calls.map((c) => (c.id === callId ? { ...c, status } : c)) })),
+          all.map((m) => ({
+            ...m,
+            calls: m.calls.map((c) => (c.id === callId && c.status === from ? { ...c, status: to } : c)),
+          })),
         );
-      patch(approve ? 'running' : 'refused');
+      const answered = approve ? 'running' : 'refused';
+      patch('waiting', answered);
       try {
         await confirmToolCall({ origin, conversationId: id, callId, approve });
       } catch (caught) {
-        patch('failed');
-        setError(caught instanceof ChatError ? caught.message : 'Something went wrong');
+        // Only a refusal by the service is final. After a lost connection the answer may not have arrived, so the buttons
+        // come back; the service takes one answer per call, so a second one cannot run the change twice (#381).
+        // A result that came through the stream meanwhile stays.
+        const status = caught instanceof ChatError ? caught.status : undefined;
+        patch(answered, status !== undefined && status >= 400 && status < 500 ? 'failed' : 'waiting');
+        fail(caught);
       }
     },
-    [origin],
+    [fail, origin],
   );
 
   const reset = useCallback(() => {
@@ -142,9 +158,10 @@ export function useAiChat(origin: string, context: ChatContext) {
     conversationId.current = undefined;
     setMessages([]);
     setError(null);
+    setConsentUrl(undefined);
     setLimit(null);
     setBusy(false);
   }, []);
 
-  return { messages, busy, error, limit, send, answer, reset };
+  return { messages, busy, error, consentUrl, limit, send, answer, reset };
 }
